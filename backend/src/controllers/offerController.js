@@ -1,0 +1,186 @@
+import mongoose from 'mongoose';
+import { Offer, MasterItem, User, Order } from '../models/index.js';
+import { notifyAdmins } from '../services/notificationService.js';
+import { buildPriceAnalysis } from '../services/priceAnalysis.js';
+import { serializeOffer } from '../utils/serialize.js';
+import { roundKm } from '../utils/geo.js';
+import { badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
+import { formatEGP } from '../utils/money.js';
+
+/**
+ * Supplier creates an offer. The item name, category and unit always come from
+ * the admin-maintained master catalog — a supplier can never type a product name.
+ */
+export async function createOffer(req, res) {
+  const { categoryId, masterItemId, classType, material, price, description } = req.body;
+
+  const masterItem = await MasterItem.findById(masterItemId).populate('category', 'name');
+  if (!masterItem) {
+    throw badRequest('المنتج ده مش موجود في الكتالوج.', { fields: { masterItemId: 'اختار منتج من القائمة.' } });
+  }
+  if (masterItem.category._id.toString() !== categoryId) {
+    throw badRequest('المنتج ده مش تابع للقسم اللي اخترته.', { fields: { masterItemId: 'المنتج مش في القسم ده.' } });
+  }
+  if (!req.user.location) {
+    throw badRequest('لازم تحدد مكان نشاطك من صفحة البروفايل قبل ما تضيف عروض.');
+  }
+
+  const offer = await Offer.create({
+    supplier: req.user._id,
+    masterItem: masterItem._id,
+    category: masterItem.category._id,
+    classType,
+    material,
+    price,
+    unit: masterItem.defaultUnit,
+    description,
+    status: 'pending',
+    active: true
+  });
+
+  await notifyAdmins(
+    `عرض جديد مستني المراجعة: ${masterItem.name} (فئة ${classType}) بسعر ${formatEGP(price)} / ${masterItem.defaultUnit} من ${req.user.company || req.user.name}`,
+    '/admin/offers'
+  );
+
+  const populated = await Offer.findById(offer._id).populate('masterItem', 'name').populate('category', 'name icon').populate('supplier', 'name company address').lean();
+  res.status(201).json({ offer: serializeOffer(populated) });
+}
+
+export async function listMyOffers(req, res) {
+  const offers = await Offer.find({ supplier: req.user._id })
+    .populate('masterItem', 'name')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ offers: offers.map((offer) => serializeOffer(offer)) });
+}
+
+async function findOwnOffer(req) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw notFound('العرض مش موجود.');
+  const offer = await Offer.findById(req.params.id);
+  if (!offer) throw notFound('العرض مش موجود.');
+  if (offer.supplier.toString() !== req.user._id.toString()) throw forbidden('العرض ده مش بتاعك.');
+  return offer;
+}
+
+export async function deleteOffer(req, res) {
+  const offer = await findOwnOffer(req);
+  // Orders keep their own snapshot (item, unit, price), so deleting the offer
+  // never changes existing orders or invoices.
+  await Offer.deleteOne({ _id: offer._id });
+  res.json({ ok: true });
+}
+
+export async function setOfferActive(req, res) {
+  const offer = await findOwnOffer(req);
+  if (offer.status === 'rejected') throw conflict('العرض ده مرفوض، مينفعش تفعّله.');
+  offer.active = req.body.active;
+  await offer.save();
+  res.json({ ok: true, active: offer.active });
+}
+
+/**
+ * Contractor browsing: approved + active offers from approved suppliers only.
+ * When lat/lng are provided, suppliers are ranked with MongoDB $geoNear on the
+ * 2dsphere index and every offer carries its distance in km.
+ */
+export async function browseOffers(req, res) {
+  const q = req.validatedQuery;
+  const hasLocation = typeof q.lat === 'number' && typeof q.lng === 'number';
+  if ((q.lat === undefined) !== (q.lng === undefined)) {
+    throw badRequest('لازم تبعت خط العرض وخط الطول مع بعض.');
+  }
+
+  let supplierIds;
+  const distanceBySupplier = new Map();
+
+  if (hasLocation) {
+    const rows = await User.aggregate([
+      {
+        $geoNear: {
+          near: { type: 'Point', coordinates: [q.lng, q.lat] },
+          distanceField: 'distanceMeters',
+          spherical: true,
+          key: 'location',
+          query: { role: 'supplier', status: 'approved' }
+        }
+      },
+      { $project: { _id: 1, distanceMeters: 1 } }
+    ]);
+    supplierIds = rows.map((row) => row._id);
+    rows.forEach((row) => distanceBySupplier.set(row._id.toString(), roundKm(row.distanceMeters / 1000)));
+  } else {
+    const rows = await User.find({ role: 'supplier', status: 'approved' }).select('_id').lean();
+    supplierIds = rows.map((row) => row._id);
+  }
+
+  const filter = { status: 'approved', active: true, supplier: { $in: supplierIds } };
+  if (q.category) filter.category = q.category;
+  if (q.masterItem) filter.masterItem = q.masterItem;
+  if (q.classType) filter.classType = q.classType;
+  if (q.minPrice !== undefined || q.maxPrice !== undefined) {
+    filter.price = {};
+    if (q.minPrice !== undefined) filter.price.$gte = q.minPrice;
+    if (q.maxPrice !== undefined) filter.price.$lte = q.maxPrice;
+  }
+
+  const rawOffers = await Offer.find(filter)
+    .populate('masterItem', 'name')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address status')
+    .lean();
+
+  let offers = rawOffers
+    .filter((offer) => offer.masterItem && offer.supplier && offer.supplier.status === 'approved')
+    .map((offer) =>
+      serializeOffer(offer, hasLocation ? { distanceKm: distanceBySupplier.get(offer.supplier._id.toString()) } : {})
+    );
+
+  const sort = hasLocation && q.sort === 'nearest' ? 'nearest' : q.sort === 'nearest' ? 'price_asc' : q.sort;
+  const sorters = {
+    nearest: (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || a.price - b.price,
+    price_asc: (a, b) => a.price - b.price || a.itemName.localeCompare(b.itemName, 'ar'),
+    price_desc: (a, b) => b.price - a.price || a.itemName.localeCompare(b.itemName, 'ar'),
+    newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+  };
+  offers.sort(sorters[sort] || sorters.price_asc);
+
+  const analysis = buildPriceAnalysis(offers, { locationActive: hasLocation && sort === 'nearest' });
+  offers = offers.map((offer) => ({ ...offer, badges: analysis.badges[offer.id] || [] }));
+
+  res.json({
+    offers,
+    analysis: {
+      items: analysis.items,
+      comparableCount: analysis.comparableCount,
+      summaryMessage: analysis.summaryMessage
+    },
+    locationActive: hasLocation && sort === 'nearest',
+    sort
+  });
+}
+
+/** Supplier dashboard numbers. */
+export async function supplierSummary(req, res) {
+  const supplierId = req.user._id;
+  const [offerCounts, orderCounts] = await Promise.all([
+    Offer.aggregate([{ $match: { supplier: supplierId } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Order.aggregate([
+      { $match: { supplier: supplierId } },
+      { $group: { _id: '$status', count: { $sum: 1 }, value: { $sum: { $ifNull: ['$finalInvoice', 0] } } } }
+    ])
+  ]);
+  const offers = { pending: 0, approved: 0, rejected: 0 };
+  offerCounts.forEach((row) => {
+    offers[row._id] = row.count;
+  });
+  const orders = { pending: 0, confirmed: 0, completed: 0, rejected: 0 };
+  let completedValue = 0;
+  orderCounts.forEach((row) => {
+    orders[row._id] = row.count;
+    if (row._id === 'completed') completedValue = row.value;
+  });
+  res.json({ offers, orders, completedValue });
+}

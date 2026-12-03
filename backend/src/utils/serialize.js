@@ -1,0 +1,120 @@
+import { fromPoint } from './geo.js';
+
+const idOf = (value) => {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (value._id) return value._id.toString();
+  return value.toString();
+};
+
+export function serializeUserSummary(user, { includeContact = false, includePayment = false } = {}) {
+  if (!user || !user._id) return null;
+  const summary = {
+    id: user._id.toString(),
+    name: user.name,
+    company: user.company || '',
+    address: user.address || ''
+  };
+  if (includeContact) {
+    summary.phone = user.phone || '';
+    summary.email = user.email || '';
+  }
+  if (includePayment) {
+    summary.paymentNumber = user.paymentNumber || '';
+    summary.accountNumber = user.accountNumber || '';
+  }
+  return summary;
+}
+
+export function serializeOffer(offer, extra = {}) {
+  const masterItem = offer.masterItem && offer.masterItem._id ? offer.masterItem : null;
+  const category = offer.category && offer.category._id ? offer.category : null;
+  const supplier = offer.supplier && offer.supplier._id ? offer.supplier : null;
+  return {
+    id: offer._id.toString(),
+    masterItemId: masterItem ? masterItem._id.toString() : idOf(offer.masterItem),
+    itemName: masterItem ? masterItem.name : '',
+    categoryId: category ? category._id.toString() : idOf(offer.category),
+    categoryName: category ? category.name : '',
+    categoryIcon: category ? category.icon : '',
+    classType: offer.classType,
+    material: offer.material,
+    price: offer.price,
+    unit: offer.unit,
+    description: offer.description || '',
+    status: offer.status,
+    active: offer.active,
+    supplier: supplier
+      ? {
+          id: supplier._id.toString(),
+          name: supplier.name,
+          company: supplier.company || '',
+          address: supplier.address || '',
+          phone: extra.includeSupplierPhone ? supplier.phone || '' : undefined,
+          status: extra.includeSupplierStatus ? supplier.status : undefined
+        }
+      : { id: idOf(offer.supplier) },
+    createdAt: offer.createdAt,
+    reviewedAt: offer.reviewedAt || null,
+    ...(extra.distanceKm !== undefined ? { distanceKm: extra.distanceKm } : {}),
+    ...(extra.badges ? { badges: extra.badges } : {})
+  };
+}
+
+/**
+ * Serializes an order for a specific viewer role.
+ * Contractors see the supplier's payment details and phone only after the
+ * supplier confirmed the order (confirmed or completed).
+ */
+export function serializeOrder(order, viewer) {
+  const isAdmin = viewer.role === 'admin';
+  const isContractor = viewer.role === 'contractor';
+  const isSupplier = viewer.role === 'supplier';
+  const supplierDetailsVisible = isAdmin || isSupplier || ['confirmed', 'completed'].includes(order.status);
+
+  const contractor = order.contractor && order.contractor._id ? order.contractor : null;
+  const supplier = order.supplier && order.supplier._id ? order.supplier : null;
+
+  return {
+    id: order._id.toString(),
+    offerId: idOf(order.offer),
+    itemName: order.itemName,
+    unit: order.unit,
+    unitPrice: order.unitPrice,
+    classType: order.classType,
+    material: order.material || '',
+    categoryName: order.categoryName || '',
+    quantity: order.quantity,
+    note: order.note || '',
+    deliveryLocation: fromPoint(order.deliveryLocation),
+    deliveryAddress: order.deliveryAddress || '',
+    originalTotal: order.originalTotal,
+    status: order.status,
+    expectedDelivery: order.expectedDelivery || null,
+    confirmedAt: order.confirmedAt || null,
+    rejectedAt: order.rejectedAt || null,
+    rejectionReason: order.rejectionReason || '',
+    driverName: order.driverName || '',
+    driverPhotoId: order.driverPhotoId ? order.driverPhotoId.toString() : null,
+    driverSignatureId: order.driverSignatureId ? order.driverSignatureId.toString() : null,
+    deliveredQuantity: order.deliveredQuantity ?? null,
+    deliveryNote: order.deliveryNote || '',
+    deliveredAt: order.deliveredAt || null,
+    finalInvoice: order.finalInvoice ?? null,
+    hasShortage: Boolean(order.hasShortage),
+    shortageQuantity: order.shortageQuantity || 0,
+    shortageAmount: order.shortageAmount || 0,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    contractor: contractor
+      ? serializeUserSummary(contractor, { includeContact: isSupplier || isAdmin || isContractor })
+      : { id: idOf(order.contractor) },
+    supplier: supplier
+      ? serializeUserSummary(supplier, {
+          includeContact: supplierDetailsVisible,
+          includePayment: supplierDetailsVisible
+        })
+      : { id: idOf(order.supplier) },
+    supplierDetailsVisible
+  };
+}

@@ -1,0 +1,207 @@
+import { z } from 'zod';
+import mongoose from 'mongoose';
+
+const trimmed = (min, max, minMessage, maxMessage) =>
+  z
+    .string({ required_error: minMessage, invalid_type_error: minMessage })
+    .trim()
+    .min(min, minMessage)
+    .max(max, maxMessage);
+
+const optionalText = (max, message) =>
+  z
+    .string({ invalid_type_error: message })
+    .trim()
+    .max(max, message)
+    .optional()
+    .default('');
+
+export const objectId = (message = 'المعرّف مش صحيح.') =>
+  z.string({ required_error: message }).refine((value) => mongoose.isValidObjectId(value), message);
+
+// Egyptian phone numbers: mobile (01xxxxxxxxx) or landline with area code. Digits only after cleanup.
+const phone = z
+  .string({ required_error: 'رقم الموبايل مطلوب.' })
+  .trim()
+  .transform((value) => value.replace(/[\s-]/g, '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))))
+  .refine((value) => /^\+?\d{8,15}$/.test(value), 'رقم الموبايل مش صحيح.');
+
+const email = z
+  .string({ required_error: 'الإيميل مطلوب.' })
+  .trim()
+  .toLowerCase()
+  .max(160, 'الإيميل طويل زيادة.')
+  .email('الإيميل مش صحيح.');
+
+const password = z
+  .string({ required_error: 'كلمة السر مطلوبة.' })
+  .min(8, 'كلمة السر لازم تكون 8 حروف على الأقل.')
+  .max(128, 'كلمة السر طويلة زيادة.')
+  .refine((value) => /[A-Za-z؀-ۿ]/.test(value) && /\d/.test(value), 'كلمة السر لازم يكون فيها حروف وأرقام.');
+
+export const latLng = z.object(
+  {
+    lat: z.coerce
+      .number({ invalid_type_error: 'خط العرض مش صحيح.' })
+      .min(-90, 'خط العرض مش صحيح.')
+      .max(90, 'خط العرض مش صحيح.'),
+    lng: z.coerce
+      .number({ invalid_type_error: 'خط الطول مش صحيح.' })
+      .min(-180, 'خط الطول مش صحيح.')
+      .max(180, 'خط الطول مش صحيح.')
+  },
+  { required_error: 'لازم تحدد الموقع على الخريطة.', invalid_type_error: 'لازم تحدد الموقع على الخريطة.' }
+);
+
+export const registerSchema = z
+  .object({
+    role: z.enum(['contractor', 'supplier'], { errorMap: () => ({ message: 'اختار نوع الحساب: مقاول أو مورد.' }) }),
+    name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
+    company: optionalText(150, 'اسم الشركة طويل زيادة.'),
+    phone,
+    email,
+    password,
+    address: optionalText(300, 'العنوان طويل زيادة.'),
+    location: latLng.optional().nullable(),
+    paymentNumber: optionalText(60, 'رقم الدفع طويل زيادة.'),
+    accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.')
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === 'supplier') {
+      if (!data.location) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['location'], message: 'المورد لازم يحدد مكان نشاطه على الخريطة.' });
+      }
+      if (!data.paymentNumber || data.paymentNumber.length < 6) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['paymentNumber'],
+          message: 'رقم الدفع (فودافون كاش / إنستاباي) مطلوب للمورد.'
+        });
+      }
+    }
+  });
+
+export const loginSchema = z.object({
+  email,
+  password: z.string({ required_error: 'كلمة السر مطلوبة.' }).min(1, 'كلمة السر مطلوبة.').max(128)
+});
+
+export const profileSchema = z.object({
+  name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
+  company: optionalText(150, 'اسم الشركة طويل زيادة.'),
+  phone,
+  address: optionalText(300, 'العنوان طويل زيادة.'),
+  location: latLng.optional().nullable(),
+  paymentNumber: optionalText(60, 'رقم الدفع طويل زيادة.'),
+  accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.')
+});
+
+const price = z.coerce
+  .number({ invalid_type_error: 'السعر لازم يكون رقم.' })
+  .positive('السعر لازم يكون أكبر من صفر.')
+  .max(100000000, 'السعر كبير زيادة.')
+  // Prices are stored with at most 2 decimal places (piastres).
+  .transform((value) => Math.round(value * 100) / 100)
+  .refine((value) => value > 0, 'السعر لازم يكون أكبر من صفر.');
+
+export const offerCreateSchema = z.object({
+  categoryId: objectId('اختار القسم.'),
+  masterItemId: objectId('اختار المنتج من الكتالوج.'),
+  classType: z.enum(['A', 'B', 'C'], { errorMap: () => ({ message: 'اختار الفئة A أو B أو C.' }) }),
+  material: trimmed(2, 200, 'اكتب الخامة / المواصفات.', 'المواصفات طويلة زيادة.'),
+  price,
+  unitConfirmed: z.literal(true, { errorMap: () => ({ message: 'لازم تأكد وحدة القياس.' }) }),
+  description: optionalText(1000, 'الوصف طويل زيادة.')
+});
+
+export const offerActiveSchema = z.object({
+  active: z.boolean({ required_error: 'حالة العرض مطلوبة.', invalid_type_error: 'حالة العرض مطلوبة.' })
+});
+
+const optionalNumberParam = z
+  .union([z.string(), z.number()])
+  .optional()
+  .transform((value) => (value === undefined || value === '' ? undefined : Number(value)))
+  .refine((value) => value === undefined || Number.isFinite(value), 'رقم مش صحيح.');
+
+export const browseQuerySchema = z.object({
+  category: z.string().optional().refine((v) => !v || mongoose.isValidObjectId(v), 'القسم مش صحيح.'),
+  masterItem: z.string().optional().refine((v) => !v || mongoose.isValidObjectId(v), 'المنتج مش صحيح.'),
+  classType: z.enum(['A', 'B', 'C']).optional().or(z.literal('').transform(() => undefined)),
+  minPrice: optionalNumberParam,
+  maxPrice: optionalNumberParam,
+  lat: optionalNumberParam.refine((v) => v === undefined || (v >= -90 && v <= 90), 'خط العرض مش صحيح.'),
+  lng: optionalNumberParam.refine((v) => v === undefined || (v >= -180 && v <= 180), 'خط الطول مش صحيح.'),
+  sort: z.enum(['price_asc', 'price_desc', 'newest', 'nearest']).optional().default('price_asc')
+});
+
+const quantity = z.coerce
+  .number({ invalid_type_error: 'الكمية لازم تكون رقم.' })
+  .positive('الكمية لازم تكون أكبر من صفر.')
+  .max(1000000, 'الكمية كبيرة زيادة.')
+  .transform((value) => Math.round(value * 1000) / 1000)
+  .refine((value) => value > 0, 'الكمية لازم تكون أكبر من صفر.');
+
+export const orderCreateSchema = z.object({
+  offerId: objectId('العرض مش صحيح.'),
+  quantity,
+  note: optionalText(500, 'الملاحظة طويلة زيادة.'),
+  deliveryLocation: latLng,
+  deliveryAddress: optionalText(300, 'العنوان طويل زيادة.')
+});
+
+export const orderConfirmSchema = z.object({
+  expectedDelivery: z
+    .string({ required_error: 'حدد ميعاد التسليم المتوقع.' })
+    .refine((value) => !Number.isNaN(Date.parse(value)), 'ميعاد التسليم مش صحيح.')
+    .transform((value) => new Date(value))
+    .refine((date) => date.getTime() > Date.now() - 10 * 60 * 1000, 'ميعاد التسليم لازم يكون في المستقبل.')
+    .refine((date) => date.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'ميعاد التسليم بعيد أوي.')
+});
+
+export const orderRejectSchema = z.object({
+  reason: optionalText(300, 'سبب الرفض طويل زيادة.')
+});
+
+// Multipart text fields always arrive as strings.
+export const deliveryFieldsSchema = z.object({
+  driverName: trimmed(2, 100, 'اكتب اسم السواق.', 'اسم السواق طويل زيادة.'),
+  deliveredQuantity: z
+    .string({ required_error: 'الكمية المستلمة مطلوبة.' })
+    .trim()
+    .min(1, 'الكمية المستلمة مطلوبة.')
+    .transform((value) => Number(value))
+    .refine((value) => Number.isFinite(value), 'الكمية المستلمة لازم تكون رقم.')
+    .refine((value) => value >= 0, 'الكمية المستلمة مينفعش تكون بالسالب.')
+    .transform((value) => Math.round(value * 1000) / 1000),
+  deliveryNote: optionalText(500, 'الملاحظة طويلة زيادة.')
+});
+
+export const ordersQuerySchema = z.object({
+  status: z.enum(['pending', 'confirmed', 'completed', 'rejected']).optional().or(z.literal('').transform(() => undefined))
+});
+
+export const statusDecisionSchema = z.object({
+  status: z.enum(['approved', 'rejected'], { errorMap: () => ({ message: 'القرار لازم يكون موافقة أو رفض.' }) })
+});
+
+export const categorySchema = z.object({
+  name: trimmed(2, 80, 'اسم القسم لازم يكون حرفين على الأقل.', 'اسم القسم طويل زيادة.'),
+  icon: z.string().trim().max(16, 'الأيقونة طويلة زيادة.').optional().default('📦')
+});
+
+export const masterItemSchema = z.object({
+  categoryId: objectId('اختار القسم.'),
+  name: trimmed(2, 120, 'اسم المنتج لازم يكون حرفين على الأقل.', 'اسم المنتج طويل زيادة.'),
+  defaultUnit: trimmed(1, 30, 'وحدة القياس مطلوبة.', 'وحدة القياس طويلة زيادة.')
+});
+
+export const adminListQuerySchema = z.object({
+  status: z.enum(['pending', 'approved', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
+  role: z.enum(['contractor', 'supplier', 'admin']).optional().or(z.literal('').transform(() => undefined))
+});
+
+export const adminOrdersQuerySchema = z.object({
+  status: z.enum(['pending', 'confirmed', 'completed', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
+  shortage: z.enum(['1', 'true']).optional()
+});

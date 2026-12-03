@@ -1,0 +1,15 @@
+import { api } from './api.js';
+
+export const catalogService = {
+  categories: () => api.get('/catalog/categories').then((d) => d.categories),
+  items: (categoryId) => api.get('/catalog/items', { category: categoryId }).then((d) => d.items)
+};
+
+export const offerService = {
+  browse: (filters) => api.get('/offers', filters),
+  mine: () => api.get('/offers/mine').then((d) => d.offers),
+  create: (payload) => api.post('/offers', payload).then((d) => d.offer),
+  remove: (id) => api.delete(`/offers/${id}`),
+  setActive: (id, active) => api.patch(`/offers/${id}/active`, { active }),
+  supplierSummary: () => api.get('/supplier/summary')
+};

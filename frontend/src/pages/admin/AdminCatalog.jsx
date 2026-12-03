@@ -1,0 +1,345 @@
+import { useState } from 'react';
+import { useAsync } from '../../hooks/useAsync.js';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { adminService } from '../../services/admin.js';
+import { Loading, ErrorState, EmptyState, Spinner, FieldError } from '../../components/common/Feedback.jsx';
+import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
+
+export default function AdminCatalog() {
+  useDocumentTitle('إدارة الكتالوج');
+  const toast = useToast();
+  const categories = useAsync(() => adminService.categories(), []);
+  const [itemFilter, setItemFilter] = useState('');
+  const items = useAsync(() => adminService.masterItems(itemFilter), [itemFilter]);
+
+  const [catForm, setCatForm] = useState({ name: '', icon: '' });
+  const [catErrors, setCatErrors] = useState({});
+  const [catBusy, setCatBusy] = useState(false);
+
+  const [itemForm, setItemForm] = useState({ categoryId: '', name: '', defaultUnit: '' });
+  const [itemErrors, setItemErrors] = useState({});
+  const [itemBusy, setItemBusy] = useState(false);
+
+  const [deleteCategory, setDeleteCategory] = useState(null);
+  const [deleteItem, setDeleteItem] = useState(null);
+  const [impact, setImpact] = useState(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+
+  const addCategory = async (event) => {
+    event.preventDefault();
+    if (catForm.name.trim().length < 2) {
+      setCatErrors({ name: 'اسم القسم لازم يكون حرفين على الأقل.' });
+      return;
+    }
+    setCatBusy(true);
+    setCatErrors({});
+    try {
+      const created = await adminService.createCategory({ name: catForm.name.trim(), icon: catForm.icon.trim() || '📦' });
+      categories.setData((list) => [...(list || []), created].sort((a, b) => a.name.localeCompare(b.name, 'ar')));
+      setCatForm({ name: '', icon: '' });
+      toast.success(`القسم "${created.name}" اتضاف.`);
+    } catch (err) {
+      setCatErrors(err.fields || { name: err.message });
+      toast.error(err.message);
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  const addItem = async (event) => {
+    event.preventDefault();
+    const next = {};
+    if (!itemForm.categoryId) next.categoryId = 'اختار القسم.';
+    if (itemForm.name.trim().length < 2) next.name = 'اسم المنتج لازم يكون حرفين على الأقل.';
+    if (!itemForm.defaultUnit.trim()) next.defaultUnit = 'اكتب وحدة القياس.';
+    setItemErrors(next);
+    if (Object.keys(next).length) return;
+    setItemBusy(true);
+    try {
+      const created = await adminService.createMasterItem({
+        categoryId: itemForm.categoryId,
+        name: itemForm.name.trim(),
+        defaultUnit: itemForm.defaultUnit.trim()
+      });
+      await Promise.all([items.reload(), categories.reload()]);
+      setItemForm((prev) => ({ ...prev, name: '', defaultUnit: '' }));
+      toast.success(`المنتج "${created.name}" اتضاف للكتالوج.`);
+    } catch (err) {
+      setItemErrors(err.fields || { name: err.message });
+      toast.error(err.message);
+    } finally {
+      setItemBusy(false);
+    }
+  };
+
+  const askDeleteItem = async (item) => {
+    setDeleteItem(item);
+    setImpact(null);
+    setImpactLoading(true);
+    try {
+      setImpact(await adminService.masterItemImpact(item.id));
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setImpactLoading(false);
+    }
+  };
+
+  const confirmDeleteItem = async () => {
+    try {
+      const result = await adminService.deleteMasterItem(deleteItem.id);
+      setDeleteItem(null);
+      await Promise.all([items.reload(), categories.reload()]);
+      toast.success(`المنتج اتمسح ومعاه ${result.deletedOffers} عرض.`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const confirmDeleteCategory = async () => {
+    try {
+      await adminService.deleteCategory(deleteCategory.id);
+      setDeleteCategory(null);
+      await categories.reload();
+      toast.success('القسم اتمسح.');
+    } catch (err) {
+      setDeleteCategory(null);
+      toast.error(err.message);
+    }
+  };
+
+  return (
+    <div className="stack">
+      <div className="grid two">
+        <section className="card" aria-labelledby="cat-title">
+          <h2 id="cat-title">📂 الأقسام</h2>
+          <form className="form" onSubmit={addCategory} noValidate>
+            <div className="form-grid two">
+              <div className="field">
+                <label htmlFor="cat-name">اسم القسم</label>
+                <input
+                  id="cat-name"
+                  className={`input ${catErrors.name ? 'invalid' : ''}`}
+                  value={catForm.name}
+                  onChange={(e) => setCatForm((p) => ({ ...p, name: e.target.value }))}
+                  maxLength={80}
+                />
+                <FieldError message={catErrors.name} />
+              </div>
+              <div className="field">
+                <label htmlFor="cat-icon">أيقونة (إيموجي)</label>
+                <input
+                  id="cat-icon"
+                  className="input"
+                  value={catForm.icon}
+                  onChange={(e) => setCatForm((p) => ({ ...p, icon: e.target.value }))}
+                  maxLength={8}
+                  placeholder="📦"
+                />
+              </div>
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={catBusy}>
+              {catBusy ? <Spinner small /> : '➕'} ضيف قسم
+            </button>
+          </form>
+
+          <hr className="divider" />
+
+          {categories.loading && !categories.data ? <Loading /> : null}
+          {categories.error ? <ErrorState error={categories.error} onRetry={categories.reload} /> : null}
+          {categories.data && categories.data.length === 0 ? <EmptyState icon="📂" title="مفيش أقسام لسه" /> : null}
+          {categories.data && categories.data.length > 0 ? (
+            <div className="table-wrap">
+              <table className="table" style={{ minWidth: 420 }}>
+                <thead>
+                  <tr>
+                    <th>القسم</th>
+                    <th>عدد المنتجات</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {categories.data.map((category) => (
+                    <tr key={category.id}>
+                      <td className="bold">
+                        {category.icon} {category.name}
+                      </td>
+                      <td>{category.itemCount}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-danger-outline btn-sm"
+                          disabled={!category.canDelete}
+                          title={category.canDelete ? 'امسح القسم' : 'امسح المنتجات اللي جواه الأول'}
+                          onClick={() => setDeleteCategory(category)}
+                        >
+                          امسح
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+          <p className="xsmall muted mt-2 mb-0">القسم ينفع يتمسح بس لما يكون فاضي من المنتجات.</p>
+        </section>
+
+        <section className="card" aria-labelledby="item-title">
+          <h2 id="item-title">📚 إضافة منتج للكتالوج</h2>
+          <form className="form" onSubmit={addItem} noValidate>
+            <div className="field">
+              <label htmlFor="item-category">القسم</label>
+              <select
+                id="item-category"
+                className={`select ${itemErrors.categoryId ? 'invalid' : ''}`}
+                value={itemForm.categoryId}
+                onChange={(e) => setItemForm((p) => ({ ...p, categoryId: e.target.value }))}
+              >
+                <option value="">— اختار القسم —</option>
+                {(categories.data || []).map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.icon} {category.name}
+                  </option>
+                ))}
+              </select>
+              <FieldError message={itemErrors.categoryId} />
+            </div>
+            <div className="form-grid two">
+              <div className="field">
+                <label htmlFor="item-name">اسم المنتج</label>
+                <input
+                  id="item-name"
+                  className={`input ${itemErrors.name ? 'invalid' : ''}`}
+                  value={itemForm.name}
+                  onChange={(e) => setItemForm((p) => ({ ...p, name: e.target.value }))}
+                  maxLength={120}
+                />
+                <FieldError message={itemErrors.name} />
+              </div>
+              <div className="field">
+                <label htmlFor="item-unit">وحدة القياس الافتراضية</label>
+                <input
+                  id="item-unit"
+                  className={`input ${itemErrors.defaultUnit ? 'invalid' : ''}`}
+                  value={itemForm.defaultUnit}
+                  onChange={(e) => setItemForm((p) => ({ ...p, defaultUnit: e.target.value }))}
+                  maxLength={30}
+                  placeholder="قطعة / متر / طن…"
+                  list="unit-suggestions"
+                />
+                <datalist id="unit-suggestions">
+                  {['قطعة', 'متر', 'متر طولي', 'متر مربع', 'متر مكعب', 'طن', 'كيلو', 'لتر', 'كيس', 'لفة'].map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+                <FieldError message={itemErrors.defaultUnit} />
+              </div>
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={itemBusy}>
+              {itemBusy ? <Spinner small /> : '➕'} ضيف المنتج
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <section className="card" aria-labelledby="items-title">
+        <div className="section-title">
+          <h2 id="items-title">الكتالوج الموحّد</h2>
+          <select className="select" style={{ width: 'auto' }} value={itemFilter} onChange={(e) => setItemFilter(e.target.value)} aria-label="فلتر القسم">
+            <option value="">كل الأقسام</option>
+            {(categories.data || []).map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {items.loading && !items.data ? <Loading /> : null}
+        {items.error ? <ErrorState error={items.error} onRetry={items.reload} /> : null}
+        {items.data && items.data.length === 0 ? <EmptyState icon="📚" title="مفيش منتجات في الكتالوج هنا" /> : null}
+        {items.data && items.data.length > 0 ? (
+          <div className="table-wrap">
+            <table className="table" style={{ minWidth: 560 }} data-testid="catalog-table">
+              <thead>
+                <tr>
+                  <th>المنتج</th>
+                  <th>القسم</th>
+                  <th>الوحدة</th>
+                  <th>عدد العروض</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {items.data.map((item) => (
+                  <tr key={item.id}>
+                    <td className="bold">{item.name}</td>
+                    <td>
+                      {item.categoryIcon} {item.categoryName}
+                    </td>
+                    <td>{item.defaultUnit}</td>
+                    <td>{item.offerCount}</td>
+                    <td>
+                      <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => askDeleteItem(item)}>
+                        امسح
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteItem)}
+        title="⚠️ مسح منتج من الكتالوج"
+        danger
+        confirmLabel="أيوه، امسح المنتج وعروضه"
+        onClose={() => setDeleteItem(null)}
+        onConfirm={confirmDeleteItem}
+      >
+        {deleteItem ? (
+          <div className="stack-sm">
+            <p className="mb-0">
+              هتمسح <strong>{deleteItem.name}</strong> من الكتالوج.
+            </p>
+            <div className="alert alert-danger">
+              <strong>تحذير:</strong> المسح هيمسح معاه كل عروض الموردين على المنتج ده.
+              {impactLoading ? ' بنحسب عدد العروض…' : null}
+              {impact ? (
+                <>
+                  {' '}
+                  هيتمسح <strong>{impact.offers.total}</strong> عرض ({impact.offers.approved} معتمد، {impact.offers.pending} مستني، {impact.offers.rejected} مرفوض).
+                </>
+              ) : null}
+            </div>
+            {impact && impact.openOrders > 0 ? (
+              <div className="alert alert-warning">
+                فيه {impact.openOrders} طلب مفتوح على العروض دي. الطلبات نفسها مش هتتمسح وهتكمل عادي لأنها محتفظة باسم المنتج والسعر وقت الطلب.
+              </div>
+            ) : null}
+            <p className="small muted mb-0">الطلبات والفواتير القديمة مش هتتأثر.</p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteCategory)}
+        title="مسح قسم"
+        danger
+        confirmLabel="امسح القسم"
+        onClose={() => setDeleteCategory(null)}
+        onConfirm={confirmDeleteCategory}
+      >
+        {deleteCategory ? (
+          <p className="mb-0">
+            هتمسح القسم <strong>{deleteCategory.name}</strong>. القسم فاضي فمفيش حاجة تانية هتتأثر.
+          </p>
+        ) : null}
+      </ConfirmDialog>
+    </div>
+  );
+}

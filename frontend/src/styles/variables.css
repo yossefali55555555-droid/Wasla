@@ -1,0 +1,134 @@
+/* ───────────────────────────────────────────────
+   Wasla design tokens. Every color in the app comes from here,
+   so light and dark themes switch by changing variables only.
+   ─────────────────────────────────────────────── */
+
+:root {
+  /* Brand */
+  --brand-navy: #003c6c;
+  --brand-blue: #00549c;
+  --brand-sky: #3ca8e4;
+  --brand-gold: #fccc00;
+  --brand-success: #1e8e5a;
+  --brand-danger: #d64545;
+  --brand-warning: #c77700;
+
+  /* Surfaces */
+  --color-bg: #f2f6fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f9fc;
+  --color-surface-3: #e8eef5;
+  --color-border: #d9e2ec;
+  --color-border-strong: #b8c6d6;
+
+  /* Text */
+  --color-text: #1b2a3a;
+  --color-text-muted: #5b6b7d;
+  --color-heading: #003c6c;
+  --color-link: #00549c;
+  --color-on-brand: #ffffff;
+  --color-on-gold: #1b2a3a;
+
+  /* Semantic */
+  --color-primary: #00549c;
+  --color-primary-hover: #003c6c;
+  --color-cta: #fccc00;
+  --color-cta-hover: #e6b800;
+  --color-accent: #3ca8e4;
+  --color-success: #1e8e5a;
+  --color-success-bg: #e5f5ed;
+  --color-danger: #d64545;
+  --color-danger-bg: #fdecec;
+  --color-warning: #a86400;
+  --color-warning-bg: #fff4dc;
+  --color-info-bg: #e6f3fc;
+
+  /* Header */
+  --header-bg: #003c6c;
+  --header-text: #ffffff;
+  --header-height: 64px;
+
+  /* Charts */
+  --chart-bar: #3ca8e4;
+  --chart-bar-cheap: #1e8e5a;
+  --chart-bar-pricey: #d64545;
+  --chart-track: #e8eef5;
+
+  /* Typography */
+  --font-heading: 'Cairo', 'Tajawal', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  --font-body: 'Tajawal', 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  --fs-xs: 0.8rem;
+  --fs-sm: 0.9rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.15rem;
+  --fs-xl: 1.4rem;
+  --fs-2xl: 1.8rem;
+  --fs-3xl: 2.3rem;
+
+  /* Spacing & shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(0, 40, 80, 0.06), 0 1px 3px rgba(0, 40, 80, 0.06);
+  --shadow-md: 0 4px 14px rgba(0, 40, 80, 0.1);
+  --shadow-lg: 0 18px 48px rgba(0, 30, 60, 0.22);
+  --focus-ring: 0 0 0 3px rgba(60, 168, 228, 0.45);
+  --touch-min: 44px;
+  --container: 1200px;
+  --overlay: rgba(0, 20, 40, 0.55);
+}
+
+[data-theme='dark'] {
+  --color-bg: #0b1622;
+  --color-surface: #13212f;
+  --color-surface-2: #182a3b;
+  --color-surface-3: #1f3447;
+  --color-border: #2a4257;
+  --color-border-strong: #3a5770;
+
+  --color-text: #e4edf6;
+  --color-text-muted: #9fb3c8;
+  /* Light blue headings so they stay readable on dark surfaces */
+  --color-heading: #8fd0ff;
+  --color-link: #6cc2f5;
+  --color-on-gold: #1b2a3a;
+
+  --color-primary: #2f86d6;
+  --color-primary-hover: #3ca8e4;
+  --color-cta: #fccc00;
+  --color-cta-hover: #ffd83d;
+  --color-accent: #3ca8e4;
+  --color-success: #3cc488;
+  --color-success-bg: #12352a;
+  --color-danger: #f07070;
+  --color-danger-bg: #3d1c1f;
+  --color-warning: #f2b347;
+  --color-warning-bg: #3a2c10;
+  --color-info-bg: #12304a;
+
+  --header-bg: #071a2c;
+  --header-text: #e4edf6;
+
+  --chart-bar: #3ca8e4;
+  --chart-bar-cheap: #3cc488;
+  --chart-bar-pricey: #f07070;
+  --chart-track: #1f3447;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.6);
+  --overlay: rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}

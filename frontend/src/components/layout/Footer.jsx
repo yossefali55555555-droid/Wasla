@@ -1,0 +1,16 @@
+const BASE = import.meta.env.BASE_URL;
+
+export default function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="site-footer__inner">
+        {/* Full logo (dark-blue wordmark) is only used on light backgrounds; in dark mode it sits on a white chip. */}
+        <span className="footer-logo-chip">
+          <img src={`${BASE}images/wasla-logo-full.png`} alt="وصلة WASLA" width="96" height="54" loading="lazy" />
+        </span>
+        <p className="mb-0">وصلة — بنوصّل المقاول بالمورد، من المخزن للموقع.</p>
+        <p className="mb-0 xsmall">© {new Date().getFullYear()} وصلة. كل الحقوق محفوظة.</p>
+      </div>
+    </footer>
+  );
+}

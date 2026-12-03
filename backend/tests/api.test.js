@@ -1,0 +1,567 @@
+// End-to-end API test of the whole Wasla business workflow (Supertest).
+// Runs against an in-memory MongoDB replica set, or MONGODB_URI_TEST if set.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import bcrypt from 'bcrypt';
+import {
+  startTestEnvironment,
+  stopTestEnvironment,
+  createClient,
+  signatureImage,
+  blankSignature,
+  photoImage,
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD
+} from './helpers.js';
+
+let app;
+let db;
+let models;
+const ctx = {};
+
+before(async () => {
+  ({ app, db, models } = await startTestEnvironment());
+});
+
+after(async () => {
+  await stopTestEnvironment(db);
+});
+
+const unique = Date.now().toString(36);
+const contractorData = {
+  role: 'contractor',
+  name: 'أحمد المقاول',
+  company: 'شركة البناء الحديث',
+  phone: '01011111111',
+  email: `contractor-${unique}@wasla.test`,
+  password: 'Contractor123',
+  address: 'مدينة نصر'
+};
+const supplierData = {
+  role: 'supplier',
+  name: 'محمود المورد',
+  company: 'مخازن النيل',
+  phone: '01022222222',
+  email: `supplier-${unique}@wasla.test`,
+  password: 'Supplier123',
+  address: 'شبرا',
+  location: { lat: 30.07, lng: 31.245 },
+  paymentNumber: '01022222222',
+  accountNumber: 'EG12-3456-7890'
+};
+const supplier2Data = {
+  ...supplierData,
+  name: 'سعيد المورد',
+  company: 'الهرم للتوريدات',
+  email: `supplier2-${unique}@wasla.test`,
+  phone: '01033333333',
+  location: { lat: 29.99, lng: 31.15 },
+  paymentNumber: '01033333333'
+};
+
+test('health endpoint responds', async () => {
+  const res = await request(app).get('/api/health');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+});
+
+test('state-changing requests without a CSRF token are rejected', async () => {
+  const res = await request(app).post('/api/auth/login').send({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+  assert.equal(res.status, 403);
+  assert.equal(res.body.error.code, 'CSRF_INVALID');
+});
+
+test('requests from a foreign Origin are rejected', async () => {
+  const client = await createClient(app);
+  const res = await client.agent
+    .post('/api/auth/login')
+    .set('Origin', 'https://evil.example')
+    .set('X-CSRF-Token', client.csrf)
+    .send({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+  assert.equal(res.status, 403);
+});
+
+test('supplier registration requires a map location and payment number', async () => {
+  const client = await createClient(app);
+  const { location, paymentNumber, ...withoutLocation } = supplierData;
+  const res = await client.post('/api/auth/register', { ...withoutLocation, email: `x-${unique}@wasla.test` });
+  assert.equal(res.status, 400);
+  assert.ok(res.body.error.details.fields.location);
+  assert.ok(res.body.error.details.fields.paymentNumber);
+  assert.ok(location && paymentNumber);
+});
+
+test('registration creates pending accounts that cannot use the app', async () => {
+  ctx.contractor = await createClient(app);
+  ctx.supplier = await createClient(app);
+  ctx.supplier2 = await createClient(app);
+
+  let res = await ctx.contractor.post('/api/auth/register', contractorData);
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.user.status, 'pending');
+  ctx.contractorId = res.body.user.id;
+
+  res = await ctx.supplier.post('/api/auth/register', supplierData);
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  ctx.supplierId = res.body.user.id;
+
+  res = await ctx.supplier2.post('/api/auth/register', supplier2Data);
+  assert.equal(res.status, 201);
+  ctx.supplier2Id = res.body.user.id;
+
+  const user = await models.User.findById(ctx.contractorId).select('+passwordHash');
+  assert.ok(user.passwordHash.startsWith('$2'), 'password must be bcrypt-hashed');
+  assert.ok(await bcrypt.compare(contractorData.password, user.passwordHash));
+
+  res = await ctx.contractor.get('/api/offers');
+  assert.equal(res.status, 403);
+  assert.equal(res.body.error.code, 'ACCOUNT_PENDING');
+
+  res = await ctx.contractor.post('/api/auth/register', contractorData);
+  assert.equal(res.status, 409);
+});
+
+test('admin logs in and approves accounts; a second admin exists for notifications', async () => {
+  ctx.admin = await createClient(app);
+  let res = await ctx.admin.post('/api/auth/login', { email: ADMIN_EMAIL, password: 'wrong-password1' });
+  assert.equal(res.status, 401);
+  res = await ctx.admin.post('/api/auth/login', { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.user.role, 'admin');
+
+  const second = await models.User.create({
+    role: 'admin',
+    name: 'أدمن تاني',
+    phone: '01099999999',
+    email: `admin2-${unique}@wasla.test`,
+    passwordHash: await bcrypt.hash('Admin2Pass123', 4),
+    status: 'approved'
+  });
+  ctx.admin2Id = second._id.toString();
+
+  res = await ctx.admin.get('/api/admin/users?status=pending');
+  assert.equal(res.status, 200);
+  const pendingIds = res.body.users.map((u) => u.id);
+  for (const id of [ctx.contractorId, ctx.supplierId, ctx.supplier2Id]) {
+    assert.ok(pendingIds.includes(id));
+    res = await ctx.admin.patch(`/api/admin/users/${id}/status`, { status: 'approved' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.user.status, 'approved');
+  }
+
+  // Non-admins cannot reach admin endpoints.
+  res = await ctx.contractor.get('/api/admin/stats');
+  assert.equal(res.status, 403);
+});
+
+test('suppliers can only create offers from the master catalog', async () => {
+  let res = await ctx.supplier.get('/api/catalog/categories');
+  assert.equal(res.status, 200);
+  const plumbing = res.body.categories.find((c) => c.name === 'سباكة');
+  const electric = res.body.categories.find((c) => c.name === 'كهرباء');
+  assert.ok(plumbing && electric, 'seeded categories exist');
+  assert.equal(res.body.categories.length >= 6, true);
+
+  res = await ctx.supplier.get(`/api/catalog/items?category=${plumbing.id}`);
+  const mixer = res.body.items.find((i) => i.name === 'خلاط مياه حراري');
+  assert.equal(mixer.defaultUnit, 'قطعة');
+  ctx.plumbing = plumbing;
+  ctx.mixer = mixer;
+
+  // Item from another category → rejected
+  res = await ctx.supplier.post('/api/offers', {
+    categoryId: electric.id,
+    masterItemId: mixer.id,
+    classType: 'A',
+    material: 'نحاس',
+    price: 1500,
+    unitConfirmed: true
+  });
+  assert.equal(res.status, 400);
+
+  // Free-text product name is impossible: unknown fields are ignored and an unknown id is rejected
+  res = await ctx.supplier.post('/api/offers', {
+    categoryId: plumbing.id,
+    masterItemId: '65a1b2c3d4e5f60718293a4b',
+    itemName: 'منتج من دماغي',
+    classType: 'A',
+    material: 'نحاس',
+    price: 1500,
+    unitConfirmed: true
+  });
+  assert.equal(res.status, 400);
+
+  // Unit must be confirmed
+  res = await ctx.supplier.post('/api/offers', {
+    categoryId: plumbing.id,
+    masterItemId: mixer.id,
+    classType: 'A',
+    material: 'نحاس',
+    price: 1500,
+    unitConfirmed: false
+  });
+  assert.equal(res.status, 400);
+
+  res = await ctx.supplier.post('/api/offers', {
+    categoryId: plumbing.id,
+    masterItemId: mixer.id,
+    classType: 'A',
+    material: 'نحاس إيطالي',
+    price: 1500,
+    unit: 'طن',
+    unitConfirmed: true,
+    description: 'ضمان 5 سنين'
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.offer.status, 'pending');
+  assert.equal(res.body.offer.unit, 'قطعة', 'unit always comes from the master catalog');
+  assert.equal(res.body.offer.itemName, 'خلاط مياه حراري');
+  ctx.offerId = res.body.offer.id;
+
+  res = await ctx.supplier2.post('/api/offers', {
+    categoryId: plumbing.id,
+    masterItemId: mixer.id,
+    classType: 'B',
+    material: 'نحاس صيني',
+    price: 1100,
+    unitConfirmed: true
+  });
+  assert.equal(res.status, 201);
+  ctx.offer2Id = res.body.offer.id;
+
+  // Admins were notified about the new offers
+  const adminNotes = await models.Notification.find({ user: ctx.admin2Id, message: /عرض جديد/ });
+  assert.ok(adminNotes.length >= 2);
+});
+
+test('pending offers are invisible to contractors until approved', async () => {
+  let res = await ctx.contractor.get('/api/offers');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.offers.some((o) => o.id === ctx.offerId), false);
+  assert.ok(res.body.analysis, 'analysis section always present');
+  assert.ok(res.body.analysis.summaryMessage.length > 0, 'empty comparison explains itself');
+
+  res = await ctx.supplier.patch(`/api/admin/offers/${ctx.offerId}/status`, { status: 'approved' });
+  assert.equal(res.status, 403, 'suppliers cannot approve offers');
+
+  for (const id of [ctx.offerId, ctx.offer2Id]) {
+    res = await ctx.admin.patch(`/api/admin/offers/${id}/status`, { status: 'approved' });
+    assert.equal(res.status, 200);
+  }
+
+  const note = await models.Notification.findOne({ user: ctx.supplierId, message: /تمت الموافقة/ });
+  assert.ok(note, 'supplier notified of approval');
+
+  res = await ctx.contractor.get('/api/offers');
+  assert.ok(res.body.offers.some((o) => o.id === ctx.offerId));
+  const item = res.body.analysis.items.find((i) => i.masterItemId === ctx.mixer.id);
+  assert.equal(item.comparable, true);
+  assert.equal(item.cheapest.price, 1100);
+  assert.equal(item.priciest.price, 1500);
+  assert.equal(item.average.price, 1300);
+});
+
+test('nearest sorting uses $geoNear and reports km distance', async () => {
+  const res = await ctx.contractor.get('/api/offers?lat=30.06&lng=31.24&sort=nearest');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.locationActive, true);
+  const [first, second] = res.body.offers;
+  assert.equal(first.id, ctx.offerId, 'closest supplier first');
+  assert.ok(typeof first.distanceKm === 'number' && first.distanceKm < second.distanceKm);
+  assert.ok(first.badges.includes('nearest'));
+  assert.ok(first.badges.includes('bestValue'), 'nearest non-cheapest gets best value');
+  assert.ok(second.badges.includes('cheapest'));
+});
+
+test('contractor places an order with snapshotted price; supplier is notified', async () => {
+  let res = await ctx.contractor.post('/api/orders', {
+    offerId: ctx.offerId,
+    quantity: 10,
+    note: 'التسليم الصبح',
+    deliveryLocation: { lat: 30.06, lng: 31.24 },
+    deliveryAddress: 'مدينة نصر - عمارة 5'
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const order = res.body.order;
+  ctx.orderId = order.id;
+  assert.equal(order.status, 'pending');
+  assert.equal(order.itemName, 'خلاط مياه حراري');
+  assert.equal(order.unit, 'قطعة');
+  assert.equal(order.unitPrice, 1500);
+  assert.equal(order.originalTotal, 15000);
+  assert.equal(order.supplierDetailsVisible, false);
+  assert.equal(order.supplier.paymentNumber, undefined, 'payment hidden before confirmation');
+
+  res = await ctx.supplier.get('/api/notifications');
+  assert.ok(res.body.unreadCount >= 1);
+  assert.ok(res.body.notifications.some((n) => n.message.includes('طلب جديد') && n.link === `/orders/${ctx.orderId}`));
+
+  // Later price change on the offer must not touch the order
+  await models.Offer.updateOne({ _id: ctx.offerId }, { $set: { price: 9999 } });
+  res = await ctx.contractor.get(`/api/orders/${ctx.orderId}`);
+  assert.equal(res.body.order.unitPrice, 1500);
+});
+
+test('ownership: other contractors cannot see the order', async () => {
+  const outsider = await createClient(app);
+  await outsider.post('/api/auth/register', { ...contractorData, email: `outsider-${unique}@wasla.test` });
+  const outsiderUser = await models.User.findOne({ email: `outsider-${unique}@wasla.test` });
+  await models.User.updateOne({ _id: outsiderUser._id }, { $set: { status: 'approved' } });
+  ctx.outsider = outsider;
+  const res = await outsider.get(`/api/orders/${ctx.orderId}`);
+  assert.equal(res.status, 403);
+  const list = await outsider.get('/api/orders');
+  assert.equal(list.body.orders.length, 0);
+});
+
+test('only pending → confirmed is allowed and payment info appears after confirmation', async () => {
+  // Contractor cannot deliver before confirmation
+  let res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد')
+    .field('deliveredQuantity', '10')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(res.status, 409);
+
+  res = await ctx.supplier2.post(`/api/orders/${ctx.orderId}/confirm`, {
+    expectedDelivery: new Date(Date.now() + 86400000).toISOString()
+  });
+  assert.equal(res.status, 403, 'another supplier cannot confirm');
+
+  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: '2001-01-01T10:00:00Z' });
+  assert.equal(res.status, 400, 'past dates rejected');
+
+  const expected = new Date(Date.now() + 2 * 86400000);
+  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: expected.toISOString() });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.order.status, 'confirmed');
+
+  res = await ctx.contractor.get(`/api/orders/${ctx.orderId}`);
+  const order = res.body.order;
+  assert.equal(order.supplierDetailsVisible, true);
+  assert.equal(order.supplier.paymentNumber, supplierData.paymentNumber);
+  assert.equal(order.supplier.accountNumber, supplierData.accountNumber);
+  assert.equal(order.supplier.phone, supplierData.phone);
+  assert.equal(new Date(order.expectedDelivery).getTime(), expected.getTime());
+
+  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/reject`, {});
+  assert.equal(res.status, 409, 'cannot reject a confirmed order');
+});
+
+test('delivery confirmation validates the signature and uploads', async () => {
+  let res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد السواق')
+    .field('deliveredQuantity', '7')
+    .attach('signature', await blankSignature(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.code, 'EMPTY_SIGNATURE');
+
+  res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد السواق')
+    .field('deliveredQuantity', '7');
+  assert.equal(res.status, 400, 'signature required');
+
+  res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد السواق')
+    .field('deliveredQuantity', '11')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(res.status, 400, 'cannot receive more than ordered');
+
+  res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد السواق')
+    .field('deliveredQuantity', '7')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' })
+    .attach('photo', Buffer.from('MZ-not-an-image-at-all-really'), { filename: 'evil.jpg', contentType: 'image/jpeg' });
+  assert.equal(res.status, 400, 'fake image rejected by magic bytes');
+
+  const outsiderRes = await ctx.outsider.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.outsider.csrf)
+    .field('driverName', 'x')
+    .field('deliveredQuantity', '1')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(outsiderRes.status, 403);
+
+  assert.equal(await models.Upload.countDocuments({ order: ctx.orderId }), 0, 'no orphan uploads after failures');
+});
+
+test('shortage delivery: server computes the adjusted invoice and notifies supplier + all admins', async () => {
+  const res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد السواق')
+    .field('deliveredQuantity', '7')
+    .field('deliveryNote', 'كرتونة ناقصة')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' })
+    .attach('photo', await photoImage(), { filename: 'goods.jpg', contentType: 'image/jpeg' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const order = res.body.order;
+  assert.equal(order.status, 'completed');
+  assert.equal(order.deliveredQuantity, 7);
+  assert.equal(order.finalInvoice, 10500, '1500 × 7, computed on the server');
+  assert.equal(order.originalTotal, 15000);
+  assert.equal(order.hasShortage, true);
+  assert.equal(order.shortageQuantity, 3);
+  assert.equal(order.shortageAmount, 4500);
+  assert.equal(order.driverName, 'سيد السواق');
+  assert.ok(order.driverSignatureId);
+  assert.ok(order.driverPhotoId);
+  ctx.signatureId = order.driverSignatureId;
+  ctx.photoId = order.driverPhotoId;
+
+  const uploads = await models.Upload.find({ order: ctx.orderId }).select('+data');
+  assert.equal(uploads.length, 2);
+  uploads.forEach((u) => {
+    assert.ok(Buffer.isBuffer(u.data) && u.data.length > 0 && u.size <= 2 * 1024 * 1024, 'stored in MongoDB');
+  });
+
+  const supplierNote = await models.Notification.findOne({ user: ctx.supplierId, message: /بعجز/ });
+  assert.ok(supplierNote, 'supplier notified of shortage');
+  assert.match(supplierNote.message, /عجز/);
+  assert.match(supplierNote.message, /الفاتورة النهائية/);
+
+  for (const adminId of [ctx.admin2Id]) {
+    const n = await models.Notification.findOne({ user: adminId, message: /عجز/ });
+    assert.ok(n, 'every admin notified');
+  }
+  const seededAdmin = await models.User.findOne({ email: ADMIN_EMAIL });
+  assert.ok(await models.Notification.findOne({ user: seededAdmin._id, message: /عجز/ }));
+
+  const again = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد السواق')
+    .field('deliveredQuantity', '7')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(again.status, 409, 'cannot complete twice');
+});
+
+test('uploads are private and authorized per order', async () => {
+  let res = await request(app).get(`/api/uploads/${ctx.signatureId}`);
+  assert.equal(res.status, 401);
+
+  res = await ctx.outsider.get(`/api/uploads/${ctx.signatureId}`);
+  assert.equal(res.status, 404);
+
+  for (const client of [ctx.contractor, ctx.supplier, ctx.admin]) {
+    res = await client.get(`/api/uploads/${ctx.photoId}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-type'], 'image/jpeg');
+  }
+  res = await ctx.supplier.get(`/api/uploads/${ctx.signatureId}`);
+  assert.equal(res.headers['content-type'], 'image/png');
+});
+
+test('admin dashboard: stats and shortage section', async () => {
+  let res = await ctx.admin.get('/api/admin/stats');
+  assert.equal(res.status, 200);
+  const s = res.body.stats;
+  assert.ok(s.contractors >= 2);
+  assert.ok(s.suppliers >= 2);
+  assert.ok(s.approvedOffers >= 2);
+  assert.ok(s.totalOrders >= 1);
+  assert.ok(s.completedValue >= 10500);
+  assert.ok(s.shortageOrders >= 1);
+
+  res = await ctx.admin.get('/api/admin/orders?shortage=1');
+  const row = res.body.orders.find((o) => o.id === ctx.orderId);
+  assert.ok(row);
+  assert.equal(row.contractor.phone, contractorData.phone);
+  assert.equal(row.supplier.phone, supplierData.phone);
+  assert.equal(row.driverName, 'سيد السواق');
+  assert.equal(row.finalInvoice, 10500);
+  assert.equal(row.originalTotal, 15000);
+});
+
+test('order schema rejects statuses outside the four allowed', async () => {
+  const order = await models.Order.findById(ctx.orderId);
+  order.status = 'delivered';
+  await assert.rejects(order.validate());
+  order.status = 'disputed';
+  await assert.rejects(order.validate());
+});
+
+test('supplier rejection flow and offer deletion', async () => {
+  let res = await ctx.contractor.post('/api/orders', {
+    offerId: ctx.offer2Id,
+    quantity: 2,
+    deliveryLocation: { lat: 30.06, lng: 31.24 }
+  });
+  assert.equal(res.status, 201);
+  const id = res.body.order.id;
+  res = await ctx.supplier2.post(`/api/orders/${id}/reject`, { reason: 'مش متوفر' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.order.status, 'rejected');
+
+  res = await ctx.supplier.del(`/api/offers/${ctx.offer2Id}`);
+  assert.equal(res.status, 403, 'cannot delete someone else’s offer');
+  res = await ctx.supplier2.del(`/api/offers/${ctx.offer2Id}`);
+  assert.equal(res.status, 200);
+  res = await ctx.contractor.get(`/api/orders/${id}`);
+  assert.equal(res.body.order.itemName, 'خلاط مياه حراري', 'order snapshot survives offer deletion');
+});
+
+test('master item deletion cascades to offers; categories delete only when empty', async () => {
+  let res = await ctx.admin.post('/api/admin/categories', { name: `قسم تجربة ${unique}`, icon: '🧪' });
+  assert.equal(res.status, 201);
+  const categoryId = res.body.category.id;
+  res = await ctx.admin.post('/api/admin/master-items', { categoryId, name: 'منتج تجربة', defaultUnit: 'قطعة' });
+  assert.equal(res.status, 201);
+  const itemId = res.body.item.id;
+
+  res = await ctx.supplier.post('/api/offers', {
+    categoryId,
+    masterItemId: itemId,
+    classType: 'C',
+    material: 'خامة',
+    price: 10,
+    unitConfirmed: true
+  });
+  assert.equal(res.status, 201);
+
+  res = await ctx.admin.del(`/api/admin/categories/${categoryId}`);
+  assert.equal(res.status, 409, 'category with items cannot be deleted');
+
+  res = await ctx.admin.get(`/api/admin/master-items/${itemId}/impact`);
+  assert.equal(res.body.impact.offers.total, 1);
+
+  res = await ctx.admin.del(`/api/admin/master-items/${itemId}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.deletedOffers, 1);
+  assert.equal(await models.Offer.countDocuments({ masterItem: itemId }), 0);
+
+  res = await ctx.admin.del(`/api/admin/categories/${categoryId}`);
+  assert.equal(res.status, 200);
+});
+
+test('notifications: mark one and mark all as read, scoped to the owner', async () => {
+  let res = await ctx.supplier.get('/api/notifications');
+  const someone = res.body.notifications[0];
+  res = await ctx.contractor.post(`/api/notifications/${someone.id}/read`);
+  assert.equal(res.status, 404, 'cannot mark another user’s notification');
+  res = await ctx.supplier.post(`/api/notifications/${someone.id}/read`);
+  assert.equal(res.status, 200);
+  res = await ctx.supplier.post('/api/notifications/read-all');
+  assert.equal(res.status, 200);
+  res = await ctx.supplier.get('/api/notifications/unread-count');
+  assert.equal(res.body.unreadCount, 0);
+});
+
+test('logout destroys the session', async () => {
+  let res = await ctx.contractor.post('/api/auth/logout');
+  assert.equal(res.status, 200);
+  res = await ctx.contractor.get('/api/auth/me');
+  assert.equal(res.body.user, null);
+  res = await ctx.contractor.get('/api/orders');
+  assert.equal(res.status, 401);
+});

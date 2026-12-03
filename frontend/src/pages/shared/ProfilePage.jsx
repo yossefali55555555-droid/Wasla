@@ -1,0 +1,163 @@
+import { useState } from 'react';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import MapPicker from '../../components/maps/MapPicker.jsx';
+import { Spinner, FieldError, AccountStatus } from '../../components/common/Feedback.jsx';
+import { ROLE_LABELS } from '../../utils/format.js';
+
+/** Profile for contractors and suppliers. Suppliers also manage location + payment info. */
+export default function ProfilePage() {
+  useDocumentTitle('حسابي');
+  const { user, updateProfile } = useAuth();
+  const toast = useToast();
+  const isSupplier = user.role === 'supplier';
+  const [form, setForm] = useState({
+    name: user.name || '',
+    company: user.company || '',
+    phone: user.phone || '',
+    address: user.address || '',
+    paymentNumber: user.paymentNumber || '',
+    accountNumber: user.accountNumber || ''
+  });
+  const [location, setLocation] = useState(user.location ? { ...user.location, source: 'saved' } : null);
+  const [editLocation, setEditLocation] = useState(isSupplier && !user.location);
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const next = {};
+    if (form.name.trim().length < 2) next.name = 'اكتب اسمك.';
+    if (!/^\+?[\d\s-]{8,20}$/.test(form.phone.trim())) next.phone = 'رقم الموبايل مش صحيح.';
+    if (isSupplier && form.paymentNumber.trim().length < 6) next.paymentNumber = 'رقم الدفع مطلوب.';
+    if (isSupplier && !location) next.location = 'حدد مكان نشاطك.';
+    if (isSupplier && location && location.source === 'default') next.location = 'حرّك الدبوس لمكان نشاطك الحقيقي.';
+    setErrors(next);
+    if (Object.keys(next).length) return;
+
+    setBusy(true);
+    try {
+      const payload = {
+        name: form.name.trim(),
+        company: form.company.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        paymentNumber: form.paymentNumber.trim(),
+        accountNumber: form.accountNumber.trim()
+      };
+      if (location && location.source !== 'default') payload.location = { lat: location.lat, lng: location.lng };
+      await updateProfile(payload);
+      setEditLocation(false);
+      toast.success('بياناتك اتحفظت.');
+    } catch (err) {
+      setErrors(err.fields || {});
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="container">
+      <div className="page-header">
+        <div>
+          <h1>حسابي</h1>
+          <p>
+            {ROLE_LABELS[user.role]} · <span className="ltr">{user.email}</span>
+          </p>
+        </div>
+        <AccountStatus status={user.status} />
+      </div>
+
+      <form className="card form" onSubmit={submit} noValidate>
+        <div className="form-grid two">
+          <div className="field">
+            <label htmlFor="p-name">الاسم</label>
+            <input id="p-name" className={`input ${errors.name ? 'invalid' : ''}`} value={form.name} onChange={set('name')} />
+            <FieldError message={errors.name} />
+          </div>
+          <div className="field">
+            <label htmlFor="p-company">الشركة / المحل</label>
+            <input id="p-company" className="input" value={form.company} onChange={set('company')} />
+          </div>
+          <div className="field">
+            <label htmlFor="p-phone">الموبايل</label>
+            <input
+              id="p-phone"
+              className={`input ltr ${errors.phone ? 'invalid' : ''}`}
+              style={{ width: '100%' }}
+              value={form.phone}
+              onChange={set('phone')}
+              inputMode="tel"
+            />
+            <FieldError message={errors.phone} />
+          </div>
+          <div className="field">
+            <label htmlFor="p-address">العنوان</label>
+            <input id="p-address" className="input" value={form.address} onChange={set('address')} />
+          </div>
+        </div>
+
+        {isSupplier ? (
+          <div className="card card-muted stack">
+            <h2 className="mb-0">💳 بيانات الدفع</h2>
+            <div className="form-grid two">
+              <div className="field">
+                <label htmlFor="p-payment">رقم الدفع (فودافون كاش / إنستاباي)*</label>
+                <input
+                  id="p-payment"
+                  className={`input ltr ${errors.paymentNumber ? 'invalid' : ''}`}
+                  style={{ width: '100%' }}
+                  value={form.paymentNumber}
+                  onChange={set('paymentNumber')}
+                />
+                <FieldError message={errors.paymentNumber} />
+              </div>
+              <div className="field">
+                <label htmlFor="p-account">رقم الحساب البنكي (اختياري)</label>
+                <input id="p-account" className="input ltr" style={{ width: '100%' }} value={form.accountNumber} onChange={set('accountNumber')} />
+              </div>
+            </div>
+
+            <h2 className="mb-0">📍 مكان النشاط</h2>
+            {editLocation ? (
+              <>
+                <MapPicker
+                  idPrefix="profile"
+                  name="business"
+                  label="حرّك الدبوس لمكان النشاط"
+                  value={location}
+                  onChange={setLocation}
+                  autoLocate={!user.location}
+                />
+                <FieldError message={errors.location} />
+              </>
+            ) : (
+              <div className="row-between">
+                <span className="small">
+                  {location ? (
+                    <span className="ltr">
+                      {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
+                    </span>
+                  ) : (
+                    'مفيش مكان محدد'
+                  )}
+                </span>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditLocation(true)}>
+                  غيّر المكان على الخريطة
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
+          {busy ? <Spinner small /> : null} احفظ التعديلات
+        </button>
+      </form>
+    </div>
+  );
+}

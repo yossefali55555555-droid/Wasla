@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useAsync } from '../../hooks/useAsync.js';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { catalogService, offerService } from '../../services/offers.js';
+import { Loading, ErrorState, EmptyState, Spinner } from '../../components/common/Feedback.jsx';
+import OfferCard from '../../components/offers/OfferCard.jsx';
+import PriceAnalysis from '../../components/offers/PriceAnalysis.jsx';
+import PlaceOrderModal from '../../components/offers/PlaceOrderModal.jsx';
+import NearestLocationModal from '../../components/maps/NearestLocationModal.jsx';
+
+const INITIAL_FILTERS = { category: '', masterItem: '', classType: '', minPrice: '', maxPrice: '', sort: 'price_asc' };
+
+export default function BrowseOffers() {
+  useDocumentTitle('تصفح العروض');
+  const toast = useToast();
+  const categories = useAsync(() => catalogService.categories(), []);
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [items, setItems] = useState([]);
+  const [myLocation, setMyLocation] = useState(null);
+  const [nearestOpen, setNearestOpen] = useState(false);
+  const [orderOffer, setOrderOffer] = useState(null);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!filters.category) {
+      setItems([]);
+      return;
+    }
+    catalogService
+      .items(filters.category)
+      .then(setItems)
+      .catch(() => setItems([]));
+  }, [filters.category]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const query = {
+        category: filters.category,
+        masterItem: filters.masterItem,
+        classType: filters.classType,
+        minPrice: filters.minPrice,
+        maxPrice: filters.maxPrice,
+        sort: filters.sort
+      };
+      if (filters.sort === 'nearest' && myLocation) {
+        query.lat = myLocation.lat;
+        query.lng = myLocation.lng;
+      }
+      const data = await offerService.browse(query);
+      setResult(data);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, myLocation]);
+
+  useEffect(() => {
+    const timer = setTimeout(load, 250);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  const setFilter = (key) => (event) => {
+    const value = event.target.value;
+    setFilters((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'category') next.masterItem = '';
+      return next;
+    });
+  };
+
+  const onSortChange = (event) => {
+    const value = event.target.value;
+    if (value === 'nearest' && !myLocation) {
+      setNearestOpen(true);
+      return;
+    }
+    setFilters((prev) => ({ ...prev, sort: value }));
+  };
+
+  const applyNearest = (point) => {
+    setMyLocation(point);
+    setFilters((prev) => ({ ...prev, sort: 'nearest' }));
+    setNearestOpen(false);
+    toast.success(point.source === 'default' ? 'رتّبنا حسب وسط القاهرة. حدّث موقعك للدقة.' : 'رتّبنا العروض من الأقرب ليك.');
+  };
+
+  const locationActive = Boolean(result?.locationActive);
+
+  return (
+    <div className="container">
+      <div className="page-header">
+        <div>
+          <h1>تصفح العروض</h1>
+          <p>عروض معتمدة من موردين متراجعين. قارن واطلب على طول.</p>
+        </div>
+        <button type="button" className={`btn ${locationActive ? 'btn-primary' : 'btn-outline'}`} onClick={() => setNearestOpen(true)} data-testid="open-nearest">
+          📍 {locationActive ? 'غيّر موقعك' : 'الأقرب ليّا'}
+        </button>
+      </div>
+
+      <section className="card mb-4" aria-label="الفلاتر">
+        <div className="filters">
+          <div className="field">
+            <label htmlFor="f-category">القسم</label>
+            <select id="f-category" className="select" value={filters.category} onChange={setFilter('category')}>
+              <option value="">كل الأقسام</option>
+              {(categories.data || []).map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.icon} {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="f-item">المنتج</label>
+            <select id="f-item" className="select" value={filters.masterItem} onChange={setFilter('masterItem')} disabled={!filters.category}>
+              <option value="">{filters.category ? 'كل المنتجات' : 'اختار القسم الأول'}</option>
+              {items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="f-class">الفئة</label>
+            <select id="f-class" className="select" value={filters.classType} onChange={setFilter('classType')}>
+              <option value="">كل الفئات</option>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+            </select>
+          </div>
+          <div className="field">
+            <span className="label">السعر (ج.م)</span>
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
+              <input
+                className="input"
+                type="number"
+                min="0"
+                inputMode="decimal"
+                placeholder="من"
+                aria-label="أقل سعر"
+                value={filters.minPrice}
+                onChange={setFilter('minPrice')}
+              />
+              <input
+                className="input"
+                type="number"
+                min="0"
+                inputMode="decimal"
+                placeholder="لحد"
+                aria-label="أعلى سعر"
+                value={filters.maxPrice}
+                onChange={setFilter('maxPrice')}
+              />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="f-sort">الترتيب</label>
+            <select id="f-sort" className="select" value={filters.sort} onChange={onSortChange} data-testid="sort-select">
+              <option value="price_asc">الأرخص الأول</option>
+              <option value="price_desc">الأغلى الأول</option>
+              <option value="newest">الأحدث</option>
+              <option value="nearest">الأقرب ليّا 📍</option>
+            </select>
+          </div>
+        </div>
+        <div className="row mt-3">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilters(INITIAL_FILTERS)}>
+            امسح الفلاتر
+          </button>
+          {loading && result ? <Spinner small label="بنحدّث" /> : null}
+          {locationActive && myLocation ? (
+            <span className="small muted">
+              📍 مترتب حسب المسافة من موقعك {myLocation.source === 'default' ? '(افتراضي: القاهرة)' : ''}
+            </span>
+          ) : null}
+        </div>
+      </section>
+
+      {loading && !result ? <Loading text="بنجيب العروض…" /> : null}
+      {error ? <ErrorState error={error} onRetry={load} /> : null}
+
+      {result ? (
+        <>
+          <section aria-labelledby="offers-title">
+            <div className="section-title">
+              <h2 id="offers-title">العروض</h2>
+              <span className="muted small" data-testid="offers-count">
+                {result.offers.length} عرض
+              </span>
+            </div>
+            {result.offers.length === 0 ? (
+              <EmptyState icon="🔍" title="مفيش عروض مطابقة">
+                جرّب تشيل بعض الفلاتر أو تختار قسم تاني. العروض الجديدة بتظهر أول ما الإدارة توافق عليها.
+              </EmptyState>
+            ) : (
+              <div className="offer-grid">
+                {result.offers.map((offer) => (
+                  <OfferCard key={offer.id} offer={offer} onOrder={setOrderOffer} showDistance={locationActive} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <PriceAnalysis analysis={result.analysis} locationActive={locationActive} />
+        </>
+      ) : null}
+
+      <NearestLocationModal open={nearestOpen} initialValue={myLocation} onClose={() => setNearestOpen(false)} onApply={applyNearest} />
+      <PlaceOrderModal
+        offer={orderOffer}
+        open={Boolean(orderOffer)}
+        onClose={() => setOrderOffer(null)}
+        initialLocation={myLocation && myLocation.source !== 'default' ? myLocation : null}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Modal from '../common/Modal.jsx';
+import MapPicker from '../maps/MapPicker.jsx';
+import QuantityStepper from '../orders/QuantityStepper.jsx';
+import { Spinner, FieldError } from '../common/Feedback.jsx';
+import { orderService } from '../../services/orders.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { formatMoney, previewTotal } from '../../utils/format.js';
+
+/** Contractor places an order: quantity, optional note, delivery location on a map. */
+export default function PlaceOrderModal({ offer, open, onClose, initialLocation }) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const mapRef = useRef(null);
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState('');
+  const [location, setLocation] = useState(initialLocation || null);
+  const [address, setAddress] = useState('');
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setQuantity(1);
+      setNote('');
+      setErrors({});
+      setAddress('');
+      setLocation(initialLocation || null);
+    }
+  }, [open, initialLocation]);
+
+  if (!offer) return null;
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const nextErrors = {};
+    if (!(quantity > 0)) nextErrors.quantity = 'الكمية لازم تكون أكبر من صفر.';
+    if (!location) nextErrors.deliveryLocation = 'حدد مكان التسليم على الخريطة.';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) return;
+
+    setBusy(true);
+    try {
+      const order = await orderService.create({
+        offerId: offer.id,
+        quantity,
+        note: note.trim(),
+        deliveryLocation: { lat: location.lat, lng: location.lng },
+        deliveryAddress: address.trim()
+      });
+      onClose();
+      navigate(`/orders/${order.id}`);
+      toast.success('تم إرسال طلبك للمورد. هنبلغك أول ما يأكده 👍');
+    } catch (error) {
+      setErrors(error.fields || {});
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      size="lg"
+      title={`طلب ${offer.itemName}`}
+      onClose={busy ? undefined : onClose}
+      onOpened={() => mapRef.current?.invalidateSize()}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
+            إلغاء
+          </button>
+          <button type="submit" form="place-order-form" className="btn btn-cta" disabled={busy} data-testid="place-order-submit">
+            {busy ? <Spinner small /> : '🛒'} ابعت الطلب
+          </button>
+        </>
+      }
+    >
+      <form id="place-order-form" className="form" onSubmit={submit} noValidate>
+        <div className="alert alert-info">
+          <strong>{offer.supplier.company || offer.supplier.name}</strong> — فئة {offer.classType} — {offer.material}
+          <br />
+          السعر: {formatMoney(offer.price)} / {offer.unit}
+        </div>
+
+        <div className="grid two">
+          <div className="stack-sm">
+            <QuantityStepper id="order-qty" label="الكمية" unit={offer.unit} value={quantity} onChange={setQuantity} min={0.001} max={1000000} />
+            <FieldError message={errors.quantity} />
+          </div>
+          <div className="invoice-live">
+            <div className="row-between">
+              <span className="muted small">الإجمالي التقريبي</span>
+              <span className="money-final">{formatMoney(previewTotal(offer.price, quantity))}</span>
+            </div>
+            <span className="xsmall muted">السعر بيتثبت على الطلب لحظة الإرسال، وأي تغيير بعد كده مش هيأثر عليه.</span>
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="order-note">ملاحظة للمورد (اختياري)</label>
+          <textarea
+            id="order-note"
+            className="textarea"
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="مثلًا: التسليم الصبح بدري، الدور الأرضي"
+          />
+        </div>
+
+        {open ? (
+          <MapPicker
+            ref={mapRef}
+            idPrefix="delivery"
+            name="delivery"
+            label="مكان التسليم *"
+            value={location}
+            onChange={setLocation}
+            onAddress={setAddress}
+            autoLocate={!initialLocation}
+          />
+        ) : null}
+        <FieldError message={errors.deliveryLocation || errors['deliveryLocation.lat']} />
+
+        <div className="field">
+          <label htmlFor="order-address">عنوان التسليم بالتفصيل</label>
+          <input
+            id="order-address"
+            className="input"
+            maxLength={300}
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="الشارع، رقم العمارة، علامة مميزة"
+          />
+        </div>
+      </form>
+    </Modal>
+  );
+}

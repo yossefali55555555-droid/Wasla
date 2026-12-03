@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAsync } from '../../hooks/useAsync.js';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import { adminService } from '../../services/admin.js';
+import { Loading, ErrorState, EmptyState, OrderStatus } from '../../components/common/Feedback.jsx';
+import { formatMoney, formatQty, formatDateTime } from '../../utils/format.js';
+
+export default function AdminOrders() {
+  useDocumentTitle('كل الطلبات');
+  const [status, setStatus] = useState('');
+  const { data, error, loading, reload } = useAsync(() => adminService.orders({ status }), [status]);
+
+  return (
+    <section>
+      <div className="section-title">
+        <h2>كل الطلبات</h2>
+        <select className="select" style={{ width: 'auto' }} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="فلتر الحالة">
+          <option value="">الكل</option>
+          <option value="pending">مستنية التأكيد</option>
+          <option value="confirmed">متأكدة</option>
+          <option value="completed">اتسلمت</option>
+          <option value="rejected">مرفوضة</option>
+        </select>
+      </div>
+      {loading && !data ? <Loading /> : null}
+      {error ? <ErrorState error={error} onRetry={reload} /> : null}
+      {data && data.length === 0 ? (
+        <EmptyState icon="🧾" title="مفيش طلبات">
+          {status ? 'مفيش طلبات بالحالة دي.' : 'أول ما المقاولين يبدأوا يطلبوا، الطلبات هتظهر هنا.'}
+        </EmptyState>
+      ) : null}
+      {data && data.length > 0 ? (
+        <div className="table-wrap">
+          <table className="table" data-testid="orders-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>المنتج</th>
+                <th>المقاول</th>
+                <th>المورد</th>
+                <th>المطلوب</th>
+                <th>المستلم</th>
+                <th>الإجمالي الأصلي</th>
+                <th>الفاتورة النهائية</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((order) => (
+                <tr key={order.id}>
+                  <td className="ltr">{order.id.slice(-6)}</td>
+                  <td className="bold">{order.itemName}</td>
+                  <td>{order.contractor.company || order.contractor.name}</td>
+                  <td>{order.supplier.company || order.supplier.name}</td>
+                  <td className="nowrap">
+                    {formatQty(order.quantity)} {order.unit}
+                  </td>
+                  <td className={`nowrap ${order.hasShortage ? 'text-danger bold' : ''}`}>
+                    {order.deliveredQuantity !== null ? `${formatQty(order.deliveredQuantity)} ${order.unit}` : '—'}
+                  </td>
+                  <td className="nowrap">{formatMoney(order.originalTotal)}</td>
+                  <td className="nowrap">{order.finalInvoice !== null ? formatMoney(order.finalInvoice) : '—'}</td>
+                  <td>
+                    <OrderStatus status={order.status} />
+                  </td>
+                  <td className="nowrap">{formatDateTime(order.createdAt)}</td>
+                  <td>
+                    <Link to={`/orders/${order.id}`} className="btn btn-outline btn-sm">
+                      تفاصيل
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </section>
+  );
+}

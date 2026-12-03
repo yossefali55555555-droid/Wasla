@@ -1,0 +1,147 @@
+import bcrypt from 'bcrypt';
+import { User } from '../models/index.js';
+import { BCRYPT_ROUNDS } from '../services/bootstrapService.js';
+import { notifyAdmins } from '../services/notificationService.js';
+import { issueCsrfToken, rotateCsrfToken } from '../middleware/csrf.js';
+import { AppError, badRequest } from '../utils/AppError.js';
+import { toPoint } from '../utils/geo.js';
+import { SESSION_COOKIE_NAME } from '../config/session.js';
+import { env } from '../config/env.js';
+
+// Comparing against a real hash when the email does not exist keeps response
+// times equal, so attackers cannot probe which emails are registered.
+let dummyHashPromise = null;
+function getDummyHash() {
+  if (!dummyHashPromise) dummyHashPromise = bcrypt.hash('wasla-timing-equaliser-password', BCRYPT_ROUNDS);
+  return dummyHashPromise;
+}
+
+function regenerateSession(req) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+function saveSession(req) {
+  return new Promise((resolve, reject) => {
+    req.session.save((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+async function startSession(req, user) {
+  // New session id on login/registration prevents session fixation.
+  await regenerateSession(req);
+  req.session.userId = user._id.toString();
+  req.session.role = user.role;
+  const csrfToken = rotateCsrfToken(req);
+  await saveSession(req);
+  return csrfToken;
+}
+
+export async function getCsrfToken(req, res) {
+  const csrfToken = issueCsrfToken(req);
+  res.set('Cache-Control', 'no-store');
+  res.json({ csrfToken });
+}
+
+export async function me(req, res) {
+  res.set('Cache-Control', 'no-store');
+  res.json({ user: req.user ? req.user.toPublicJSON() : null });
+}
+
+export async function register(req, res) {
+  const data = req.body;
+
+  const existing = await User.exists({ email: data.email });
+  if (existing) {
+    throw new AppError(409, 'الإيميل ده متسجل قبل كده، جرّب تسجل دخول.', 'EMAIL_TAKEN');
+  }
+
+  const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
+  const doc = {
+    role: data.role,
+    name: data.name,
+    company: data.company,
+    phone: data.phone,
+    email: data.email,
+    passwordHash,
+    status: 'pending',
+    address: data.address
+  };
+  if (data.location) doc.location = toPoint(data.location);
+  if (data.role === 'supplier') {
+    doc.paymentNumber = data.paymentNumber;
+    doc.accountNumber = data.accountNumber;
+  }
+
+  let user;
+  try {
+    user = await User.create(doc);
+  } catch (error) {
+    if (error && error.code === 11000) {
+      throw new AppError(409, 'الإيميل ده متسجل قبل كده، جرّب تسجل دخول.', 'EMAIL_TAKEN');
+    }
+    throw error;
+  }
+
+  const roleLabel = user.role === 'supplier' ? 'مورد' : 'مقاول';
+  await notifyAdmins(`حساب ${roleLabel} جديد مستني المراجعة: ${user.name}${user.company ? ` (${user.company})` : ''}`, '/admin/accounts');
+
+  const csrfToken = await startSession(req, user);
+  res.status(201).json({ user: user.toPublicJSON(), csrfToken });
+}
+
+export async function login(req, res) {
+  const { email, password } = req.body;
+  const user = await User.findOne({ email }).select('+passwordHash');
+  const valid = await bcrypt.compare(password, user ? user.passwordHash : await getDummyHash());
+  if (!user || !valid) {
+    throw new AppError(401, 'الإيميل أو كلمة السر غلط.', 'INVALID_CREDENTIALS');
+  }
+
+  await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
+
+  const csrfToken = await startSession(req, user);
+  res.json({ user: user.toPublicJSON(), csrfToken });
+}
+
+export async function logout(req, res) {
+  await new Promise((resolve) => {
+    req.session.destroy((error) => {
+      if (error) console.error('[auth] session destroy failed:', error.message);
+      resolve();
+    });
+  });
+  res.clearCookie(SESSION_COOKIE_NAME, {
+    path: '/',
+    httpOnly: true,
+    secure: env.isProd,
+    sameSite: 'lax'
+  });
+  res.json({ ok: true });
+}
+
+export async function updateProfile(req, res) {
+  const data = req.body;
+  const user = req.user;
+
+  user.name = data.name;
+  user.company = data.company;
+  user.phone = data.phone;
+  user.address = data.address;
+
+  if (user.role === 'supplier') {
+    if (!data.location && !user.location) {
+      throw badRequest('المورد لازم يحدد مكان نشاطه على الخريطة.', { fields: { location: 'حدد الموقع على الخريطة.' } });
+    }
+    if (!data.paymentNumber || data.paymentNumber.length < 6) {
+      throw badRequest('رقم الدفع مطلوب للمورد.', { fields: { paymentNumber: 'رقم الدفع مطلوب.' } });
+    }
+    user.paymentNumber = data.paymentNumber;
+    user.accountNumber = data.accountNumber;
+  }
+  if (data.location) user.location = toPoint(data.location);
+
+  await user.save();
+  res.json({ user: user.toPublicJSON() });
+}

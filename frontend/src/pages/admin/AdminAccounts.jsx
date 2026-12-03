@@ -1,0 +1,207 @@
+import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { useAsync } from '../../hooks/useAsync.js';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { adminService } from '../../services/admin.js';
+import { Loading, ErrorState, EmptyState, AccountStatus } from '../../components/common/Feedback.jsx';
+import { ROLE_LABELS, formatDateTime } from '../../utils/format.js';
+
+function PendingAccountCard({ user, onDecide, busy }) {
+  return (
+    <article className="card stack-sm" data-testid="pending-account">
+      <div className="row-between">
+        <h3 className="mb-0">
+          {user.role === 'supplier' ? '🏪' : '👷'} {user.name}
+        </h3>
+        <span className="badge badge-class">{ROLE_LABELS[user.role]}</span>
+      </div>
+      <dl className="kv">
+        <div>
+          <dt>الشركة</dt>
+          <dd>{user.company || '—'}</dd>
+        </div>
+        <div>
+          <dt>الإيميل</dt>
+          <dd className="ltr">{user.email}</dd>
+        </div>
+        <div>
+          <dt>الموبايل</dt>
+          <dd className="ltr">{user.phone}</dd>
+        </div>
+        {user.role === 'supplier' ? (
+          <>
+            <div>
+              <dt>رقم الدفع</dt>
+              <dd className="ltr">{user.paymentNumber || '—'}</dd>
+            </div>
+            <div>
+              <dt>رقم الحساب</dt>
+              <dd className="ltr">{user.accountNumber || '—'}</dd>
+            </div>
+            <div>
+              <dt>الموقع</dt>
+              <dd>
+                {user.location ? (
+                  <a
+                    href={`https://www.openstreetmap.org/?mlat=${user.location.lat}&mlon=${user.location.lng}#map=16/${user.location.lat}/${user.location.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    افتح الخريطة ↗
+                  </a>
+                ) : (
+                  '—'
+                )}
+              </dd>
+            </div>
+          </>
+        ) : null}
+        <div>
+          <dt>العنوان</dt>
+          <dd>{user.address || '—'}</dd>
+        </div>
+        <div>
+          <dt>تاريخ التسجيل</dt>
+          <dd>{formatDateTime(user.createdAt)}</dd>
+        </div>
+      </dl>
+      <div className="btn-group">
+        <button type="button" className="btn btn-success btn-sm" disabled={busy} onClick={() => onDecide(user, 'approved')} data-testid="approve-account">
+          ✅ وافق
+        </button>
+        <button type="button" className="btn btn-danger-outline btn-sm" disabled={busy} onClick={() => onDecide(user, 'rejected')}>
+          ✕ ارفض
+        </button>
+      </div>
+    </article>
+  );
+}
+
+export default function AdminAccounts() {
+  useDocumentTitle('مراجعة الحسابات');
+  const toast = useToast();
+  const { refreshStats } = useOutletContext();
+  const pending = useAsync(() => adminService.users({ status: 'pending' }), []);
+  const [roleFilter, setRoleFilter] = useState('');
+  const all = useAsync(() => adminService.users({ role: roleFilter }), [roleFilter]);
+  const [busyId, setBusyId] = useState(null);
+
+  const decide = async (user, status) => {
+    setBusyId(user.id);
+    try {
+      await adminService.setUserStatus(user.id, status);
+      await Promise.all([pending.reload(), all.reload(), refreshStats()]);
+      toast.success(status === 'approved' ? `تم تفعيل حساب ${user.name}.` : `تم رفض حساب ${user.name}.`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const pendingContractors = (pending.data || []).filter((u) => u.role === 'contractor');
+  const pendingSuppliers = (pending.data || []).filter((u) => u.role === 'supplier');
+
+  return (
+    <div className="stack">
+      <section>
+        <div className="section-title">
+          <h2>حسابات مستنية المراجعة</h2>
+        </div>
+        {pending.loading && !pending.data ? <Loading /> : null}
+        {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
+        {pending.data ? (
+          <div className="grid two">
+            <div className="stack">
+              <h3>👷 مقاولين ({pendingContractors.length})</h3>
+              {pendingContractors.length === 0 ? (
+                <EmptyState icon="✅" title="مفيش مقاولين مستنيين">
+                  كل حسابات المقاولين اتراجعت.
+                </EmptyState>
+              ) : (
+                pendingContractors.map((user) => <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />)
+              )}
+            </div>
+            <div className="stack">
+              <h3>🏪 موردين ({pendingSuppliers.length})</h3>
+              {pendingSuppliers.length === 0 ? (
+                <EmptyState icon="✅" title="مفيش موردين مستنيين">
+                  كل حسابات الموردين اتراجعت.
+                </EmptyState>
+              ) : (
+                pendingSuppliers.map((user) => <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />)
+              )}
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <section>
+        <div className="section-title">
+          <h2>كل المستخدمين</h2>
+          <select className="select" style={{ width: 'auto' }} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="فلتر النوع">
+            <option value="">الكل</option>
+            <option value="contractor">مقاولين</option>
+            <option value="supplier">موردين</option>
+            <option value="admin">أدمن</option>
+          </select>
+        </div>
+        {all.loading && !all.data ? <Loading /> : null}
+        {all.error ? <ErrorState error={all.error} onRetry={all.reload} /> : null}
+        {all.data && all.data.length === 0 ? <EmptyState icon="👥" title="مفيش مستخدمين" /> : null}
+        {all.data && all.data.length > 0 ? (
+          <div className="table-wrap">
+            <table className="table" data-testid="users-table">
+              <thead>
+                <tr>
+                  <th>الاسم</th>
+                  <th>النوع</th>
+                  <th>الشركة</th>
+                  <th>الإيميل</th>
+                  <th>الموبايل</th>
+                  <th>الحالة</th>
+                  <th>التسجيل</th>
+                  <th>إجراء</th>
+                </tr>
+              </thead>
+              <tbody>
+                {all.data.map((user) => (
+                  <tr key={user.id}>
+                    <td className="bold">{user.name}</td>
+                    <td>{ROLE_LABELS[user.role]}</td>
+                    <td>{user.company || '—'}</td>
+                    <td className="ltr">{user.email}</td>
+                    <td className="ltr">{user.phone}</td>
+                    <td>
+                      <AccountStatus status={user.status} />
+                    </td>
+                    <td className="nowrap">{formatDateTime(user.createdAt)}</td>
+                    <td>
+                      {user.role !== 'admin' ? (
+                        <div className="btn-group" style={{ flexWrap: 'nowrap' }}>
+                          {user.status !== 'approved' ? (
+                            <button type="button" className="btn btn-success btn-sm" disabled={busyId === user.id} onClick={() => decide(user, 'approved')}>
+                              فعّل
+                            </button>
+                          ) : null}
+                          {user.status !== 'rejected' ? (
+                            <button type="button" className="btn btn-danger-outline btn-sm" disabled={busyId === user.id} onClick={() => decide(user, 'rejected')}>
+                              ارفض
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+    </div>
+  );
+}
