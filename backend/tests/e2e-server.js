@@ -1,8 +1,9 @@
+// Lives in backend/tests so it resolves backend/node_modules.
 // Starts Wasla for Playwright exactly like production: ONE origin serving the
 // built React app (frontend/dist) and the Express API under /api, backed by an
 // in-memory MongoDB replica set (or E2E_MONGODB_URI if provided).
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { E2E_PORT, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './constants.js';
+import { E2E_PORT, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from '../../e2e/constants.js';
 
 async function main() {
   let replSet = null;
@@ -19,9 +20,9 @@ async function main() {
   process.env.SERVE_FRONTEND = '1';
   process.env.RATE_LIMIT_MULTIPLIER = '100';
 
-  const { default: app } = await import('../backend/src/app.js');
-  const { connectDB } = await import('../backend/src/config/db.js');
-  const { ensureBootstrapped } = await import('../backend/src/services/bootstrapService.js');
+  const { default: app } = await import('../src/app.js');
+  const { connectDB } = await import('../src/config/db.js');
+  const { ensureBootstrapped } = await import('../src/services/bootstrapService.js');
   await connectDB();
   await ensureBootstrapped();
 

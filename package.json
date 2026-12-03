@@ -4,22 +4,20 @@
   "private": true,
   "description": "Wasla (وصلة) — B2B marketplace connecting construction contractors with material suppliers in Egypt",
   "type": "module",
-  "workspaces": [
-    "frontend",
-    "backend"
-  ],
   "engines": {
     "node": "22.x"
   },
   "scripts": {
+    "postinstall": "npm install --prefix backend && npm install --prefix frontend",
     "dev": "node scripts/dev.js",
-    "dev:backend": "npm run dev -w backend",
-    "dev:frontend": "npm run dev -w frontend",
-    "build": "npm run build -w frontend",
-    "start": "npm run start -w backend",
-    "seed": "npm run seed -w backend",
-    "test": "npm run test -w backend",
-    "test:api": "npm run test -w backend",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "dev:vercel": "vercel dev",
+    "build": "npm run build --prefix frontend",
+    "start": "npm start --prefix backend",
+    "seed": "npm run seed --prefix backend",
+    "test": "npm test --prefix backend",
+    "test:api": "npm test --prefix backend",
     "test:e2e": "npm run build && playwright test",
     "test:all": "npm run test:api && npm run test:e2e"
   },

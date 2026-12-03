@@ -3,11 +3,11 @@
 A B2B marketplace for Egypt that connects **construction contractors** with **material suppliers**.
 
 - **Frontend:** React 18 + Vite, JavaScript, plain CSS (variables, RTL, dark mode)
-- **Backend:** Node.js 22 + Express 4 (an exported app that runs as a Vercel Serverless Function)
+- **Backend:** Node.js 22 + Express 4 (the exported app runs as the Vercel `backend` service)
 - **Database:** MongoDB Atlas via Mongoose (2dsphere indexes, images stored in MongoDB)
 - **Sessions:** express-session + connect-mongo (stored in MongoDB)
 - **Maps:** Leaflet + OpenStreetMap tiles + Nominatim (no API keys)
-- **Deployment:** **one** GitHub repo → **one** Vercel project → **one** domain
+- **Deployment:** **one** GitHub repo → **one** Vercel project (Vercel *Services*: `frontend` + `backend`) → **one** domain
 
 ```
 https://<your-app>.vercel.app/        → React app
@@ -20,11 +20,9 @@ https://<your-app>.vercel.app/api/... → Express API
 
 ```
 wasla/
-├── api/index.js              ← Vercel function entry (re-exports backend/api/index.js)
 ├── backend/
-│   ├── api/index.js          ← exports the Express app (no app.listen)
 │   ├── src/
-│   │   ├── app.js            ← Express app: helmet, CORS, sessions, CSRF, routes
+│   │   ├── app.js            ← Express app (Vercel entrypoint): helmet, CORS, sessions, CSRF, routes
 │   │   ├── server.js         ← local dev server (app.listen)
 │   │   ├── config/           ← env.js, db.js (cached connection), session.js
 │   │   ├── models/           ← User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit
@@ -34,15 +32,15 @@ wasla/
 │   │   ├── validators/       ← Zod schemas
 │   │   └── routes/index.js   ← every route under /api
 │   ├── scripts/seed.js
-│   └── tests/                ← Supertest + node:test (API and unit tests)
+│   └── tests/                ← Supertest + node:test, plus e2e-server.js for Playwright
 ├── frontend/
 │   ├── index.html            ← RTL, Arabic, fonts, theme applied before first paint
 │   ├── public/               ← logos, favicons, manifest
 │   └── src/                  ← components, pages, context, services, styles
-├── e2e/                      ← Playwright specs + single-origin test server
+├── e2e/                      ← Playwright specs
 ├── playwright.config.js
 ├── vercel.json
-└── package.json              ← npm workspaces (frontend, backend)
+└── package.json              ← dev/test scripts; installs backend + frontend via postinstall
 ```
 
 ---
@@ -79,7 +77,7 @@ wasla/
 ```bash
 git clone <your-repo-url> wasla
 cd wasla
-npm install            # installs frontend + backend (npm workspaces)
+npm install            # root tools, then backend/ and frontend/ via postinstall
 ```
 
 ### Configure `.env`
@@ -103,7 +101,7 @@ To generate a secret: `node -e "console.log(require('crypto').randomBytes(48).to
 npm run seed
 ```
 This creates the indexes (including 2dsphere), the 6 categories, the 22 master items and the admin. You can run it again safely; it never creates duplicates.
-To reset the admin password from `.env`, run: `npm run seed:reset-admin -w backend`.
+To reset the admin password from `.env`, run: `npm run seed:reset-admin --prefix backend`.
 
 > If you skip seeding, the API also creates the admin and the catalog automatically on its first request against an empty database.
 
@@ -139,9 +137,16 @@ Atlas clusters are replica sets, so the master-item cascade delete runs inside a
 
 ---
 
-## 5. Deploy to Vercel (ONE project)
+## 5. Deploy to Vercel (ONE project, two services)
 
-The whole app is a **single Vercel project**. Do not create a separate project for the backend.
+The app deploys as **one Vercel project** using [Vercel Services](https://vercel.com/docs/services). `vercel.json` defines two services that share one domain:
+
+| Service | Folder | Framework | Public path |
+|---|---|---|---|
+| `backend` | `backend/` | Express, entrypoint `src/app.js` | `/api/*` |
+| `frontend` | `frontend/` | Vite, output `dist/` | everything else (`/*`) |
+
+Vercel passes the original path to the service, so `/api/orders` reaches Express as `/api/orders`, which is where the routes are mounted. The frontend service rewrites unknown paths to `index.html`, so refreshing nested React routes works. The browser calls the API with relative `/api` URLs, so the services never call each other server-side, and there are **no bindings**.
 
 1. **Push to GitHub.**
    ```bash
@@ -149,21 +154,15 @@ The whole app is a **single Vercel project**. Do not create a separate project f
    git remote add origin https://github.com/<you>/wasla.git
    git push -u origin main
    ```
-   `.env` is git-ignored. Never commit it.
-2. **Import the repository into Vercel:** https://vercel.com/new → pick the repo.
-3. **Root directory:** leave it as the **repository root** (`./`). Don't point it at `frontend` or `backend`.
-4. **Build settings:** `vercel.json` already sets them. If the UI asks, use:
-   - Framework preset: **Other**
-   - Install command: `npm install`
-   - Build command: `npm run build`
-   - Output directory: `frontend/dist`
-5. **`vercel.json`** (already in the repo) does the following:
-   - builds the React app into `frontend/dist` and serves it as static files;
-   - turns `api/index.js` (→ `backend/api/index.js`) into one Serverless Function (1024 MB, 30 s);
-   - rewrites `/api` and `/api/*` to that function **before** the SPA fallback;
-   - rewrites every other path to `/index.html`, so React Router works when you refresh nested routes;
-   - adds security headers and a CSP (Leaflet/unpkg, OSM tiles, Nominatim, Google Fonts) to the static pages.
-6. **Environment variables:** in *Project → Settings → Environment Variables* (Production, and Preview if you use it), add:
+   `.env` is git-ignored. Never commit it. Commit `backend/package-lock.json` and `frontend/package-lock.json`, which are created by `npm install`.
+2. **Import the repository into Vercel:** https://vercel.com/new → pick the repo. Vercel detects it as a multi-service project and reads `vercel.json`.
+3. **Root directory:** keep the **repository root** (`./`), where `vercel.json` lives. Each service's folder is set in `vercel.json` (`root`).
+4. **Build settings:** set per service in `vercel.json`. Leave the project-level build/output fields empty; in services mode they aren't allowed at the top level.
+5. **`vercel.json`** sets up:
+   - the `backend` service (Express → one Vercel Function on Fluid compute);
+   - the `frontend` service (`npm run build` → `dist/`), with its SPA fallback, long-lived caching for `/assets/*`, and security headers plus the CSP (Leaflet/unpkg, OSM tiles, Nominatim, Google Fonts);
+   - top-level public rewrites: `/api/(.*)` → `backend` first, then `/(.*)` → `frontend`.
+6. **Environment variables:** in *Project → Settings → Environment Variables* (Production, and Preview if you use it), add the following. They're shared by both services.
    ```
    MONGODB_URI=<Atlas URI>
    SESSION_SECRET=<32+ random chars>
@@ -172,17 +171,19 @@ The whole app is a **single Vercel project**. Do not create a separate project f
    ADMIN_PASSWORD=<admin password>
    VITE_API_URL=/api
    ```
-7. **Connect MongoDB Atlas:** make sure Atlas *Network Access* allows `0.0.0.0/0` (step 4.4). You can also use the official *MongoDB Atlas* integration in the Vercel Marketplace, which sets `MONGODB_URI` for you.
+7. **Connect MongoDB Atlas:** make sure Atlas *Network Access* allows `0.0.0.0/0` (step 4.4). You can also use the *MongoDB Atlas* integration in the Vercel Marketplace, which sets `MONGODB_URI` for you.
 8. **Deploy:** click *Deploy*. After that, every push to `main` redeploys automatically.
 9. **Test the deployed app** at `https://<project>.vercel.app`:
-   1. `/api/health` returns `{ "ok": true }` (this confirms the MongoDB connection).
+   1. `/api/health` returns `{ "ok": true }` (this confirms the backend service and MongoDB).
    2. The home page loads, and refreshing `/contractor/browse` still works (SPA fallback).
    3. Register a contractor and a supplier. You should see the pending page.
    4. Log in as `ADMIN_EMAIL` and approve both. Log out and back in to check the session persists.
    5. As the supplier, add an offer. As the admin, approve it. As the contractor, browse, sort by nearest, and order.
    6. As the supplier, confirm the order. As the contractor, confirm delivery with a signature and photo, using a smaller quantity.
    7. Check the notifications, the admin shortage section, and that `/api/uploads/<id>` returns 401 when logged out.
-   8. Run Playwright against production: `E2E_BASE_URL=https://<project>.vercel.app npx playwright test` (it uses the admin credentials in `e2e/constants.js`, so only do this against a test deployment that uses those credentials).
+   8. Run Playwright against the deployment: `E2E_BASE_URL=https://<project>.vercel.app npx playwright test` (only against a test deployment that uses the admin credentials in `e2e/constants.js`).
+
+   To run both services locally the way Vercel does: `npm i -g vercel` and then `vercel dev` (or `npm run dev:vercel`).
 10. **Troubleshooting**
 
 | Symptom | Fix |
@@ -191,10 +192,12 @@ The whole app is a **single Vercel project**. Do not create a separate project f
 | Login works, but the next request is logged out | Use the `https://` URL (cookies are `Secure` in production). Make sure `NODE_ENV=production` and you aren't mixing `www`/non-`www` domains. |
 | `403 CSRF_INVALID` | The session expired. The app refreshes the token and retries once. Hard-refresh the page if it keeps happening. |
 | `403 CSRF_ORIGIN` | You're calling the API from another domain. Add it to `CORS_ORIGINS` (normally not needed). |
-| 404 when refreshing a nested page | `vercel.json` is missing, or the root directory isn't the repo root. |
+| 404 when refreshing a nested page | `vercel.json` is missing, or the root directory isn't the repo root (the `frontend` service's `index.html` rewrite isn't being applied). |
+| `/api/...` returns the React page | The top-level `/api/(.*)` rewrite must come **before** the `/(.*)` catch-all. |
+| Backend build error: `Cannot find module` | Each service installs from its own folder. Make sure the dependency is in `backend/package.json` and that `backend/package-lock.json` is committed. |
 | Map shows "الخريطة مش قادرة تتحمّل" | unpkg.com is blocked on that network. GPS coordinates still work. |
 | `413` on delivery upload | Vercel's body limit is 4.5 MB. The app compresses photos to about 1.5 MB in the browser first. |
-| Build error about `sharp` | Keep Node 22.x (`engines` in `package.json`). Vercel installs the Linux binary itself. |
+| Build error about `sharp` | Keep Node 22.x (`engines` in `backend/package.json`). Vercel installs the Linux binary itself. |
 | `SESSION_SECRET … required` in logs | Add `SESSION_SECRET` (32+ chars) to the Vercel env vars and redeploy. |
 
 ---

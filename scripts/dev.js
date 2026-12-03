@@ -6,8 +6,8 @@ const isWindows = process.platform === 'win32';
 const npmCmd = isWindows ? 'npm.cmd' : 'npm';
 
 const processes = [
-  { name: 'backend', color: '\x1b[36m', args: ['run', 'dev', '-w', 'backend'] },
-  { name: 'frontend', color: '\x1b[33m', args: ['run', 'dev', '-w', 'frontend'] }
+  { name: 'backend', color: '\x1b[36m', args: ['run', 'dev', '--prefix', 'backend'] },
+  { name: 'frontend', color: '\x1b[33m', args: ['run', 'dev', '--prefix', 'frontend'] }
 ];
 
 const children = processes.map(({ name, color, args }) => {

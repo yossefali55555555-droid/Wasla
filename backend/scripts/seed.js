@@ -3,7 +3,7 @@
 // Safe and repeatable — running it twice never creates duplicates.
 //
 //   npm run seed                         (from repo root)
-//   npm run seed:reset-admin -w backend  (also resets the admin password from .env)
+//   npm run seed:reset-admin --prefix backend  (also resets the admin password from .env)
 import { env } from '../src/config/env.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { seedCatalog, ensureAdmin, syncAllIndexes } from '../src/services/bootstrapService.js';

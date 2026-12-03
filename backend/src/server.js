@@ -1,5 +1,5 @@
 // Local development server. Vercel never runs this file — it imports the app
-// from backend/api/index.js and runs it as a Serverless Function instead.
+// the default export of src/app.js and runs it as the "backend" service.
 import app from './app.js';
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';

@@ -12,8 +12,10 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import apiRoutes from './routes/index.js';
 
 /**
- * Builds the Express application. It never calls app.listen(): the same app is
- * exported to Vercel (backend/api/index.js) and started locally by server.js.
+ * Builds the Express application. It never calls app.listen(): this module's
+ * default export is the Vercel "backend" service entrypoint (see vercel.json),
+ * and server.js starts the same app locally. Vercel forwards the original
+ * path, so every route stays mounted under /api.
  */
 export function createApp() {
   const app = express();
