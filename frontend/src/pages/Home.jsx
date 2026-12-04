@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Icon from '../components/common/Icon.jsx';
+import { InstallAppCard } from '../components/common/InstallApp.jsx';
 import { homePathFor, formatMoney } from '../utils/format.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 
@@ -123,6 +124,10 @@ export default function Home() {
             ))}
           </ol>
         </section>
+
+        <div className="section">
+          <InstallAppCard />
+        </div>
 
         <section className="section" aria-label="مميزات وصلة">
           <div className="feature-grid">

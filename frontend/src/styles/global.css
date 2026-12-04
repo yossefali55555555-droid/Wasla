@@ -1630,3 +1630,59 @@ textarea {
 .list-plain { list-style: none; margin: 0; padding: 0; }
 .divider { height: 1px; background: var(--color-border); margin: var(--space-5) 0; border: 0; }
 .chip-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* ═══════════════════ Install the app (PWA) ═══════════════════ */
+.install-btn__text { display: none; }
+
+.install-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); counter-reset: step; }
+.install-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+.install-steps__icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.install-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  border-inline-start: 4px solid var(--brand-sky);
+}
+.install-card__icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.install-card__body h2 { margin: 0 0 var(--space-1); font-size: var(--fs-lg); }
+.install-card .btn { grid-column: 1 / -1; justify-self: start; }
+
+@media (min-width: 640px) {
+  .install-card { grid-template-columns: auto 1fr auto; }
+  .install-card .btn { grid-column: auto; }
+}
+
+@media (min-width: 1280px) {
+  .install-btn__text { display: inline; }
+}

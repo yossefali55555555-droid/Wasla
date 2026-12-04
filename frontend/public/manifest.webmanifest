@@ -1,14 +1,27 @@
 {
-  "name": "وصلة | Wasla",
+  "id": "/",
+  "name": "وصلة | Wasla — مواد البناء من المورد للموقع",
   "short_name": "وصلة",
+  "description": "قارن أسعار مواد البناء، اطلب من الموردين، واستلم بتوقيع السواق.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./",
+  "start_url": "/?source=app",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
   "background_color": "#F2F6FA",
   "theme_color": "#003C6C",
+  "categories": ["business", "shopping", "productivity"],
   "icons": [
-    { "src": "images/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "images/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/images/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "طلباتي", "short_name": "طلباتي", "url": "/contractor/orders", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "تصفح العروض", "short_name": "العروض", "url": "/contractor/browse", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "الإشعارات", "short_name": "الإشعارات", "url": "/notifications", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import NotificationBell from '../notifications/NotificationBell.jsx';
 import Icon from '../common/Icon.jsx';
+import { InstallAppButton } from '../common/InstallApp.jsx';
 import { ROLE_LABELS, homePathFor } from '../../utils/format.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -82,6 +83,8 @@ export default function Header() {
               <span>{ROLE_LABELS[user.role]}</span>
             </span>
           ) : null}
+
+          <InstallAppButton />
 
           <button
             type="button"
