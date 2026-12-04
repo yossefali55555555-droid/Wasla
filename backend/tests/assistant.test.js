@@ -24,7 +24,14 @@ test('detects intents from everyday Egyptian phrasing', () => {
     ['يعني ايه عجز', 'contractor', 'faq'],
     ['ببني حمام محتاج ايه', 'contractor', 'bundle'],
     ['سعري فين من السوق', 'supplier', 'pricePosition'],
-    ['طلبات جديدة', 'supplier', 'supplierNew']
+    ['طلبات جديدة', 'supplier', 'supplierNew'],
+    ['نسيت كلمة السر', 'contractor', 'faq'],
+    ['البضاعة وصلت بايظة', 'contractor', 'faq'],
+    ['الموقع بعمولة؟', 'contractor', 'faq'],
+    ['مين بيشوف رقم الدفع بتاعي؟', 'supplier', 'faq'],
+    ['عرضي مش ظاهر ليه؟', 'supplier', 'faq'],
+    ['عايز اركب سخان', 'contractor', 'bundle'],
+    ['محتاج عدة للموقع', 'contractor', 'bundle']
   ];
   for (const [text, role, intent] of cases) {
     assert.equal(detectIntent(text, role).intent, intent, text);

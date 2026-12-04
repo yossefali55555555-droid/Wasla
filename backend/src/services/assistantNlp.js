@@ -64,19 +64,40 @@ const has = (text, words) => {
   const tokens = new Set(text.split(' '));
   return words.some((w) => {
     const nw = normalizeArabic(w);
-    return nw.includes(' ') ? text.includes(nw) : tokens.has(nw) || tokens.has(`ال${nw}`) || tokens.has(`و${nw}`);
+    return nw.includes(' ') ? text.includes(nw) : [nw, `ال${nw}`, `و${nw}`, `ب${nw}`, `بال${nw}`, `لل${nw}`].some((v) => tokens.has(v));
   });
 };
 
 // ── Intent vocabularies ───────────────────────────────────────────
 const GREETINGS = ['اهلا', 'السلام', 'سلام عليكم', 'هاي', 'هلو', 'صباح', 'مساء', 'ازيك', 'ازايك', 'hello', 'hi'];
 const MENU = ['تعمل ايه', 'بتعمل ايه', 'تقدر تعمل', 'ساعدني', 'مساعده', 'القايمه', 'القائمه', 'ابدا', 'help'];
-const QUESTION = ['ازاي', 'كيف', 'يعني ايه', 'ايه هو', 'ايه هي', 'امتي', 'ليه', 'هل', 'اعمل ايه', 'المفروض'];
+const QUESTION = ['ازاي', 'كيف', 'يعني ايه', 'ايه هو', 'ايه هي', 'امتي', 'ليه', 'هل', 'اعمل ايه', 'المفروض', 'مين', 'اعرف'];
 const ORDERS = ['طلبي', 'طلباتي', 'اوردر', 'الاوردر', 'طلبات', 'وصل فين', 'حاله الطلب', 'حالة الطلب', 'التسليم امتي', 'هيوصل امتي', 'الشحنه'];
 const SUPPLIER_NEW = ['طلبات جديده', 'طلبات مستنيه', 'مستني ردي', 'طلب جديد'];
 const PRICE_POSITION = ['سعري', 'اسعاري', 'السوق', 'المنافسين', 'منافس', 'تنافسي'];
 
 export const FAQ_TOPICS = [
+  { id: 'password', words: ['نسيت كلمه السر', 'نسيت الباسورد', 'نسيت الباسوورد', 'كلمه السر', 'باسورد', 'الباسورد', 'مش عارف ادخل', 'مش قادر ادخل'] },
+  { id: 'register', words: ['اسجل', 'تسجيل', 'اعمل حساب', 'حساب جديد', 'اشترك'] },
+  { id: 'editProfile', words: ['اغير رقمي', 'اغير بياناتي', 'اغير عنواني', 'اعدل بياناتي', 'اعدل حسابي', 'تعديل البيانات', 'رقم الموبايل', 'اغير الايميل'] },
+  { id: 'changeLocation', words: ['اغير موقعي', 'اغير مكاني', 'اغير مكان النشاط', 'عنوان التسليم', 'مكان التسليم'] },
+  { id: 'offerHidden', words: ['عرضي مش ظاهر', 'عرضي مش باين', 'العرض مش ظاهر', 'عرضي اترفض', 'ليه عرضي', 'العرض اترفض', 'مستني الموافقه'] },
+  { id: 'editOffer', words: ['اغير السعر', 'اعدل السعر', 'اعدل العرض', 'تعديل العرض', 'اوقف العرض', 'اوقف عرض', 'امسح عرض', 'امسح العرض', 'احذف عرض'] },
+  { id: 'editOrder', words: ['اعدل الطلب', 'اغير الكميه', 'تعديل الطلب', 'زود الكميه', 'اقلل الكميه'] },
+  { id: 'returns', words: ['مرتجع', 'ارجاع', 'ارجع البضاعه', 'بضاعه بايظه', 'بضاعه تالفه', 'مكسور', 'مكسوره', 'تالف', 'تالفه', 'بايظ', 'بايظه', 'باظت', 'مش مطابق', 'مضروب', 'مضروبه'] },
+  { id: 'late', words: ['اتاخر', 'اتأخر', 'متاخر', 'مجاش', 'ماجاش', 'لسه موصلش', 'التاخير', 'السواق مجاش'] },
+  { id: 'deliveryTime', words: ['بياخد قد ايه', 'يوصل امتي', 'هيوصل امتي', 'مده التسليم', 'وقت التسليم', 'بيوصل في'] },
+  { id: 'contactOther', words: ['رقم المورد', 'اكلم المورد', 'اتواصل مع المورد', 'رقم المقاول', 'اكلم المقاول', 'اتواصل مع المقاول'] },
+  { id: 'minimum', words: ['اقل كميه', 'حد ادني', 'الحد الادني', 'كميه صغيره', 'قطعه واحده'] },
+  { id: 'fees', words: ['عموله', 'العموله', 'رسوم', 'الاشتراك', 'مجاني', 'ببلاش', 'بفلوس', 'تكلفه الموقع'] },
+  { id: 'trust', words: ['موثوق', 'مضمون', 'نصب', 'امان', 'ضمان', 'اضمن', 'اثق'] },
+  { id: 'photo', words: ['صوره البضاعه', 'اصور', 'الصوره', 'صوره'] },
+  { id: 'units', words: ['الوحده', 'وحده القياس', 'بالمتر', 'بالطن', 'بالقطعه', 'بالكيلو', 'بالمتر المربع'] },
+  { id: 'comparison', words: ['المقارنه', 'تحليل الاسعار', 'افضل قيمه', 'احسن قيمه', 'الاغلي', 'متوسط السعر'] },
+  { id: 'notifications', words: ['اشعار', 'اشعارات', 'الاشعارات', 'الجرس', 'تنبيه', 'تنبيهات'] },
+  { id: 'darkMode', words: ['الوضع الغامق', 'الوضع الليلي', 'دارك', 'dark', 'الخلفيه السودا', 'الالوان'] },
+  { id: 'privacy', words: ['بياناتي', 'الخصوصيه', 'مين بيشوف', 'رقمي هيظهر', 'بيانات الدفع بتاعتي'] },
+  { id: 'about', words: ['يعني ايه وصله', 'الموقع ده ايه', 'وصله ايه', 'بتعملوا ايه', 'فكره الموقع', 'عن وصله'] },
   { id: 'activation', words: ['تفعيل', 'يتفعل', 'اتفعل', 'المراجعه', 'مراجعه', 'حسابي معلق', 'pending'] },
   { id: 'delivery', words: ['استلام', 'استلم', 'اتسلم', 'توقيع', 'يوقع', 'السواق', 'امضي', 'امضاء'] },
   { id: 'shortage', words: ['عجز', 'ناقص', 'نقص', 'اقل من المطلوب', 'كميه اقل'] },
@@ -104,6 +125,10 @@ export const BUNDLES = [
   { id: 'masonry', title: 'مباني ومحارة', words: ['مباني', 'محاره', 'بياض', 'طوب', 'حيطه', 'حيطان'], items: ['اسمنت', 'طوب', 'زلط', 'رمل'] },
   { id: 'concrete', title: 'خرسانة وصب', words: ['خرسانه', 'صب', 'اساسات', 'سقف', 'عمود', 'اعمده', 'قواعد'], items: ['اسمنت', 'زلط', 'حديد تسليح', 'سلك ربط', 'خرسانه', 'خشب', 'شبك حديد'] },
   { id: 'insulation', title: 'عزل', words: ['عزل', 'رطوبه', 'تسريب'], items: ['عازل', 'مواد عزل', 'سيليكون', 'جرزن'] },
+  { id: 'tools', title: 'عِدد وأدوات الموقع', words: ['عده', 'العده', 'ادوات', 'معدات', 'عدد'], items: ['صاروخ', 'هيلتي', 'مطرقه', 'مسطرين', 'هزاز', 'بنط', 'متر', 'اجنه', 'اسطوانه صاروخ'] },
+  { id: 'doors', title: 'أبواب وشبابيك', words: ['باب', 'ابواب', 'شباك', 'شبابيك'], items: ['باب', 'شباك', 'خشب', 'مسمار'] },
+  { id: 'lighting', title: 'إنارة', words: ['اناره', 'سبوت', 'ليد', 'اضاءه'], items: ['سبوت', 'شريط ليد', 'مفتاح', 'ترانس', 'عود سبوت'] },
+  { id: 'heater', title: 'تركيب سخان', words: ['سخان'], items: ['مفتاح سخان', 'طقم مسمار سخان', 'خلاط', 'محبس', 'خرطوم'] },
   { id: 'finishing', title: 'تشطيبات', words: ['تشطيب', 'تشطيبات', 'ارضيات', 'سيراميك', 'بلاط'], items: ['سيراميك', 'رخام', 'جروات', 'باركيه', 'معجون', 'دهان'] }
 ];
 
@@ -117,6 +142,7 @@ export function detectIntent(text, role) {
   if (!n) return { intent: 'menu' };
 
   const words = n.split(' ');
+  const phraseHit = (list) => list.some((w) => normalizeArabic(w).includes(' ') && n.includes(normalizeArabic(w)));
   if (words.length <= 4 && has(n, GREETINGS)) return { intent: 'greeting' };
   if (has(n, MENU) && words.length <= 6) return { intent: 'menu' };
 
@@ -126,16 +152,16 @@ export function detectIntent(text, role) {
   if (role === 'supplier' && has(n, SUPPLIER_NEW)) return { intent: 'supplierNew' };
   if (role === 'supplier' && has(n, PRICE_POSITION)) return { intent: 'pricePosition' };
 
-  if (topic && (isQuestion || words.length <= 3)) return { intent: 'faq', topic: topic.id };
+  if (topic && (isQuestion || words.length <= 3 || phraseHit(topic.words))) return { intent: 'faq', topic: topic.id };
 
   if (has(n, ORDERS) && !isQuestion) return { intent: 'orders' };
 
   const bundle = BUNDLES.find((b) => has(n, b.words));
-  if (bundle && /(حمام|مطبخ|تاسيس|تشطيب|شقه|محتاج ايه|هحتاج|اعمل|ببني|بشطب|بعمل)/.test(n)) {
+  if (bundle && /(حمام|مطبخ|تاسيس|تشطيب|شقه|محتاج ايه|هحتاج|اعمل|ببني|بشطب|بعمل|هركب|تركيب|بركب|اركب|ابني|اجهز|بجهز|للموقع|للشغل)/.test(n)) {
     return { intent: 'bundle', bundle: bundle.id };
   }
 
-  if (contentTokens(text).length > 0) return { intent: 'search' };
+  if (contentTokens(text).length > 0) return { intent: 'search', bundle: bundle ? bundle.id : undefined, topic: topic ? topic.id : undefined };
   if (topic) return { intent: 'faq', topic: topic.id };
   if (bundle) return { intent: 'bundle', bundle: bundle.id };
   return { intent: 'unknown' };
