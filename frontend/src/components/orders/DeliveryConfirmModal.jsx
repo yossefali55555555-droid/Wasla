@@ -7,6 +7,7 @@ import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { compressPhoto } from '../../utils/image.js';
 import { formatMoney, formatQty, previewTotal } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 /**
  * ONE-step on-site delivery confirmation on the contractor's device while the
@@ -126,14 +127,15 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
             رجوع
           </button>
           <button type="submit" form="delivery-form" className="btn btn-cta btn-lg" disabled={busy || photoBusy} data-testid="delivery-submit">
-            {busy ? <Spinner small /> : '✅'} أكّد الاستلام
+            {busy ? <Spinner small /> : <Icon name="check" size={18} />} أكّد الاستلام
           </button>
         </>
       }
     >
       <form id="delivery-form" className="form" onSubmit={submit} noValidate>
         <div className="alert alert-info">
-          🚚 اعمل الخطوة دي والسواق واقف معاك: اكتب اسمه، راجع الكمية، وخليه يوقّع على الشاشة.
+          <Icon name="truck" size={18} />
+          <span>اعمل الخطوة دي والسواق واقف معاك: اكتب اسمه، راجع الكمية، وخليه يوقّع على الشاشة.</span>
         </div>
 
         <div className="field">
@@ -191,7 +193,8 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
 
         {shortage ? (
           <div className="alert alert-warning" role="alert" data-testid="shortage-warning">
-            ⚠️ الكمية المستلمة أقل من المطلوبة بـ {formatQty(shortageQty)} {order.unit}. هنبلّغ المورد والإدارة بالعجز والفاتورة هتتعدّل.
+            <Icon name="alert" size={18} />
+            <span>الكمية المستلمة أقل من المطلوبة بـ {formatQty(shortageQty)} {order.unit}. هنبلّغ المورد والإدارة بالعجز والفاتورة هتتعدّل.</span>
           </div>
         ) : null}
 

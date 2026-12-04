@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import NotificationBell from '../notifications/NotificationBell.jsx';
+import Icon from '../common/Icon.jsx';
 import { ROLE_LABELS, homePathFor } from '../../utils/format.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -48,7 +49,7 @@ export default function Header() {
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
-    toast.info('سجلت خروج. نشوفك قريب 👋');
+    toast.info('تم تسجيل الخروج.');
   };
 
   return (
@@ -57,7 +58,7 @@ export default function Header() {
         <Link to={user ? homePathFor(user) : '/'} className="brand" aria-label="وصلة — الرئيسية">
           {/* Icon only on the navy header (never the dark-blue wordmark). */}
           <span className="brand__chip">
-            <img src={`${BASE}images/wasla-logo-icon.png`} alt="" width="60" height="34" />
+            <img src={`${BASE}images/wasla-logo-icon.png`} alt="" width="40" height="30" />
           </span>
           <span className="brand__name">
             وصلة<span>WASLA</span>
@@ -77,7 +78,8 @@ export default function Header() {
         <div className="header-actions">
           {user ? (
             <span className="header-user desktop-only" title={user.email}>
-              {user.name} · {ROLE_LABELS[user.role]}
+              <strong>{user.name}</strong>
+              <span>{ROLE_LABELS[user.role]}</span>
             </span>
           ) : null}
 
@@ -89,22 +91,22 @@ export default function Header() {
             title={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق'}
             data-testid="theme-toggle"
           >
-            <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
 
           {approved ? <NotificationBell /> : null}
 
           {user ? (
-            <button type="button" className="icon-btn desktop-only" onClick={handleLogout} title="خروج">
-              خروج
+            <button type="button" className="icon-btn desktop-only" onClick={handleLogout} title="تسجيل الخروج" aria-label="تسجيل الخروج">
+              <Icon name="logout" />
             </button>
           ) : (
             <>
-              <Link to="/login" className="icon-btn" style={{ textDecoration: 'none' }}>
+              <Link to="/login" className="icon-btn">
                 دخول
               </Link>
               <Link to="/register" className="btn btn-cta btn-sm desktop-only">
-                سجّل مجانًا
+                إنشاء حساب
               </Link>
             </>
           )}
@@ -119,7 +121,7 @@ export default function Header() {
               aria-label="القائمة"
               data-testid="mobile-menu-button"
             >
-              <span aria-hidden="true">{menuOpen ? '✕' : '☰'}</span>
+              <Icon name={menuOpen ? 'x' : 'menu'} size={22} />
             </button>
           ) : null}
         </div>
@@ -128,7 +130,8 @@ export default function Header() {
       {user && menuOpen ? (
         <nav className="mobile-nav" id="mobile-nav" aria-label="قائمة الموبايل">
           <span className="user-line">
-            {user.name} · {ROLE_LABELS[user.role]}
+            <strong>{user.name}</strong>
+            {ROLE_LABELS[user.role]}
           </span>
           {links.map((link) => (
             <NavLink key={link.to} to={link.to} end={link.end}>
@@ -137,7 +140,8 @@ export default function Header() {
           ))}
           {approved ? <NavLink to="/notifications">الإشعارات</NavLink> : null}
           <button type="button" className="link-like" onClick={handleLogout}>
-            تسجيل خروج
+            <Icon name="logout" size={18} />
+            تسجيل الخروج
           </button>
         </nav>
       ) : null}

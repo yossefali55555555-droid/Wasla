@@ -17,13 +17,13 @@ export default function AdminShortages() {
   return (
     <section>
       <div className="section-title">
-        <h2>⚠️ طلبات اتسلمت بعجز</h2>
+        <h2>طلبات اتسلمت بعجز</h2>
         <span className="muted small">للمتابعة والاطلاع فقط</span>
       </div>
       {loading && !data ? <Loading /> : null}
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data && data.length === 0 ? (
-        <EmptyState icon="✅" title="مفيش طلبات بعجز">
+        <EmptyState icon="checkCircle" title="مفيش طلبات بعجز">
           كل الطلبات اللي اتسلمت لحد دلوقتي وصلت بالكمية كاملة.
         </EmptyState>
       ) : null}

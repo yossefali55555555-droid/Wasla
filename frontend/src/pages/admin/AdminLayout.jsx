@@ -3,12 +3,12 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { adminService } from '../../services/admin.js';
 
 const TABS = [
-  { to: '/admin', label: '📊 نظرة عامة', end: true },
-  { to: '/admin/accounts', label: '👥 الحسابات', countKey: 'pendingAccounts' },
-  { to: '/admin/offers', label: '🏷️ العروض', countKey: 'pendingOffers' },
-  { to: '/admin/orders', label: '🧾 الطلبات' },
-  { to: '/admin/shortages', label: '⚠️ العجز', countKey: 'shortageOrders' },
-  { to: '/admin/catalog', label: '📚 الكتالوج' }
+  { to: '/admin', label: 'نظرة عامة', end: true },
+  { to: '/admin/accounts', label: 'الحسابات', countKey: 'pendingAccounts' },
+  { to: '/admin/offers', label: 'العروض', countKey: 'pendingOffers' },
+  { to: '/admin/orders', label: 'الطلبات' },
+  { to: '/admin/shortages', label: 'العجز', countKey: 'shortageOrders' },
+  { to: '/admin/catalog', label: 'الكتالوج' }
 ];
 
 export default function AdminLayout() {

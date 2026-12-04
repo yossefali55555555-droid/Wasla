@@ -4,6 +4,7 @@ import { Spinner, FieldError } from '../common/Feedback.jsx';
 import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatMoney, formatQty } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 function localISODate(offsetDays = 0) {
   const now = new Date();
@@ -61,7 +62,7 @@ export function ConfirmOrderModal({ order, open, onClose, onDone }) {
             رجوع
           </button>
           <button type="submit" form="confirm-order-form" className="btn btn-success" disabled={busy} data-testid="confirm-order-submit">
-            {busy ? <Spinner small /> : '✅'} أكّد الطلب
+            {busy ? <Spinner small /> : <Icon name="check" size={18} />} أكّد الطلب
           </button>
         </>
       }

@@ -8,6 +8,7 @@ import OfferCard from '../../components/offers/OfferCard.jsx';
 import PriceAnalysis from '../../components/offers/PriceAnalysis.jsx';
 import PlaceOrderModal from '../../components/offers/PlaceOrderModal.jsx';
 import NearestLocationModal from '../../components/maps/NearestLocationModal.jsx';
+import Icon from '../../components/common/Icon.jsx';
 
 const INITIAL_FILTERS = { category: '', masterItem: '', classType: '', minPrice: '', maxPrice: '', sort: 'price_asc' };
 
@@ -100,7 +101,7 @@ export default function BrowseOffers() {
           <p>عروض معتمدة من موردين متراجعين. قارن واطلب على طول.</p>
         </div>
         <button type="button" className={`btn ${locationActive ? 'btn-primary' : 'btn-outline'}`} onClick={() => setNearestOpen(true)} data-testid="open-nearest">
-          📍 {locationActive ? 'غيّر موقعك' : 'الأقرب ليّا'}
+          <Icon name="locate" size={18} /> {locationActive ? 'غيّر موقعك' : 'الأقرب ليّا'}
         </button>
       </div>
 
@@ -168,7 +169,7 @@ export default function BrowseOffers() {
               <option value="price_asc">الأرخص الأول</option>
               <option value="price_desc">الأغلى الأول</option>
               <option value="newest">الأحدث</option>
-              <option value="nearest">الأقرب ليّا 📍</option>
+              <option value="nearest">الأقرب ليّا</option>
             </select>
           </div>
         </div>
@@ -179,7 +180,7 @@ export default function BrowseOffers() {
           {loading && result ? <Spinner small label="بنحدّث" /> : null}
           {locationActive && myLocation ? (
             <span className="small muted">
-              📍 مترتب حسب المسافة من موقعك {myLocation.source === 'default' ? '(افتراضي: القاهرة)' : ''}
+              مترتب حسب المسافة من موقعك {myLocation.source === 'default' ? '(افتراضي: القاهرة)' : ''}
             </span>
           ) : null}
         </div>
@@ -198,7 +199,7 @@ export default function BrowseOffers() {
               </span>
             </div>
             {result.offers.length === 0 ? (
-              <EmptyState icon="🔍" title="مفيش عروض مطابقة">
+              <EmptyState icon="search" title="مفيش عروض مطابقة">
                 جرّب تشيل بعض الفلاتر أو تختار قسم تاني. العروض الجديدة بتظهر أول ما الإدارة توافق عليها.
               </EmptyState>
             ) : (

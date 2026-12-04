@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Loading, Spinner } from '../../components/common/Feedback.jsx';
 import { homePathFor } from '../../utils/format.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import Icon from '../../components/common/Icon.jsx';
 
 function useStatusGuard(expected) {
   const { user, loading } = useAuth();
@@ -30,7 +31,7 @@ export function PendingPage() {
     setChecking(false);
     if (current && current.status !== 'pending') {
       navigate(homePathFor(current), { replace: true });
-      if (current.status === 'approved') toast.success('حسابك اتفعّل! 🎉');
+      if (current.status === 'approved') toast.success('حسابك اتفعّل.');
     } else {
       toast.info('لسه تحت المراجعة، جرّب كمان شوية.');
     }
@@ -40,14 +41,14 @@ export function PendingPage() {
     <div className="container">
       <div className="card status-page" data-testid="pending-page">
         <div className="status-page__icon" aria-hidden="true">
-          ⏳
+          <Icon name="clock" size={28} />
         </div>
         <h1 style={{ fontSize: 'var(--fs-xl)' }}>أهلًا {guard.user.name}</h1>
         <p className="bold">حسابك لسه تحت المراجعة، هنبلغك أول ما يتم تفعيله.</p>
         <p className="muted small">الإدارة بتراجع بيانات كل حساب جديد علشان نضمن إن كل المقاولين والموردين على وصلة حقيقيين.</p>
         <div className="btn-group" style={{ justifyContent: 'center' }}>
           <button type="button" className="btn btn-primary" onClick={check} disabled={checking}>
-            {checking ? <Spinner small /> : '🔄'} اتفعّل؟ اتأكد دلوقتي
+            {checking ? <Spinner small /> : <Icon name="refresh" size={18} />} اتفعّل؟ اتأكد دلوقتي
           </button>
           <button
             type="button"
@@ -76,8 +77,8 @@ export function RejectedPage() {
   return (
     <div className="container">
       <div className="card status-page" data-testid="rejected-page">
-        <div className="status-page__icon" aria-hidden="true">
-          🚫
+        <div className="status-page__icon danger" aria-hidden="true">
+          <Icon name="ban" size={28} />
         </div>
         <h1 style={{ fontSize: 'var(--fs-xl)' }}>للأسف طلب التسجيل اترفض</h1>
         <p>الإدارة راجعت بيانات حسابك ومقدرتش توافق عليه دلوقتي.</p>

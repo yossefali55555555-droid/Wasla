@@ -1,68 +1,140 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { homePathFor } from '../utils/format.js';
+import Icon from '../components/common/Icon.jsx';
+import { homePathFor, formatMoney } from '../utils/format.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 
-const BASE = import.meta.env.BASE_URL;
+// Illustrative sample for the hero sheet (not live data).
+const SAMPLE = {
+  item: 'حديد تسليح 16 مم',
+  unit: 'طن',
+  rows: [
+    { supplier: 'مخازن النيل للحديد', price: 41800, km: 3.2, badge: 'nearest' },
+    { supplier: 'الشروق للتوريدات', price: 40950, km: 11.6, badge: 'cheapest' },
+    { supplier: 'حديد الدلتا', price: 43200, km: 7.4 }
+  ]
+};
+
+const STEPS = [
+  { title: 'قارن واطلب', text: 'شوف أسعار نفس المنتج من كل الموردين المعتمدين، وحدد مكان التسليم على الخريطة.' },
+  { title: 'المورد يأكد', text: 'المورد يحدد ميعاد التسليم، وبيانات الدفع ورقمه بيظهروا لك على طول.' },
+  { title: 'استلم بتوقيع', text: 'السواق يوقّع على موبايلك وانت بتسجل الكمية اللي وصلت فعلًا.' },
+  { title: 'فاتورة على المستلم', text: 'الفاتورة النهائية بتتحسب على الكمية المستلمة، وأي عجز بيتسجل ويتبلّغ.' }
+];
 
 const FEATURES = [
-  { icon: '📋', title: 'كتالوج موحّد', text: 'كل المنتجات بأسماء ووحدات ثابتة، فالمقارنة بقت تفاحة بتفاحة.' },
-  { icon: '📍', title: 'الأقرب ليك', text: 'رتّب الموردين حسب المسافة من موقعك وشوف كام كيلو بينكم.' },
-  { icon: '📊', title: 'قارن الأسعار', text: 'أرخص وأغلى ومتوسط السعر لكل منتج برسومات واضحة.' },
-  { icon: '✍️', title: 'استلام بتوقيع', text: 'السواق بيوقّع على موبايلك والفاتورة بتتظبط على الكمية اللي وصلت فعلًا.' }
+  { icon: 'layers', title: 'كتالوج موحّد', text: 'كل منتج له اسم ووحدة قياس ثابتة، فالمقارنة بين الموردين دقيقة.' },
+  { icon: 'pin', title: 'الأقرب لموقعك', text: 'رتّب الموردين حسب المسافة من موقع الشغل.' },
+  { icon: 'chart', title: 'تحليل الأسعار', text: 'أرخص وأغلى ومتوسط سعر لكل منتج في نظرة واحدة.' },
+  { icon: 'shield', title: 'موردين متراجعين', text: 'كل حساب وكل عرض بيتراجع من الإدارة قبل ما يظهر.' }
 ];
 
 export default function Home() {
   useDocumentTitle('');
   const { user } = useAuth();
+  const max = Math.max(...SAMPLE.rows.map((r) => r.price));
+  const min = Math.min(...SAMPLE.rows.map((r) => r.price));
 
   return (
     <>
-      <section className="hero">
+      <section className="hero" aria-labelledby="hero-title">
         <div className="hero__inner">
           <div>
-            {/* Icon (not the dark wordmark) on the navy hero. */}
-            <span className="brand__chip" style={{ height: 64, marginBottom: 16 }}>
-              <img src={`${BASE}images/wasla-logo-icon.png`} alt="" style={{ height: 54 }} />
-            </span>
-            <h1>
-              مواد البناء من <em>المورد</em> لـ<em>الموقع</em> في وصلة واحدة
-            </h1>
-            <p>منصة بتجمع المقاولين وموردين مواد البناء في مصر: قارن الأسعار، اطلب، وتابع لحد ما البضاعة توصل ويتوقّع على استلامها.</p>
-            <div className="btn-group mt-4">
+            <h1 id="hero-title">مواد البناء من المورد للموقع، بسعر واضح وتسليم موثّق</h1>
+            <p className="hero__lead">
+              وصلة بتجمع المقاولين وموردين مواد البناء في مصر. قارن الأسعار، اطلب، وتابع الطلب لحد ما البضاعة توصل ويتوقّع على استلامها.
+            </p>
+            <div className="btn-group">
               {user ? (
                 <Link to={homePathFor(user)} className="btn btn-cta btn-lg">
-                  كمّل على حسابك ←
+                  افتح لوحة التحكم
                 </Link>
               ) : (
                 <>
                   <Link to="/register" className="btn btn-cta btn-lg">
-                    ابدأ مجانًا
+                    إنشاء حساب مجاني
                   </Link>
-                  <Link to="/login" className="btn btn-outline btn-lg" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.5)' }}>
-                    عندي حساب
+                  <Link to="/login" className="btn btn-outline btn-lg">
+                    تسجيل الدخول
                   </Link>
                 </>
               )}
             </div>
           </div>
-          <div className="hero__logo-chip">
-            <img src={`${BASE}images/wasla-logo-full.png`} alt="وصلة WASLA" />
-          </div>
+
+          <figure className="sheet" aria-label={`مثال لمقارنة أسعار ${SAMPLE.item}`}>
+            <div className="sheet__head">
+              <div>
+                <p className="sheet__title">{SAMPLE.item}</p>
+                <p className="sheet__sub">سعر ال{SAMPLE.unit} من 3 موردين قريبين</p>
+              </div>
+              <span className="badge badge-class">فئة A</span>
+            </div>
+            {SAMPLE.rows.map((row) => (
+              <div className="sheet__row" key={row.supplier}>
+                <div>
+                  <div className="sheet__supplier">
+                    {row.supplier}
+                    {row.badge === 'cheapest' ? (
+                      <span className="badge badge-cheapest">
+                        <Icon name="trendDown" size={14} />
+                        الأرخص
+                      </span>
+                    ) : null}
+                    {row.badge === 'nearest' ? (
+                      <span className="badge badge-nearest">
+                        <Icon name="pin" size={14} />
+                        الأقرب
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="sheet__meta">
+                    <Icon name="pin" size={13} />
+                    {row.km.toLocaleString('ar-EG')} كم من الموقع
+                  </div>
+                </div>
+                <div className="sheet__price">{formatMoney(row.price)}</div>
+                <div className="sheet__bar" aria-hidden="true">
+                  <span className={row.price === min ? 'cheap' : ''} style={{ width: `${Math.round((row.price / max) * 100)}%` }} />
+                </div>
+              </div>
+            ))}
+            <figcaption className="sheet__foot">
+              <span>متوسط السعر {formatMoney(Math.round(SAMPLE.rows.reduce((s, r) => s + r.price, 0) / SAMPLE.rows.length))}</span>
+              <span>مثال توضيحي</span>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
       <div className="container">
-        <section className="section" aria-labelledby="features-title">
-          <h2 id="features-title">ليه وصلة؟</h2>
+        <section className="section" aria-labelledby="steps-title">
+          <div className="lead-section">
+            <h2 id="steps-title">الطلب من أوله لآخره في مكان واحد</h2>
+            <p>من أول ما تقارن الأسعار لحد ما السواق يوقّع على الاستلام، كل خطوة متسجلة.</p>
+          </div>
+          <ol className="steps">
+            {STEPS.map((step, index) => (
+              <li key={step.title}>
+                <span className="steps__num">{(index + 1).toLocaleString('ar-EG')}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="section" aria-label="مميزات وصلة">
           <div className="feature-grid">
             {FEATURES.map((feature) => (
-              <div className="card feature" key={feature.title}>
-                <span className="feature__icon" aria-hidden="true">
-                  {feature.icon}
+              <div className="feature" key={feature.title}>
+                <span className="feature__icon">
+                  <Icon name={feature.icon} />
                 </span>
                 <div>
-                  <h3 className="mb-0">{feature.title}</h3>
+                  <h3 className="mb-0" style={{ fontSize: 'var(--fs-md)', color: 'var(--color-text)' }}>
+                    {feature.title}
+                  </h3>
                   <p className="muted small mb-0">{feature.text}</p>
                 </div>
               </div>
@@ -71,23 +143,39 @@ export default function Home() {
         </section>
 
         <section className="section grid two">
-          <div className="card">
-            <h2>👷 للمقاول</h2>
-            <ul>
-              <li>تصفح عروض معتمدة من موردين متراجعين.</li>
-              <li>رتّب حسب الأقرب لموقع الشغل.</li>
-              <li>اطلب وحدد مكان التسليم على الخريطة.</li>
-              <li>استلم وخلي السواق يوقّع، والفاتورة تتحسب على اللي وصل.</li>
+          <div className="card role-panel">
+            <h2>
+              <Icon name="hardhat" size={22} />
+              للمقاولين
+            </h2>
+            <ul className="check-list">
+              <li><Icon name="check" size={16} />عروض معتمدة من موردين متراجعين</li>
+              <li><Icon name="check" size={16} />ترتيب الموردين حسب المسافة من موقع الشغل</li>
+              <li><Icon name="check" size={16} />تحديد مكان التسليم على الخريطة</li>
+              <li><Icon name="check" size={16} />فاتورة على الكمية اللي وصلت فعلًا</li>
             </ul>
+            {!user ? (
+              <Link to="/register" className="btn btn-primary">
+                سجّل كمقاول
+              </Link>
+            ) : null}
           </div>
-          <div className="card">
-            <h2>🏪 للمورد</h2>
-            <ul>
-              <li>اعرض منتجاتك من الكتالوج الموحّد بأسعارك.</li>
-              <li>استقبل طلبات المقاولين القريبين منك.</li>
-              <li>أكّد الطلب وحدد ميعاد التسليم.</li>
-              <li>اعرف الفاتورة النهائية أول ما البضاعة تتسلم.</li>
+          <div className="card role-panel">
+            <h2>
+              <Icon name="store" size={22} />
+              للموردين
+            </h2>
+            <ul className="check-list">
+              <li><Icon name="check" size={16} />اعرض منتجاتك من الكتالوج الموحّد بأسعارك</li>
+              <li><Icon name="check" size={16} />استقبل طلبات المقاولين القريبين منك</li>
+              <li><Icon name="check" size={16} />أكّد الطلب وحدد ميعاد التسليم</li>
+              <li><Icon name="check" size={16} />اعرف الفاتورة النهائية أول ما البضاعة تتسلم</li>
             </ul>
+            {!user ? (
+              <Link to="/register" className="btn btn-outline">
+                سجّل كمورد
+              </Link>
+            ) : null}
           </div>
         </section>
       </div>

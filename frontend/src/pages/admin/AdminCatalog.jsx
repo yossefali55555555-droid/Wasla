@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
+import Icon from '../../components/common/Icon.jsx';
 
 export default function AdminCatalog() {
   useDocumentTitle('إدارة الكتالوج');
@@ -113,7 +114,7 @@ export default function AdminCatalog() {
     <div className="stack">
       <div className="grid two">
         <section className="card" aria-labelledby="cat-title">
-          <h2 id="cat-title">📂 الأقسام</h2>
+          <h2 id="cat-title">الأقسام</h2>
           <form className="form" onSubmit={addCategory} noValidate>
             <div className="form-grid two">
               <div className="field">
@@ -140,7 +141,7 @@ export default function AdminCatalog() {
               </div>
             </div>
             <button type="submit" className="btn btn-primary" disabled={catBusy}>
-              {catBusy ? <Spinner small /> : '➕'} ضيف قسم
+              {catBusy ? <Spinner small /> : <Icon name="plus" size={18} />} ضيف قسم
             </button>
           </form>
 
@@ -148,7 +149,7 @@ export default function AdminCatalog() {
 
           {categories.loading && !categories.data ? <Loading /> : null}
           {categories.error ? <ErrorState error={categories.error} onRetry={categories.reload} /> : null}
-          {categories.data && categories.data.length === 0 ? <EmptyState icon="📂" title="مفيش أقسام لسه" /> : null}
+          {categories.data && categories.data.length === 0 ? <EmptyState icon="folder" title="مفيش أقسام لسه" /> : null}
           {categories.data && categories.data.length > 0 ? (
             <div className="table-wrap">
               <table className="table" style={{ minWidth: 420 }}>
@@ -187,7 +188,7 @@ export default function AdminCatalog() {
         </section>
 
         <section className="card" aria-labelledby="item-title">
-          <h2 id="item-title">📚 إضافة منتج للكتالوج</h2>
+          <h2 id="item-title">إضافة منتج للكتالوج</h2>
           <form className="form" onSubmit={addItem} noValidate>
             <div className="field">
               <label htmlFor="item-category">القسم</label>
@@ -238,7 +239,7 @@ export default function AdminCatalog() {
               </div>
             </div>
             <button type="submit" className="btn btn-primary" disabled={itemBusy}>
-              {itemBusy ? <Spinner small /> : '➕'} ضيف المنتج
+              {itemBusy ? <Spinner small /> : <Icon name="plus" size={18} />} ضيف المنتج
             </button>
           </form>
         </section>
@@ -258,7 +259,7 @@ export default function AdminCatalog() {
         </div>
         {items.loading && !items.data ? <Loading /> : null}
         {items.error ? <ErrorState error={items.error} onRetry={items.reload} /> : null}
-        {items.data && items.data.length === 0 ? <EmptyState icon="📚" title="مفيش منتجات في الكتالوج هنا" /> : null}
+        {items.data && items.data.length === 0 ? <EmptyState icon="layers" title="مفيش منتجات في الكتالوج هنا" /> : null}
         {items.data && items.data.length > 0 ? (
           <div className="table-wrap">
             <table className="table" style={{ minWidth: 560 }} data-testid="catalog-table">
@@ -295,7 +296,7 @@ export default function AdminCatalog() {
 
       <ConfirmDialog
         open={Boolean(deleteItem)}
-        title="⚠️ مسح منتج من الكتالوج"
+        title="مسح منتج من الكتالوج"
         danger
         confirmLabel="أيوه، امسح المنتج وعروضه"
         onClose={() => setDeleteItem(null)}

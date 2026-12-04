@@ -1,26 +1,27 @@
 /* Mobile-first: base styles target phones (375–390px). These queries scale up. */
 
 @media (min-width: 480px) {
-  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .analysis-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .analysis-card { border-bottom: 0; border-inline-start: 1px solid var(--color-border); }
+  .analysis-card:first-child { border-inline-start: 0; }
   .evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .header-user { display: inline-block; }
 }
 
 @media (min-width: 640px) {
-  .container { padding: var(--space-5); }
+  .container { padding: var(--space-6) var(--space-5) var(--space-7); }
   .form-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid .span-2 { grid-column: 1 / -1; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .offer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kv.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-5); }
+  .kv.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); }
+  .kv.two div:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toast-region { left: auto; right: 24px; width: 380px; }
-  .page-header { flex-direction: row; align-items: center; justify-content: space-between; }
+  .page-header { flex-direction: row; align-items: flex-end; justify-content: space-between; }
 
   .modal-backdrop { align-items: center; padding: var(--space-4); }
   .modal {
-    max-width: 640px;
+    max-width: 600px;
     height: auto;
     max-height: calc(100dvh - 48px);
     border-radius: var(--radius-lg);
@@ -39,16 +40,21 @@
     right: auto;
     width: 380px;
   }
+
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps li:nth-child(odd) { border-inline-end: 1px solid var(--color-border); }
+  .steps li:nth-last-child(-n + 2) { border-bottom: 0; }
 }
 
 @media (min-width: 768px) {
-  h1 { font-size: var(--fs-3xl); }
+  .page-header h1 { font-size: var(--fs-3xl); }
   .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero { padding: var(--space-7) var(--space-5); }
-  .hero__inner { grid-template-columns: 1.3fr 1fr; }
-  .hero h1 { font-size: 2.6rem; }
+  .hero { padding: var(--space-8) var(--space-5); }
+  .hero__inner { grid-template-columns: 1.1fr 1fr; gap: var(--space-7); }
+  .hero h1 { font-size: var(--fs-4xl); }
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .auth-card { padding: var(--space-7) var(--space-6); }
 }
 
 @media (min-width: 1024px) {
@@ -61,22 +67,31 @@
   .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid.sidebar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
   .feature-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .steps li { border-bottom: 0; border-inline-end: 1px solid var(--color-border); }
+  .steps li:last-child { border-inline-end: 0; }
 }
 
 @media (min-width: 1280px) {
   .stats-grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stats-grid.six .stat-card { grid-template-columns: 1fr; grid-template-areas: 'icon' 'label' 'value'; row-gap: var(--space-2); }
 }
 
 /* Small phones: tighten header so nothing overflows at 375px */
 @media (max-width: 400px) {
+  .brand { margin-inline-end: 0; gap: 8px; }
   .brand__name span { display: none; }
   .brand__name { font-size: 1.15rem; }
-  .brand__chip { height: 38px; padding: 2px 5px; }
-  .brand__chip img { height: 30px; }
+  .brand__chip { width: 40px; height: 34px; }
   .icon-btn { min-width: 42px; padding: 0 6px; }
   .site-header__inner { gap: 4px; padding: 0 var(--space-2); }
-  .container { padding: var(--space-3); }
-  .stat-card__value { font-size: var(--fs-xl); }
+  .container { padding: var(--space-4) var(--space-3) var(--space-6); }
+  .card { padding: var(--space-4); }
+  .hero h1 { font-size: var(--fs-2xl); }
+  .sheet__head,
+  .sheet__row,
+  .sheet__foot { padding-inline: var(--space-4); }
 }
 
 @media (prefers-reduced-motion: reduce) {

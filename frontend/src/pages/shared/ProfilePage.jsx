@@ -66,7 +66,7 @@ export default function ProfilePage() {
         <div>
           <h1>حسابي</h1>
           <p>
-            {ROLE_LABELS[user.role]} · <span className="ltr">{user.email}</span>
+            {ROLE_LABELS[user.role]}، <span className="ltr">{user.email}</span>
           </p>
         </div>
         <AccountStatus status={user.status} />
@@ -103,7 +103,7 @@ export default function ProfilePage() {
 
         {isSupplier ? (
           <div className="card card-muted stack">
-            <h2 className="mb-0">💳 بيانات الدفع</h2>
+            <h2 className="mb-0">بيانات الدفع</h2>
             <div className="form-grid two">
               <div className="field">
                 <label htmlFor="p-payment">رقم الدفع (فودافون كاش / إنستاباي)*</label>
@@ -122,7 +122,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <h2 className="mb-0">📍 مكان النشاط</h2>
+            <h2 className="mb-0">مكان النشاط</h2>
             {editLocation ? (
               <>
                 <MapPicker

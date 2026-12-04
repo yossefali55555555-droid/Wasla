@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import { homePathFor } from '../../utils/format.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import Icon from '../../components/common/Icon.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -33,7 +34,7 @@ export default function Login() {
       const from = location.state?.from;
       const target = user.status === 'approved' && from && from !== '/login' ? from : homePathFor(user);
       navigate(target, { replace: true });
-      toast.success(`أهلًا ${user.name} 👋`);
+      toast.success(`أهلًا ${user.name}`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -48,7 +49,7 @@ export default function Login() {
           <img src={`${BASE}images/wasla-logo-full.png`} alt="وصلة WASLA" />
         </div>
         <h1 style={{ textAlign: 'center', fontSize: 'var(--fs-xl)' }}>أهلًا بيك تاني</h1>
-        <p className="muted" style={{ textAlign: 'center' }}>
+        <p className="auth-sub">
           سجّل دخولك وكمّل شغلك مع وصلة.
         </p>
 
@@ -80,7 +81,7 @@ export default function Login() {
                 required
               />
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowPassword((v) => !v)} aria-label="إظهار كلمة السر">
-                {showPassword ? '🙈' : '👁️'}
+                <Icon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
               </button>
             </div>
           </div>

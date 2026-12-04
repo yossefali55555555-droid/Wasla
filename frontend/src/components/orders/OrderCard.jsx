@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { OrderStatus } from '../common/Feedback.jsx';
 import { formatMoney, formatQty, formatDateTime, formatDateLong } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 /** Compact order summary used in contractor/supplier order lists. */
 export default function OrderCard({ order, viewerRole, actions }) {
@@ -13,7 +14,7 @@ export default function OrderCard({ order, viewerRole, actions }) {
         <div>
           <h3 className="order-card__title">{order.itemName}</h3>
           <span className="muted xsmall">
-            فئة {order.classType} · {order.categoryName} · #{order.id.slice(-6)}
+            {order.categoryName}، فئة {order.classType}، طلب رقم {order.id.slice(-6)}
           </span>
         </div>
         <OrderStatus status={order.status} />
@@ -55,7 +56,7 @@ export default function OrderCard({ order, viewerRole, actions }) {
         </div>
       </dl>
 
-      {order.hasShortage ? <div className="alert alert-warning">⚠️ الطلب ده اتسلم بعجز {formatQty(order.shortageQuantity)} {order.unit}.</div> : null}
+      {order.hasShortage ? <div className="alert alert-warning"><Icon name="alert" size={18} /> الطلب ده اتسلم بعجز {formatQty(order.shortageQuantity)} {order.unit}.</div> : null}
 
       <div className="btn-group mt-2">
         <Link to={`/orders/${order.id}`} className="btn btn-outline btn-sm">

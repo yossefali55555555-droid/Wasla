@@ -91,10 +91,10 @@ export const ROLE_LABELS = {
 };
 
 export const BADGE_LABELS = {
-  cheapest: '💚 الأرخص',
-  priciest: '🔺 الأغلى',
-  nearest: '📍 الأقرب',
-  bestValue: '⭐ أفضل قيمة'
+  cheapest: 'الأرخص',
+  priciest: 'الأغلى',
+  nearest: 'الأقرب',
+  bestValue: 'أفضل قيمة'
 };
 
 export function homePathFor(user) {

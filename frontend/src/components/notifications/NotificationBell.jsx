@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useNotifications } from '../../context/NotificationsContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { timeAgo } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 export default function NotificationBell() {
   const { notifications, unreadCount, markAllRead, markRead, refresh, loading } = useNotifications();
@@ -59,7 +60,7 @@ export default function NotificationBell() {
         aria-label={unreadCount > 0 ? `الإشعارات، ${unreadCount} جديد` : 'الإشعارات'}
         data-testid="notification-bell"
       >
-        <span aria-hidden="true">🔔</span>
+        <Icon name="bell" />
         {unreadCount > 0 ? (
           <span className="badge-count" data-testid="notification-count">
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -78,7 +79,7 @@ export default function NotificationBell() {
           {notifications.length === 0 ? (
             <div className="empty-state" style={{ border: 0, borderRadius: 0 }}>
               <div className="empty-state__icon" aria-hidden="true">
-                🔕
+                <Icon name="bellOff" size={24} />
               </div>
               <p>{loading ? 'بنحمّل الإشعارات…' : 'مفيش إشعارات لحد دلوقتي.'}</p>
             </div>

@@ -6,6 +6,7 @@ import { orderService } from '../../services/orders.js';
 import { Loading, ErrorState, EmptyState } from '../../components/common/Feedback.jsx';
 import OrderCard from '../../components/orders/OrderCard.jsx';
 import { formatMoney } from '../../utils/format.js';
+import Icon from '../../components/common/Icon.jsx';
 
 export default function ContractorDashboard() {
   useDocumentTitle('لوحة المقاول');
@@ -17,11 +18,11 @@ export default function ContractorDashboard() {
     <div className="container">
       <div className="page-header">
         <div>
-          <h1>أهلًا {user.name} 👷</h1>
+          <h1>أهلًا {user.name}</h1>
           <p>قارن الأسعار، اطلب، وتابع التسليم في مكان واحد.</p>
         </div>
         <Link to="/contractor/browse" className="btn btn-cta">
-          🔎 تصفح العروض
+          <Icon name="search" size={18} /> تصفح العروض
         </Link>
       </div>
 
@@ -30,22 +31,22 @@ export default function ContractorDashboard() {
       {summary.data ? (
         <div className="stats-grid">
           <div className="card stat-card accent-gold">
-            <span className="stat-card__icon">⏳</span>
+            <span className="stat-card__icon"><Icon name="clock" /></span>
             <span className="stat-card__label">مستنية تأكيد المورد</span>
             <span className="stat-card__value">{summary.data.orders.pending}</span>
           </div>
           <div className="card stat-card accent-sky">
-            <span className="stat-card__icon">🚚</span>
+            <span className="stat-card__icon"><Icon name="truck" /></span>
             <span className="stat-card__label">في الطريق</span>
             <span className="stat-card__value">{summary.data.orders.confirmed}</span>
           </div>
           <div className="card stat-card accent-success">
-            <span className="stat-card__icon">📦</span>
+            <span className="stat-card__icon"><Icon name="box" /></span>
             <span className="stat-card__label">اتسلمت</span>
             <span className="stat-card__value">{summary.data.orders.completed}</span>
           </div>
           <div className="card stat-card accent-blue">
-            <span className="stat-card__icon">💰</span>
+            <span className="stat-card__icon"><Icon name="banknote" /></span>
             <span className="stat-card__label">إجمالي المدفوع (حسب المستلم)</span>
             <span className="stat-card__value">{formatMoney(summary.data.completedValue)}</span>
           </div>
@@ -54,13 +55,13 @@ export default function ContractorDashboard() {
 
       <section className="section">
         <div className="section-title">
-          <h2>🚚 طلبات في الطريق ليك</h2>
-          <Link to="/contractor/orders">كل طلباتي ←</Link>
+          <h2>طلبات في الطريق ليك</h2>
+          <Link to="/contractor/orders">كل طلباتي</Link>
         </div>
         {active.loading && !active.data ? <Loading /> : null}
         {active.error ? <ErrorState error={active.error} onRetry={active.reload} /> : null}
         {active.data && active.data.length === 0 ? (
-          <EmptyState icon="🛻" title="مفيش طلبات في الطريق">
+          <EmptyState icon="truck" title="مفيش طلبات في الطريق">
             لما مورد يأكد طلب ليك هيظهر هنا، ومنه تأكد الاستلام لما السواق يوصل.
           </EmptyState>
         ) : null}
@@ -73,7 +74,7 @@ export default function ContractorDashboard() {
                 viewerRole="contractor"
                 actions={
                   <Link to={`/orders/${order.id}`} className="btn btn-cta btn-sm">
-                    ✍️ أكد الاستلام
+                    <Icon name="pen" size={16} /> أكد الاستلام
                   </Link>
                 }
               />

@@ -1,5 +1,6 @@
 import PriceBarChart from '../charts/PriceBarChart.jsx';
 import { formatMoney, formatKm } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 /**
  * Price comparison section. It is ALWAYS rendered: when nothing can be
@@ -13,14 +14,14 @@ export default function PriceAnalysis({ analysis, locationActive }) {
   return (
     <section className="section" aria-labelledby="analysis-title" data-testid="price-analysis">
       <div className="section-title">
-        <h2 id="analysis-title">📊 تحليل ومقارنة الأسعار</h2>
+        <h2 id="analysis-title">تحليل ومقارنة الأسعار</h2>
         <span className="muted small">{comparable.length} منتج ينفع يتقارن</span>
       </div>
 
       {comparable.length === 0 ? (
         <div className="empty-state" data-testid="analysis-empty">
           <div className="empty-state__icon" aria-hidden="true">
-            ⚖️
+            <Icon name="scale" size={24} />
           </div>
           <h3>مفيش مقارنة متاحة دلوقتي</h3>
           <p>
@@ -54,21 +55,21 @@ export default function PriceAnalysis({ analysis, locationActive }) {
 
               <div className="analysis-cards">
                 <div className="analysis-card cheapest">
-                  <div className="analysis-card__label">💚 أرخص عرض</div>
+                  <div className="analysis-card__label"><Icon name="trendDown" size={16} /> أرخص عرض</div>
                   <div className="analysis-card__price">{formatMoney(item.cheapest.price)}</div>
                   <div className="analysis-card__meta">
                     {item.itemName} — {item.cheapest.supplierName}
                   </div>
                 </div>
                 <div className="analysis-card priciest">
-                  <div className="analysis-card__label">🔺 أغلى عرض</div>
+                  <div className="analysis-card__label"><Icon name="trendUp" size={16} /> أغلى عرض</div>
                   <div className="analysis-card__price">{formatMoney(item.priciest.price)}</div>
                   <div className="analysis-card__meta">
                     {item.itemName} — {item.priciest.supplierName}
                   </div>
                 </div>
                 <div className="analysis-card average">
-                  <div className="analysis-card__label">⚖️ متوسط السعر</div>
+                  <div className="analysis-card__label"><Icon name="scale" size={16} /> متوسط السعر</div>
                   <div className="analysis-card__price">{formatMoney(item.average.price)}</div>
                   <div className="analysis-card__meta">
                     {item.itemName} — متوسط {item.average.offerCount} عرض من {item.average.supplierCount} مورد
@@ -80,12 +81,12 @@ export default function PriceAnalysis({ analysis, locationActive }) {
                 <div className="chip-list mb-3">
                   {item.nearest ? (
                     <span className="badge badge-nearest">
-                      📍 الأقرب: {item.nearest.supplierName} ({formatKm(item.nearest.distanceKm)})
+                      <Icon name="pin" size={14} /> الأقرب: {item.nearest.supplierName} ({formatKm(item.nearest.distanceKm)})
                     </span>
                   ) : null}
                   {item.bestValue ? (
                     <span className="badge badge-bestValue">
-                      ⭐ أفضل قيمة: {item.bestValue.supplierName} — {formatMoney(item.bestValue.price)}
+                      <Icon name="star" size={14} /> أفضل قيمة: {item.bestValue.supplierName} — {formatMoney(item.bestValue.price)}
                     </span>
                   ) : null}
                 </div>

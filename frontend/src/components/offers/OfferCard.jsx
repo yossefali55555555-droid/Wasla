@@ -1,5 +1,6 @@
 import { PriceBadges } from '../common/Feedback.jsx';
 import { formatMoney, formatKm } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 /** Approved offer as seen by a contractor while browsing. */
 export default function OfferCard({ offer, onOrder, showDistance }) {
@@ -25,21 +26,21 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
 
       <div className="offer-card__meta">
         <span>
-          🏪 <strong>{offer.supplier.company || offer.supplier.name}</strong>
-          {offer.supplier.company ? <span className="muted"> — {offer.supplier.name}</span> : null}
+          <Icon name="store" size={16} /> <span><strong>{offer.supplier.company || offer.supplier.name}</strong>
+          {offer.supplier.company ? <span className="muted"> — {offer.supplier.name}</span> : null}</span>
         </span>
-        <span>🧾 الخامة: {offer.material}</span>
-        {offer.supplier.address ? <span>📌 {offer.supplier.address}</span> : null}
+        <span><Icon name="clipboard" size={16} /> الخامة: {offer.material}</span>
+        {offer.supplier.address ? <span><Icon name="pin" size={16} /> {offer.supplier.address}</span> : null}
         {showDistance && typeof offer.distanceKm === 'number' ? (
           <span className="distance" data-testid="offer-distance">
-            📍 {formatKm(offer.distanceKm)}
+            <Icon name="locate" size={16} /> {formatKm(offer.distanceKm)}
           </span>
         ) : null}
         {offer.description ? <span className="small">{offer.description}</span> : null}
       </div>
 
       <button type="button" className="btn btn-cta btn-block mt-2" onClick={() => onOrder(offer)} data-testid="order-button">
-        🛒 اطلب دلوقتي
+        <Icon name="cart" size={18} /> اطلب دلوقتي
       </button>
     </article>
   );

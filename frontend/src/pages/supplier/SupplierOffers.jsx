@@ -141,7 +141,7 @@ export default function SupplierOffers() {
 
       <div className="grid sidebar">
         <section className="card" aria-labelledby="new-offer-title">
-          <h2 id="new-offer-title">➕ عرض جديد</h2>
+          <h2 id="new-offer-title">عرض جديد</h2>
           {noLocation ? (
             <div className="alert alert-warning mb-3">
               لازم تحدد مكان نشاطك الأول. <Link to="/profile">روح لحسابي</Link>
@@ -299,7 +299,7 @@ export default function SupplierOffers() {
         {offers.loading && !offers.data ? <Loading /> : null}
         {offers.error ? <ErrorState error={offers.error} onRetry={offers.reload} /> : null}
         {offers.data && offers.data.length === 0 ? (
-          <EmptyState icon="🏷️" title="لسه مضفتش عروض">
+          <EmptyState icon="tag" title="لسه مضفتش عروض">
             ضيف أول عرض من الفورم اللي فوق، وهيظهر للمقاولين بعد موافقة الإدارة.
           </EmptyState>
         ) : null}

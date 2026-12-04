@@ -7,6 +7,7 @@ import { orderService } from '../../services/orders.js';
 import { Loading, ErrorState, EmptyState } from '../../components/common/Feedback.jsx';
 import OrderCard from '../../components/orders/OrderCard.jsx';
 import { formatMoney } from '../../utils/format.js';
+import Icon from '../../components/common/Icon.jsx';
 
 export default function SupplierDashboard() {
   useDocumentTitle('لوحة المورد');
@@ -20,11 +21,11 @@ export default function SupplierDashboard() {
     <div className="container">
       <div className="page-header">
         <div>
-          <h1>أهلًا {user.name} 👋</h1>
+          <h1>أهلًا {user.name}</h1>
           <p>{user.company || 'لوحة المورد'} — تابع عروضك وطلباتك من هنا.</p>
         </div>
         <Link to="/supplier/offers" className="btn btn-cta">
-          ➕ ضيف عرض جديد
+          <Icon name="plus" size={18} /> ضيف عرض جديد
         </Link>
       </div>
 
@@ -39,32 +40,32 @@ export default function SupplierDashboard() {
       {summary.data ? (
         <div className="stats-grid">
           <div className="card stat-card accent-gold">
-            <span className="stat-card__icon">🆕</span>
+            <span className="stat-card__icon"><Icon name="inbox" /></span>
             <span className="stat-card__label">طلبات مستنية ردّك</span>
             <span className="stat-card__value">{summary.data.orders.pending}</span>
           </div>
           <div className="card stat-card accent-sky">
-            <span className="stat-card__icon">🚚</span>
+            <span className="stat-card__icon"><Icon name="truck" /></span>
             <span className="stat-card__label">طلبات في الطريق</span>
             <span className="stat-card__value">{summary.data.orders.confirmed}</span>
           </div>
           <div className="card stat-card accent-success">
-            <span className="stat-card__icon">💰</span>
+            <span className="stat-card__icon"><Icon name="banknote" /></span>
             <span className="stat-card__label">قيمة الطلبات المستلمة</span>
             <span className="stat-card__value">{formatMoney(summary.data.completedValue)}</span>
           </div>
           <div className="card stat-card accent-blue">
-            <span className="stat-card__icon">✅</span>
+            <span className="stat-card__icon"><Icon name="checkCircle" /></span>
             <span className="stat-card__label">عروض معتمدة</span>
             <span className="stat-card__value">{summary.data.offers.approved}</span>
           </div>
           <div className="card stat-card accent-gold">
-            <span className="stat-card__icon">⏳</span>
+            <span className="stat-card__icon"><Icon name="clock" /></span>
             <span className="stat-card__label">عروض مستنية الموافقة</span>
             <span className="stat-card__value">{summary.data.offers.pending}</span>
           </div>
           <div className="card stat-card accent-danger">
-            <span className="stat-card__icon">📦</span>
+            <span className="stat-card__icon"><Icon name="box" /></span>
             <span className="stat-card__label">طلبات اتسلمت</span>
             <span className="stat-card__value">{summary.data.orders.completed}</span>
           </div>
@@ -74,12 +75,12 @@ export default function SupplierDashboard() {
       <section className="section">
         <div className="section-title">
           <h2>طلبات جديدة مستنية ردّك</h2>
-          <Link to="/supplier/orders">كل الطلبات ←</Link>
+          <Link to="/supplier/orders">كل الطلبات</Link>
         </div>
         {pending.loading && !pending.data ? <Loading /> : null}
         {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
         {pending.data && pending.data.length === 0 ? (
-          <EmptyState icon="📭" title="مفيش طلبات جديدة">
+          <EmptyState icon="inbox" title="مفيش طلبات جديدة">
             أول ما مقاول يطلب من عروضك هيظهر الطلب هنا وهيوصلك إشعار.
           </EmptyState>
         ) : null}

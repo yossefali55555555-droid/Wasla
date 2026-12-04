@@ -26,7 +26,7 @@ export default function AdminOrders() {
       {loading && !data ? <Loading /> : null}
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data && data.length === 0 ? (
-        <EmptyState icon="🧾" title="مفيش طلبات">
+        <EmptyState icon="receipt" title="مفيش طلبات">
           {status ? 'مفيش طلبات بالحالة دي.' : 'أول ما المقاولين يبدأوا يطلبوا، الطلبات هتظهر هنا.'}
         </EmptyState>
       ) : null}

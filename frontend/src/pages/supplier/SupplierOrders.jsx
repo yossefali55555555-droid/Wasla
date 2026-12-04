@@ -52,7 +52,7 @@ export default function SupplierOrders() {
       {loading && !data ? <Loading /> : null}
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data && data.length === 0 ? (
-        <EmptyState icon="📭" title="مفيش طلبات هنا">
+        <EmptyState icon="inbox" title="مفيش طلبات هنا">
           {status ? 'مفيش طلبات بالحالة دي.' : 'أول ما مقاول يطلب من عروضك هيظهر هنا.'}
         </EmptyState>
       ) : null}

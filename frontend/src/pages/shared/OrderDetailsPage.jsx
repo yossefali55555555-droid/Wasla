@@ -10,6 +10,7 @@ import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.j
 import { ConfirmOrderModal, RejectOrderModal } from '../../components/orders/SupplierDecisionModals.jsx';
 import SecureImage from '../../components/common/SecureImage.jsx';
 import { formatMoney, formatQty, formatDateLong, formatDateTime } from '../../utils/format.js';
+import Icon from '../../components/common/Icon.jsx';
 
 function backPathFor(role) {
   if (role === 'admin') return '/admin/orders';
@@ -52,7 +53,7 @@ export default function OrderDetailsPage() {
         <div>
           <h1>{order.itemName}</h1>
           <p>
-            طلب #{order.id.slice(-6)} · فئة {order.classType} · {order.categoryName}
+            طلب رقم {order.id.slice(-6)}، {order.categoryName}، فئة {order.classType}
           </p>
         </div>
         <OrderStatus status={order.status} />
@@ -65,7 +66,7 @@ export default function OrderDetailsPage() {
           <p className="muted">أكّد الطلب وحدد ميعاد التسليم، أو ارفضه لو مش متاح.</p>
           <div className="btn-group">
             <button type="button" className="btn btn-success" onClick={() => setModal('confirm')} data-testid="supplier-confirm">
-              ✅ أكّد وحدد الميعاد
+              <Icon name="check" size={18} /> أكّد وحدد الميعاد
             </button>
             <button type="button" className="btn btn-danger-outline" onClick={() => setModal('reject')}>
               ارفض الطلب
@@ -76,11 +77,11 @@ export default function OrderDetailsPage() {
 
       {/* Contractor: on-site delivery confirmation */}
       {isContractor && order.status === 'confirmed' ? (
-        <div className="card mb-4" style={{ borderColor: 'var(--brand-gold)', borderWidth: 2 }}>
-          <h2>🚚 البضاعة وصلت؟</h2>
+        <div className="card mb-4 action-panel">
+          <h2>البضاعة وصلت؟</h2>
           <p className="muted">لما السواق يوصل الموقع، أكّد الاستلام من هنا وهو موجود: اسمه، الكمية اللي وصلت، وتوقيعه.</p>
           <button type="button" className="btn btn-cta btn-lg" onClick={() => setModal('deliver')} data-testid="open-delivery">
-            ✍️ أكّد الاستلام دلوقتي
+            <Icon name="pen" size={18} /> أكّد الاستلام دلوقتي
           </button>
         </div>
       ) : null}
@@ -91,7 +92,7 @@ export default function OrderDetailsPage() {
           {isContractor ? (
             order.supplierDetailsVisible ? (
               <div className="payment-box" data-testid="supplier-payment">
-                <h3>💳 بيانات الدفع والتواصل مع المورد</h3>
+                <h3>بيانات الدفع والتواصل مع المورد</h3>
                 <dl className="kv two">
                   <div>
                     <dt>المورد</dt>
@@ -188,7 +189,7 @@ export default function OrderDetailsPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      افتح على الخريطة ↗
+                      افتح على الخريطة <Icon name="external" size={14} />
                     </a>
                   </dd>
                 </div>
@@ -197,9 +198,10 @@ export default function OrderDetailsPage() {
 
             {order.hasShortage ? (
               <div className="alert alert-warning mt-3" data-testid="shortage-note">
-                ⚠️ <strong>اتسلم بعجز:</strong> المطلوب {formatQty(order.quantity)} والمستلم {formatQty(order.deliveredQuantity)} {order.unit} (عجز{' '}
+                <Icon name="alert" size={18} />
+                <span><strong>اتسلم بعجز:</strong> المطلوب {formatQty(order.quantity)} والمستلم {formatQty(order.deliveredQuantity)} {order.unit} (عجز{' '}
                 {formatQty(order.shortageQuantity)} {order.unit} بقيمة {formatMoney(order.shortageAmount)}). الفاتورة اتعدّلت من{' '}
-                {formatMoney(order.originalTotal)} إلى {formatMoney(order.finalInvoice)}.
+                {formatMoney(order.originalTotal)} إلى {formatMoney(order.finalInvoice)}.</span>
               </div>
             ) : null}
           </div>
@@ -225,11 +227,11 @@ export default function OrderDetailsPage() {
               </dl>
               <div className="evidence-grid">
                 <div>
-                  <h3 className="small">✍️ توقيع السواق</h3>
+                  <h3 className="small">توقيع السواق</h3>
                   <SecureImage id={order.driverSignatureId} alt="توقيع السواق" />
                 </div>
                 <div>
-                  <h3 className="small">📷 صورة البضاعة</h3>
+                  <h3 className="small">صورة البضاعة</h3>
                   {order.driverPhotoId ? (
                     <SecureImage id={order.driverPhotoId} alt="صورة البضاعة عند الاستلام" />
                   ) : (

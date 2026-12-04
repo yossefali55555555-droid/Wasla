@@ -5,6 +5,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
 import { Loading, ErrorState, EmptyState } from '../../components/common/Feedback.jsx';
 import OrderCard from '../../components/orders/OrderCard.jsx';
+import Icon from '../../components/common/Icon.jsx';
 
 const FILTERS = [
   { value: '', label: 'الكل' },
@@ -27,7 +28,7 @@ export default function ContractorOrders() {
           <p>تابع كل طلب من لحظة الإرسال لحد التوقيع على الاستلام.</p>
         </div>
         <Link to="/contractor/browse" className="btn btn-cta">
-          ➕ طلب جديد
+          <Icon name="plus" size={18} /> طلب جديد
         </Link>
       </div>
 
@@ -50,7 +51,7 @@ export default function ContractorOrders() {
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data && data.length === 0 ? (
         <EmptyState
-          icon="🧾"
+          icon="receipt"
           title="مفيش طلبات هنا"
           action={
             <Link to="/contractor/browse" className="btn btn-primary">
@@ -71,7 +72,7 @@ export default function ContractorOrders() {
               actions={
                 order.status === 'confirmed' ? (
                   <Link to={`/orders/${order.id}`} className="btn btn-cta btn-sm">
-                    ✍️ أكد الاستلام
+                    <Icon name="pen" size={16} /> أكد الاستلام
                   </Link>
                 ) : null
               }

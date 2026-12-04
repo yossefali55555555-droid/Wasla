@@ -6,13 +6,14 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, AccountStatus } from '../../components/common/Feedback.jsx';
 import { ROLE_LABELS, formatDateTime } from '../../utils/format.js';
+import Icon from '../../components/common/Icon.jsx';
 
 function PendingAccountCard({ user, onDecide, busy }) {
   return (
     <article className="card stack-sm" data-testid="pending-account">
       <div className="row-between">
         <h3 className="mb-0">
-          {user.role === 'supplier' ? '🏪' : '👷'} {user.name}
+          <Icon name={user.role === 'supplier' ? 'store' : 'hardhat'} /> {user.name}
         </h3>
         <span className="badge badge-class">{ROLE_LABELS[user.role]}</span>
       </div>
@@ -48,7 +49,7 @@ function PendingAccountCard({ user, onDecide, busy }) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    افتح الخريطة ↗
+                    افتح الخريطة <Icon name="external" size={14} />
                   </a>
                 ) : (
                   '—'
@@ -68,10 +69,10 @@ function PendingAccountCard({ user, onDecide, busy }) {
       </dl>
       <div className="btn-group">
         <button type="button" className="btn btn-success btn-sm" disabled={busy} onClick={() => onDecide(user, 'approved')} data-testid="approve-account">
-          ✅ وافق
+          <Icon name="check" size={16} /> وافق
         </button>
         <button type="button" className="btn btn-danger-outline btn-sm" disabled={busy} onClick={() => onDecide(user, 'rejected')}>
-          ✕ ارفض
+          <Icon name="x" size={16} /> ارفض
         </button>
       </div>
     </article>
@@ -114,9 +115,9 @@ export default function AdminAccounts() {
         {pending.data ? (
           <div className="grid two">
             <div className="stack">
-              <h3>👷 مقاولين ({pendingContractors.length})</h3>
+              <h3>مقاولين ({pendingContractors.length})</h3>
               {pendingContractors.length === 0 ? (
-                <EmptyState icon="✅" title="مفيش مقاولين مستنيين">
+                <EmptyState icon="checkCircle" title="مفيش مقاولين مستنيين">
                   كل حسابات المقاولين اتراجعت.
                 </EmptyState>
               ) : (
@@ -124,9 +125,9 @@ export default function AdminAccounts() {
               )}
             </div>
             <div className="stack">
-              <h3>🏪 موردين ({pendingSuppliers.length})</h3>
+              <h3>موردين ({pendingSuppliers.length})</h3>
               {pendingSuppliers.length === 0 ? (
-                <EmptyState icon="✅" title="مفيش موردين مستنيين">
+                <EmptyState icon="checkCircle" title="مفيش موردين مستنيين">
                   كل حسابات الموردين اتراجعت.
                 </EmptyState>
               ) : (
@@ -149,7 +150,7 @@ export default function AdminAccounts() {
         </div>
         {all.loading && !all.data ? <Loading /> : null}
         {all.error ? <ErrorState error={all.error} onRetry={all.reload} /> : null}
-        {all.data && all.data.length === 0 ? <EmptyState icon="👥" title="مفيش مستخدمين" /> : null}
+        {all.data && all.data.length === 0 ? <EmptyState icon="users" title="مفيش مستخدمين" /> : null}
         {all.data && all.data.length > 0 ? (
           <div className="table-wrap">
             <table className="table" data-testid="users-table">

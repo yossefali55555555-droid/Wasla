@@ -7,6 +7,7 @@ import { Spinner, FieldError } from '../common/Feedback.jsx';
 import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatMoney, previewTotal } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 /** Contractor places an order: quantity, optional note, delivery location on a map. */
 export default function PlaceOrderModal({ offer, open, onClose, initialLocation }) {
@@ -51,7 +52,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
       });
       onClose();
       navigate(`/orders/${order.id}`);
-      toast.success('تم إرسال طلبك للمورد. هنبلغك أول ما يأكده 👍');
+      toast.success('تم إرسال طلبك للمورد. هنبلّغك أول ما يأكده.');
     } catch (error) {
       setErrors(error.fields || {});
       toast.error(error.message);
@@ -73,7 +74,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
             إلغاء
           </button>
           <button type="submit" form="place-order-form" className="btn btn-cta" disabled={busy} data-testid="place-order-submit">
-            {busy ? <Spinner small /> : '🛒'} ابعت الطلب
+            {busy ? <Spinner small /> : <Icon name="cart" size={18} />} ابعت الطلب
           </button>
         </>
       }

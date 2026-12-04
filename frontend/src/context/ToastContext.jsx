@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import Icon from '../components/common/Icon.jsx';
 
 const ToastContext = createContext(null);
 let idCounter = 0;
@@ -59,12 +60,10 @@ export function ToastProvider({ children }) {
       <div className="toast-region" role="status" aria-live="polite">
         {toasts.map((toast) => (
           <div key={toast.id} className={`toast toast-${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>
-            <span aria-hidden="true">
-              {toast.type === 'success' ? '✅' : toast.type === 'error' ? '⛔' : toast.type === 'warning' ? '⚠️' : 'ℹ️'}
-            </span>
+            <Icon name={toast.type === 'success' ? 'checkCircle' : toast.type === 'error' ? 'ban' : toast.type === 'warning' ? 'alert' : 'info'} />
             <span className="toast__msg">{toast.message}</span>
             <button type="button" className="toast__close" onClick={() => dismiss(toast.id)} aria-label="إغلاق">
-              ×
+              <Icon name="x" size={16} />
             </button>
           </div>
         ))}

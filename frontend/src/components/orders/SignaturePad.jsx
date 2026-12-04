@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import Icon from '../common/Icon.jsx';
 
 /**
  * Driver signature canvas (replaces a fingerprint — browsers cannot read real fingerprints).
@@ -185,12 +186,12 @@ const SignaturePad = forwardRef(function SignaturePad({ onChange, invalid = fals
           onContextMenu={(event) => event.preventDefault()}
         />
         <div className="signature-pad__line" />
-        {!hasInk ? <div className="signature-pad__placeholder">✍️ {placeholder}</div> : null}
+        {!hasInk ? <div className="signature-pad__placeholder"><Icon name="pen" /> {placeholder}</div> : null}
       </div>
       <div className="row-between">
-        <span className={`field-hint ${hasInk ? 'text-success' : ''}`}>{hasInk ? 'تم التوقيع ✔' : 'التوقيع مطلوب'}</span>
+        <span className={`field-hint ${hasInk ? 'text-success' : ''}`}>{hasInk ? 'تم التوقيع' : 'التوقيع مطلوب'}</span>
         <button type="button" className="btn btn-outline btn-sm" onClick={clear} disabled={!hasInk}>
-          🧽 امسح التوقيع
+          <Icon name="eraser" size={16} /> امسح التوقيع
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import Icon from './Icon.jsx';
 
 /**
  * Accessible modal: nearly full-screen sheet on phones, centered dialog on
@@ -60,7 +61,7 @@ export default function Modal({ open, title, onClose, children, footer, size = '
         <div className="modal__head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="modal__close" onClick={onClose} aria-label="إغلاق">
-            ×
+            <Icon name="x" />
           </button>
         </div>
         <div className="modal__body">{children}</div>

@@ -15,7 +15,7 @@ export default function NearestLocationModal({ open, initialValue, onClose, onAp
     <Modal
       open={open}
       size="lg"
-      title="📍 رتّب حسب الأقرب ليك"
+      title="رتّب حسب الأقرب ليك"
       onClose={onClose}
       onOpened={() => mapRef.current?.invalidateSize()}
       footer={

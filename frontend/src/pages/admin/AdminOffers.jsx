@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, OfferStatus } from '../../components/common/Feedback.jsx';
 import { formatMoney, formatDateTime } from '../../utils/format.js';
+import Icon from '../../components/common/Icon.jsx';
 
 export default function AdminOffers() {
   useDocumentTitle('مراجعة العروض');
@@ -38,7 +39,7 @@ export default function AdminOffers() {
         {pending.loading && !pending.data ? <Loading /> : null}
         {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
         {pending.data && pending.data.length === 0 ? (
-          <EmptyState icon="✅" title="مفيش عروض مستنية">
+          <EmptyState icon="checkCircle" title="مفيش عروض مستنية">
             أول ما مورد يضيف عرض جديد هيظهر هنا وهيوصلك إشعار.
           </EmptyState>
         ) : null}
@@ -86,10 +87,10 @@ export default function AdminOffers() {
                     onClick={() => decide(offer, 'approved')}
                     data-testid="approve-offer"
                   >
-                    ✅ اعتمد
+                    <Icon name="check" size={16} /> اعتمد
                   </button>
                   <button type="button" className="btn btn-danger-outline btn-sm" disabled={busyId === offer.id} onClick={() => decide(offer, 'rejected')}>
-                    ✕ ارفض
+                    <Icon name="x" size={16} /> ارفض
                   </button>
                 </div>
               </article>
@@ -110,7 +111,7 @@ export default function AdminOffers() {
         </div>
         {all.loading && !all.data ? <Loading /> : null}
         {all.error ? <ErrorState error={all.error} onRetry={all.reload} /> : null}
-        {all.data && all.data.length === 0 ? <EmptyState icon="🏷️" title="مفيش عروض" /> : null}
+        {all.data && all.data.length === 0 ? <EmptyState icon="tag" title="مفيش عروض" /> : null}
         {all.data && all.data.length > 0 ? (
           <div className="table-wrap">
             <table className="table" data-testid="offers-table">

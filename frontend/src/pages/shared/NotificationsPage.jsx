@@ -51,7 +51,7 @@ export default function NotificationsPage() {
       {loading && !data ? <Loading /> : null}
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data && data.notifications.length === 0 ? (
-        <EmptyState icon="🔕" title="مفيش إشعارات">
+        <EmptyState icon="bellOff" title="مفيش إشعارات">
           أول ما يحصل أي جديد على طلباتك أو عروضك هتلاقيه هنا.
         </EmptyState>
       ) : null}
@@ -72,7 +72,7 @@ export default function NotificationsPage() {
               >
                 <div className="row-between">
                   <span className="small" style={{ flex: 1 }}>
-                    {!item.isRead ? <strong>● </strong> : null}
+                    {!item.isRead ? <span className="status status-confirmed" style={{ marginInlineEnd: 8 }}>جديد</span> : null}
                     {item.message}
                   </span>
                 </div>

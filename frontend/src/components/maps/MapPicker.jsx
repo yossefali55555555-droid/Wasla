@@ -7,6 +7,7 @@ import {
   DEFAULT_CENTER,
   LEAFLET_ERROR_MESSAGE
 } from '../../utils/leaflet.js';
+import Icon from '../common/Icon.jsx';
 
 const round6 = (n) => Math.round(Number(n) * 1e6) / 1e6;
 
@@ -92,7 +93,7 @@ const MapPicker = forwardRef(function MapPicker(
     try {
       const pos = await getCurrentPosition();
       setGeoStatus('ok');
-      setGeoMessage('تم تحديد موقعك ✔');
+      setGeoMessage('تم تحديد موقعك.');
       emit(pos.lat, pos.lng, 'gps');
       moveMarker(pos.lat, pos.lng, 15);
     } catch (error) {
@@ -260,15 +261,13 @@ const MapPicker = forwardRef(function MapPicker(
       {searchError ? <span className="field-hint">{searchError}</span> : null}
 
       <button type="button" className="btn btn-outline btn-block" onClick={locate} disabled={geoStatus === 'locating'}>
-        📍 {geoStatus === 'locating' ? 'بنحدد موقعك…' : 'استخدم موقعي الحالي'}
+        <Icon name="locate" size={18} /> {geoStatus === 'locating' ? 'بنحدد موقعك…' : 'استخدم موقعي الحالي'}
       </button>
 
       <div className="map-canvas" data-testid={`${idPrefix}-canvas`}>
         {mapError ? (
           <div className="map-fallback" role="alert">
-            <span aria-hidden="true" style={{ fontSize: '2rem' }}>
-              🗺️
-            </span>
+            <Icon name="map" size={32} />
             <span>{mapError}</span>
           </div>
         ) : (

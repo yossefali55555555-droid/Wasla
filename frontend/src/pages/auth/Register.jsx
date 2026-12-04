@@ -6,6 +6,7 @@ import { Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import MapPicker from '../../components/maps/MapPicker.jsx';
 import { homePathFor } from '../../utils/format.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import Icon from '../../components/common/Icon.jsx';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -95,7 +96,7 @@ export default function Register() {
           <img src={`${BASE}images/wasla-logo-full.png`} alt="وصلة WASLA" />
         </div>
         <h1 style={{ textAlign: 'center', fontSize: 'var(--fs-xl)' }}>افتح حساب على وصلة</h1>
-        <p className="muted" style={{ textAlign: 'center' }}>
+        <p className="auth-sub">
           التسجيل مجاني. الإدارة هتراجع حسابك وتفعّله في أقرب وقت.
         </p>
 
@@ -104,8 +105,8 @@ export default function Register() {
             <legend className="label mb-3">أنت مين؟</legend>
             <div className="role-picker">
               {[
-                { value: 'contractor', icon: '👷', title: 'مقاول', hint: 'بشتري مواد للموقع' },
-                { value: 'supplier', icon: '🏪', title: 'مورد', hint: 'ببيع مواد بناء' }
+                { value: 'contractor', icon: 'hardhat', title: 'مقاول', hint: 'بشتري مواد للموقع' },
+                { value: 'supplier', icon: 'store', title: 'مورد', hint: 'ببيع مواد بناء' }
               ].map((option) => (
                 <label key={option.value} className={`role-option ${role === option.value ? 'selected' : ''}`}>
                   <input
@@ -117,7 +118,7 @@ export default function Register() {
                     data-testid={`role-${option.value}`}
                   />
                   <span className="role-icon" aria-hidden="true">
-                    {option.icon}
+                    <Icon name={option.icon} size={26} />
                   </span>
                   <strong>{option.title}</strong>
                   <span className="xsmall muted">{option.hint}</span>
@@ -207,7 +208,7 @@ export default function Register() {
 
           {isSupplier ? (
             <div className="card card-muted stack">
-              <h3 className="mb-0">🏪 بيانات المورد</h3>
+              <h3 className="mb-0">بيانات المورد</h3>
               <div className="form-grid two">
                 <div className="field">
                   <label htmlFor="reg-payment">

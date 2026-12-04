@@ -1,4 +1,5 @@
 import { formatDateTime, formatDateLong } from '../../utils/format.js';
+import Icon from '../common/Icon.jsx';
 
 /** Order → Confirmed → Delivered (or Rejected) timeline. */
 export default function OrderTimeline({ order }) {
@@ -45,7 +46,7 @@ export default function OrderTimeline({ order }) {
       {steps.map((step) => (
         <li key={step.key} className={step.state}>
           <span className="timeline__dot" aria-hidden="true">
-            {step.state === 'done' ? '✓' : step.state === 'rejected' ? '✕' : ''}
+            {step.state === 'done' ? <Icon name="check" size={14} strokeWidth={2.6} /> : step.state === 'rejected' ? <Icon name="x" size={14} strokeWidth={2.6} /> : null}
           </span>
           <div className="timeline__title">{step.title}</div>
           {step.time ? <div className="timeline__time">{formatDateTime(step.time)}</div> : null}
