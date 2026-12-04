@@ -979,11 +979,14 @@ textarea {
   display: flex;
   gap: var(--space-1);
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   border-bottom: 1px solid var(--color-border);
   margin-bottom: var(--space-5);
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
+
+.tabs::-webkit-scrollbar { display: none; }
 
 .tabs a,
 .tabs button {
@@ -1013,7 +1016,7 @@ textarea {
   content: '';
   position: absolute;
   inset-inline: var(--space-2);
-  bottom: -1px;
+  bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
   background: var(--brand-gold);
