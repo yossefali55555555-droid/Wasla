@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -16,7 +17,21 @@ export default function BrowseOffers() {
   useDocumentTitle('تصفح العروض');
   const toast = useToast();
   const categories = useAsync(() => catalogService.categories(), []);
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => ({
+    ...INITIAL_FILTERS,
+    category: searchParams.get('category') || '',
+    masterItem: searchParams.get('masterItem') || ''
+  }));
+
+  // Links from the assistant (?category=&masterItem=) preset the filters.
+  useEffect(() => {
+    const category = searchParams.get('category');
+    const masterItem = searchParams.get('masterItem');
+    if (category || masterItem) {
+      setFilters((prev) => ({ ...prev, category: category || '', masterItem: masterItem || '' }));
+    }
+  }, [searchParams]);
   const [items, setItems] = useState([]);
   const [myLocation, setMyLocation] = useState(null);
   const [nearestOpen, setNearestOpen] = useState(false);

@@ -557,6 +557,32 @@ test('notifications: mark one and mark all as read, scoped to the owner', async 
   assert.equal(res.body.unreadCount, 0);
 });
 
+test('assistant answers with live offers and the user\'s own orders', async () => {
+  let res = await ctx.contractor.post('/api/assistant/message', { message: 'أرخص خلاط مياه حراري' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const offers = res.body.reply.blocks.find((b) => b.type === 'offers');
+  assert.ok(offers, 'offers block returned');
+  assert.equal(offers.groups[0].item.name, 'خلاط مياه حراري');
+  assert.ok(offers.groups[0].offers.length >= 1, 'real approved offers included');
+
+  res = await ctx.contractor.post('/api/assistant/message', { message: 'طلباتي' });
+  const orders = res.body.reply.blocks.find((b) => b.type === 'orders');
+  assert.ok(orders.orders.every((o) => o.link.startsWith('/orders/')));
+
+  res = await ctx.outsider.post('/api/assistant/message', { message: 'طلباتي' });
+  assert.equal(res.body.reply.blocks.some((b) => b.type === 'orders'), false, 'never shows other users\' orders');
+
+  res = await ctx.supplier.post('/api/assistant/message', { message: 'سعري فين من السوق' });
+  assert.equal(res.status, 200);
+  assert.ok(res.body.reply.text.length > 0);
+
+  res = await ctx.admin.post('/api/assistant/message', { message: 'اهلا' });
+  assert.equal(res.status, 403, 'assistant is for contractors and suppliers');
+
+  res = await ctx.contractor.post('/api/assistant/message', { message: '' });
+  assert.equal(res.status, 400);
+});
+
 test('logout destroys the session', async () => {
   let res = await ctx.contractor.post('/api/auth/logout');
   assert.equal(res.status, 200);

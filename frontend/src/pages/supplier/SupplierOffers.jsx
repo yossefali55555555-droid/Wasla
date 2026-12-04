@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -22,7 +22,13 @@ export default function SupplierOffers() {
   const toast = useToast();
   const categories = useAsync(() => catalogService.categories(), []);
   const offers = useAsync(() => offerService.mine(), []);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [searchParams] = useSearchParams();
+  // Links from the assistant (?category=&item=) preselect the product.
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    categoryId: searchParams.get('category') || '',
+    masterItemId: searchParams.get('item') || ''
+  }));
   const [items, setItems] = useState([]);
   const [itemsLoading, setItemsLoading] = useState(false);
   const [errors, setErrors] = useState({});

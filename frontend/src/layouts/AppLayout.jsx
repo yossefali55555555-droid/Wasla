@@ -2,9 +2,13 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Header from '../components/layout/Header.jsx';
 import Footer from '../components/layout/Footer.jsx';
+import AssistantWidget from '../components/assistant/AssistantWidget.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 export default function AppLayout() {
   const location = useLocation();
+  const { user } = useAuth();
+  const showAssistant = Boolean(user && user.status === 'approved' && (user.role === 'contractor' || user.role === 'supplier'));
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -20,6 +24,7 @@ export default function AppLayout() {
         <Outlet />
       </main>
       <Footer />
+      {showAssistant ? <AssistantWidget key={user.id} /> : null}
     </div>
   );
 }

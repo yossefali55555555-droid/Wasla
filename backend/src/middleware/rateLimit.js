@@ -91,6 +91,13 @@ export const sensitiveLimiter = buildLimiter({
   message: 'طلبات كتير في وقت قصير، خد نفسك وجرّب بعد شوية.'
 });
 
+export const assistantLimiter = buildLimiter({
+  name: 'assistant',
+  windowMs: 60 * 1000,
+  max: 30,
+  message: 'بعت رسايل كتير ورا بعض، استنى دقيقة وكمّل.'
+});
+
 export const uploadLimiter = buildLimiter({
   name: 'upload',
   windowMs: 15 * 60 * 1000,

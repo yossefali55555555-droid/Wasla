@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncHandler as h } from '../utils/asyncHandler.js';
 import { requireAuth, requireApproved, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter } from '../middleware/rateLimit.js';
+import { loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter } from '../middleware/rateLimit.js';
 import { parseDeliveryUpload } from '../middleware/upload.js';
 import * as auth from '../controllers/authController.js';
 import * as catalog from '../controllers/catalogController.js';
@@ -11,6 +11,7 @@ import * as orders from '../controllers/orderController.js';
 import * as notifications from '../controllers/notificationController.js';
 import * as uploads from '../controllers/uploadController.js';
 import * as admin from '../controllers/adminController.js';
+import * as assistant from '../controllers/assistantController.js';
 import {
   registerSchema,
   loginSchema,
@@ -26,7 +27,8 @@ import {
   categorySchema,
   masterItemSchema,
   adminListQuerySchema,
-  adminOrdersQuerySchema
+  adminOrdersQuerySchema,
+  assistantMessageSchema
 } from '../validators/schemas.js';
 
 const router = Router();
@@ -72,6 +74,10 @@ router.get('/notifications', ...approved, h(notifications.listNotifications));
 router.get('/notifications/unread-count', ...approved, h(notifications.unreadCount));
 router.post('/notifications/read-all', ...approved, h(notifications.markAllRead));
 router.post('/notifications/:id/read', ...approved, h(notifications.markRead));
+
+// ── Assistant (rule-based, free) ───────────────────────
+router.get('/assistant/welcome', ...approved, requireRole('contractor', 'supplier'), h(assistant.welcome));
+router.post('/assistant/message', ...approved, requireRole('contractor', 'supplier'), assistantLimiter, validate(assistantMessageSchema), h(assistant.message));
 
 // ── Private uploads ────────────────────────────────────
 router.get('/uploads/:id', ...approved, h(uploads.getUpload));

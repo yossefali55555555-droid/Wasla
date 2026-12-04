@@ -1,0 +1,319 @@
+// Wasla assistant: answers questions about the site using live data.
+// Rule-based (no AI service, no cost). Every query is scoped to the
+// requesting user exactly like the rest of the API.
+import { MasterItem, Offer, Order, User } from '../models/index.js';
+import { serializeOffer } from '../utils/serialize.js';
+import { haversineKm, fromPoint, roundKm } from '../utils/geo.js';
+import { roundMoney } from '../utils/money.js';
+import { detectIntent, scoreItems, itemsForBundle, BUNDLES } from './assistantNlp.js';
+
+const STATUS_LABELS = {
+  pending: 'مستني تأكيد المورد',
+  confirmed: 'متأكد وفي الطريق',
+  completed: 'اتسلم',
+  rejected: 'مرفوض'
+};
+
+const CHIPS = {
+  contractor: ['أرخص حديد تسليح 16 مم', 'ببني حمام محتاج إيه؟', 'حالة طلباتي', 'إزاي أطلب؟', 'إزاي أأكد الاستلام؟'],
+  supplier: ['سعري فين من السوق؟', 'طلبات جديدة', 'إزاي أضيف عرض؟', 'يعني إيه العجز؟', 'إزاي أأكد الطلب؟'],
+  admin: ['حالة الطلبات', 'إزاي العروض بتتعتمد؟']
+};
+
+const chipsFor = (role) => CHIPS[role] || CHIPS.contractor;
+
+const FAQ = {
+  order: {
+    contractor: {
+      text: 'الطلب بياخد دقيقة:',
+      steps: [
+        'افتح «تصفح العروض» واختار القسم أو المنتج.',
+        'قارن الأسعار، ولو عايز الأقرب دوس «الأقرب ليّا».',
+        'دوس «اطلب دلوقتي»، واكتب الكمية، وحدد مكان التسليم على الخريطة.',
+        'المورد بيأكد ويحدد ميعاد التسليم، وهيوصلك إشعار.'
+      ],
+      links: [{ label: 'تصفح العروض', to: '/contractor/browse' }]
+    },
+    supplier: { text: 'الطلبات بتوصلك من المقاولين على عروضك المعتمدة. أول ما يوصل طلب جديد هيجيلك إشعار، وتأكده من صفحة الطلبات.', links: [{ label: 'الطلبات', to: '/supplier/orders' }] }
+  },
+  confirmOrder: {
+    supplier: {
+      text: 'تأكيد الطلب:',
+      steps: ['افتح الطلب من «الطلبات».', 'دوس «أكّد وحدد الميعاد».', 'اختار يوم وساعة التسليم المتوقعة ودوس «أكّد الطلب».', 'المقاول هيشوف رقم الدفع ورقمك وميعاد التسليم.'],
+      links: [{ label: 'الطلبات', to: '/supplier/orders' }]
+    },
+    contractor: { text: 'المورد هو اللي بيأكد الطلب ويحدد ميعاد التسليم. أول ما يأكد هيوصلك إشعار، وبيانات الدفع ورقمه هيظهروا في تفاصيل الطلب.', links: [{ label: 'طلباتي', to: '/contractor/orders' }] }
+  },
+  delivery: {
+    contractor: {
+      text: 'تأكيد الاستلام بيتعمل مرة واحدة، والسواق واقف معاك:',
+      steps: [
+        'افتح الطلب واختار «أكّد الاستلام دلوقتي».',
+        'اكتب اسم السواق.',
+        'عدّل الكمية لو اللي وصل أقل من المطلوب.',
+        'خلّي السواق يوقّع على الشاشة، وصوّر البضاعة لو حابب.',
+        'الفاتورة النهائية بتتحسب على الكمية اللي اتسلمت.'
+      ],
+      links: [{ label: 'طلباتي', to: '/contractor/orders' }]
+    },
+    supplier: { text: 'المقاول بيأكد الاستلام من موبايله والسواق موجود: اسم السواق، والكمية اللي وصلت، وتوقيعه. بعدها هيوصلك إشعار بالفاتورة النهائية.', links: [{ label: 'الطلبات', to: '/supplier/orders' }] }
+  },
+  shortage: {
+    all: { text: 'العجز معناه إن الكمية اللي اتسلمت أقل من المطلوبة. الفاتورة النهائية بتتحسب على اللي وصل فعلًا (سعر الوحدة × الكمية المستلمة)، والمورد والإدارة بيوصلهم إشعار بالعجز والفاتورة الجديدة.' }
+  },
+  payment: {
+    contractor: { text: 'الدفع بيتم مباشرة بينك وبين المورد. بعد ما المورد يأكد الطلب، هتلاقي في تفاصيل الطلب رقم الدفع (فودافون كاش أو إنستاباي)، ورقم حسابه البنكي لو موجود، ورقم موبايله.', links: [{ label: 'طلباتي', to: '/contractor/orders' }] },
+    supplier: { text: 'المقاول بيشوف رقم الدفع ورقم حسابك البنكي بعد ما تأكد الطلب بس. تقدر تعدّلهم من «حسابي».', links: [{ label: 'حسابي', to: '/profile' }] }
+  },
+  invoice: {
+    all: { text: 'الفاتورة الأصلية = سعر الوحدة وقت الطلب × الكمية المطلوبة. الفاتورة النهائية = سعر الوحدة × الكمية اللي اتسلمت فعلًا، وبتتحسب على السيرفر. وأي تغيير في سعر العرض بعد الطلب مش بيأثر عليه.' }
+  },
+  addOffer: {
+    supplier: {
+      text: 'إضافة عرض:',
+      steps: ['افتح «عروضي».', 'اختار القسم وبعدين المنتج من الكتالوج (وحدة القياس بتتملى لوحدها).', 'اختار الفئة A أو B أو C، واكتب الخامة والسعر.', 'أكّد الوحدة وابعت العرض. الإدارة بتراجعه، وأول ما يتوافق عليه بيظهر للمقاولين.'],
+      links: [{ label: 'عروضي', to: '/supplier/offers' }]
+    },
+    contractor: { text: 'العروض بيضيفها الموردين. انت كمقاول تقدر تتصفحها وتطلب منها.', links: [{ label: 'تصفح العروض', to: '/contractor/browse' }] }
+  },
+  missingProduct: {
+    all: { text: 'المنتجات بتتضاف للكتالوج الموحّد من الإدارة بس، علشان الأسماء والوحدات تفضل ثابتة والمقارنة تبقى دقيقة. لو منتج ناقص، كلّم إدارة وصلة وهي تضيفه.' }
+  },
+  nearest: {
+    contractor: { text: 'في «تصفح العروض» دوس «الأقرب ليّا». الموقع هيحدد مكانك تلقائي (أو حرّك الدبوس على الخريطة)، والعروض هتترتب من الأقرب للأبعد، وجنب كل عرض المسافة بالكيلو.', links: [{ label: 'تصفح العروض', to: '/contractor/browse' }] },
+    supplier: { text: 'المقاولين بيشوفوا المسافة بينهم وبينك حسب مكان نشاطك اللي على الخريطة. اتأكد إنه مظبوط من «حسابي».', links: [{ label: 'حسابي', to: '/profile' }] }
+  },
+  cancel: {
+    supplier: { text: 'تقدر ترفض أي طلب لسه «مستني تأكيدك» من صفحة الطلب («ارفض الطلب»)، وتكتب السبب لو حابب. بعد التأكيد مينفعش الرفض.', links: [{ label: 'الطلبات', to: '/supplier/orders' }] },
+    contractor: { text: 'المورد هو اللي يقدر يرفض الطلب قبل ما يأكده. لو محتاج تلغي، كلّم المورد قبل التأكيد.' }
+  },
+  classes: {
+    all: { text: 'الفئة بتوضح مستوى الجودة: A أعلى جودة، وB متوسطة، وC اقتصادية. المقارنة بتبقى أدق لما تقارن نفس الفئة.' }
+  },
+  activation: {
+    all: { text: 'كل حساب جديد بيتراجع من الإدارة علشان نضمن إن كل المقاولين والموردين حقيقيين. أول ما الحساب يتفعّل هيوصلك إشعار وتقدر تستخدم الموقع.' }
+  },
+  app: {
+    all: { text: 'تقدر تنزّل وصلة على موبايلك زي أي تطبيق: دوس «حمّل التطبيق» في الشريط اللي فوق. على آيفون من Safari: زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».' }
+  },
+  support: {
+    all: { text: 'لو عندك مشكلة في طلب أو حساب، كلّم إدارة وصلة. ولو المشكلة مع طلب، الأفضل تتواصل مع الطرف التاني من رقمه اللي في تفاصيل الطلب.' }
+  }
+};
+
+function faqAnswer(topic, role) {
+  const entry = FAQ[topic];
+  if (!entry) return null;
+  const answer = entry[role] || entry.all || entry.contractor;
+  return {
+    text: answer.text,
+    blocks: [
+      ...(answer.steps ? [{ type: 'steps', steps: answer.steps }] : []),
+      ...(answer.links ? [{ type: 'links', links: answer.links }] : [])
+    ],
+    chips: chipsFor(role).slice(0, 3)
+  };
+}
+
+async function loadCatalog() {
+  const items = await MasterItem.find().populate('category', 'name').lean();
+  return items.map((item) => ({
+    id: item._id.toString(),
+    name: item.name,
+    unit: item.defaultUnit,
+    categoryId: item.category?._id?.toString() || '',
+    categoryName: item.category?.name || ''
+  }));
+}
+
+/** Approved, active offers from approved suppliers for the given items. */
+async function offersForItems(itemIds, user) {
+  if (itemIds.length === 0) return new Map();
+  const offers = await Offer.find({ masterItem: { $in: itemIds }, status: 'approved', active: true })
+    .populate('masterItem', 'name')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address status location')
+    .lean();
+  const origin = user.location ? fromPoint(user.location) : null;
+  const byItem = new Map();
+  for (const offer of offers) {
+    if (!offer.supplier || offer.supplier.status !== 'approved' || !offer.masterItem) continue;
+    const extra = {};
+    if (origin && offer.supplier.location) {
+      extra.distanceKm = roundKm(haversineKm(origin, fromPoint(offer.supplier.location)));
+    }
+    const serialized = serializeOffer(offer, extra);
+    const key = offer.masterItem._id.toString();
+    if (!byItem.has(key)) byItem.set(key, []);
+    byItem.get(key).push(serialized);
+  }
+  for (const list of byItem.values()) list.sort((a, b) => a.price - b.price);
+  return byItem;
+}
+
+async function productAnswer(items, user, { title, intro }) {
+  const byItem = await offersForItems(items.map((i) => i.id), user);
+  const role = user.role;
+
+  if (role === 'supplier') {
+    const rows = items.map((item) => {
+      const offers = byItem.get(item.id) || [];
+      const prices = offers.map((o) => o.price);
+      return {
+        item,
+        offerCount: offers.length,
+        minPrice: prices.length ? Math.min(...prices) : null,
+        avgPrice: prices.length ? roundMoney(prices.reduce((s, p) => s + p, 0) / prices.length) : null
+      };
+    });
+    return {
+      text: intro || 'دي المنتجات اللي لقيتها في الكتالوج، ومعاها أسعار السوق دلوقتي:',
+      blocks: [{ type: 'market', title, rows }],
+      chips: ['سعري فين من السوق؟', 'إزاي أضيف عرض؟']
+    };
+  }
+
+  const groups = items.map((item) => ({ item, offers: (byItem.get(item.id) || []).slice(0, 3), total: (byItem.get(item.id) || []).length }));
+  const withOffers = groups.filter((g) => g.total > 0).length;
+  let text = intro || 'دي العروض اللي لقيتها، مترتبة من الأرخص:';
+  if (withOffers === 0) {
+    text = 'لقيت المنتجات دي في الكتالوج، بس مفيش موردين عارضينها دلوقتي. جرّب تاني بعدين أو اسأل عن منتج تاني.';
+  }
+  return {
+    text,
+    blocks: [{ type: 'offers', title, groups, hasLocation: Boolean(user.location) }],
+    chips: user.location ? ['حالة طلباتي', 'إزاي أطلب؟'] : ['إزاي أرتب حسب الأقرب؟', 'حالة طلباتي']
+  };
+}
+
+async function ordersAnswer(user, { onlyPending = false } = {}) {
+  const filter = user.role === 'supplier' ? { supplier: user._id } : user.role === 'contractor' ? { contractor: user._id } : {};
+  if (onlyPending) filter.status = 'pending';
+  const orders = await Order.find(filter)
+    .populate('supplier', 'name company')
+    .populate('contractor', 'name company')
+    .sort({ createdAt: -1 })
+    .limit(5)
+    .lean();
+
+  if (orders.length === 0) {
+    return {
+      text: onlyPending ? 'مفيش طلبات جديدة مستنية ردك دلوقتي.' : 'معندكش طلبات لسه.',
+      blocks:
+        user.role === 'contractor'
+          ? [{ type: 'links', links: [{ label: 'تصفح العروض', to: '/contractor/browse' }] }]
+          : [{ type: 'links', links: [{ label: 'عروضي', to: '/supplier/offers' }] }],
+      chips: chipsFor(user.role).slice(0, 3)
+    };
+  }
+
+  const rows = orders.map((order) => {
+    const other = user.role === 'supplier' ? order.contractor : order.supplier;
+    return {
+      id: order._id.toString(),
+      itemName: order.itemName,
+      quantity: order.quantity,
+      unit: order.unit,
+      status: order.status,
+      statusLabel: STATUS_LABELS[order.status],
+      total: order.status === 'completed' ? order.finalInvoice : order.originalTotal,
+      counterpart: other ? other.company || other.name : '',
+      expectedDelivery: order.status === 'confirmed' ? order.expectedDelivery : null,
+      link: `/orders/${order._id}`
+    };
+  });
+  const pending = rows.filter((r) => r.status === 'pending').length;
+  const onTheWay = rows.filter((r) => r.status === 'confirmed').length;
+  let text = onlyPending ? `عندك ${rows.length} طلب مستني ردك:` : 'آخر طلباتك:';
+  if (!onlyPending && user.role === 'contractor' && onTheWay) text = `آخر طلباتك (منهم ${onTheWay} في الطريق، أكّد الاستلام أول ما يوصلوا):`;
+  if (!onlyPending && user.role === 'supplier' && pending) text = `آخر الطلبات (منهم ${pending} مستني تأكيدك):`;
+  return {
+    text,
+    blocks: [{ type: 'orders', orders: rows }, { type: 'links', links: [{ label: 'كل الطلبات', to: user.role === 'supplier' ? '/supplier/orders' : user.role === 'contractor' ? '/contractor/orders' : '/admin/orders' }] }],
+    chips: chipsFor(user.role).slice(0, 3)
+  };
+}
+
+async function pricePositionAnswer(user) {
+  const mine = await Offer.find({ supplier: user._id, status: 'approved', active: true }).populate('masterItem', 'name').lean();
+  if (mine.length === 0) {
+    return {
+      text: 'معندكش عروض معتمدة لسه علشان أقارنها بالسوق. ضيف عرض، وبعد موافقة الإدارة اسألني تاني.',
+      blocks: [{ type: 'links', links: [{ label: 'ضيف عرض', to: '/supplier/offers' }] }],
+      chips: ['إزاي أضيف عرض؟']
+    };
+  }
+  const itemIds = [...new Set(mine.map((o) => o.masterItem?._id?.toString()).filter(Boolean))];
+  const approvedSuppliers = await User.find({ role: 'supplier', status: 'approved' }).distinct('_id');
+  const market = await Offer.find({ masterItem: { $in: itemIds }, status: 'approved', active: true, supplier: { $in: approvedSuppliers } }).lean();
+
+  const rows = mine
+    .filter((o) => o.masterItem)
+    .map((offer) => {
+      const peers = market.filter((m) => m.masterItem.toString() === offer.masterItem._id.toString());
+      const prices = peers.map((p) => p.price).sort((a, b) => a - b);
+      const rank = prices.findIndex((p) => p >= offer.price) + 1 || prices.length;
+      return {
+        itemName: offer.masterItem.name,
+        classType: offer.classType,
+        unit: offer.unit,
+        myPrice: offer.price,
+        minPrice: prices[0],
+        avgPrice: roundMoney(prices.reduce((s, p) => s + p, 0) / prices.length),
+        rank,
+        total: prices.length
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+
+  const cheapestCount = rows.filter((r) => r.rank === 1 && r.total > 1).length;
+  return {
+    text: cheapestCount
+      ? `إنت الأرخص في ${cheapestCount} منتج. دي مقارنة أسعارك بالسوق:`
+      : 'دي مقارنة أسعارك بباقي الموردين على نفس المنتجات:',
+    blocks: [{ type: 'pricePosition', rows }],
+    chips: ['طلبات جديدة', 'إزاي أضيف عرض؟']
+  };
+}
+
+function welcome(user) {
+  const name = user.name ? user.name.split(' ')[0] : '';
+  const text =
+    user.role === 'supplier'
+      ? `أهلًا ${name}! أنا مساعد وصلة. أقدر أقارن أسعارك بالسوق، وأوريك الطلبات الجديدة، وأشرحلك أي حاجة في الموقع.`
+      : `أهلًا ${name}! أنا مساعد وصلة. اكتب اسم أي منتج وأنا أجيبلك أرخص العروض، أو قولي بتشتغل في إيه (حمام، مطبخ، كهرباء…) وأقولك هتحتاج إيه.`;
+  return { text, blocks: [], chips: chipsFor(user.role) };
+}
+
+/** Main entry: returns { text, blocks, chips }. */
+export async function answer(user, message) {
+  const { intent, topic, bundle } = detectIntent(message, user.role);
+
+  if (intent === 'greeting' || intent === 'menu') return welcome(user);
+  if (intent === 'faq') return faqAnswer(topic, user.role) || welcome(user);
+  if (intent === 'orders') return ordersAnswer(user);
+  if (intent === 'supplierNew') return ordersAnswer(user, { onlyPending: true });
+  if (intent === 'pricePosition') return pricePositionAnswer(user);
+
+  const catalog = await loadCatalog();
+
+  if (intent === 'bundle') {
+    const info = BUNDLES.find((b) => b.id === bundle);
+    const items = itemsForBundle(catalog, bundle).slice(0, 8);
+    if (items.length) {
+      return productAnswer(items, user, {
+        title: info.title,
+        intro: `لـ${info.title} غالبًا هتحتاج المنتجات دي (من الكتالوج):`
+      });
+    }
+  }
+
+  const matches = scoreItems(catalog, message).slice(0, 4);
+  if (matches.length) return productAnswer(matches, user, { title: 'نتايج البحث' });
+
+  return {
+    text: 'معلش، مفهمتش قصدك. أنا بساعد في أي حاجة تخص وصلة: أدوّر على منتجات وأقارن أسعارها، وأتابع طلباتك، وأشرح خطوات الموقع. جرّب تكتب اسم منتج أو اختار من دول:',
+    blocks: [],
+    chips: chipsFor(user.role)
+  };
+}

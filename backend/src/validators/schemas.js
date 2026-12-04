@@ -201,6 +201,14 @@ export const adminListQuerySchema = z.object({
   role: z.enum(['contractor', 'supplier', 'admin']).optional().or(z.literal('').transform(() => undefined))
 });
 
+export const assistantMessageSchema = z.object({
+  message: z
+    .string({ required_error: 'اكتب رسالتك.', invalid_type_error: 'اكتب رسالتك.' })
+    .trim()
+    .min(1, 'اكتب رسالتك.')
+    .max(300, 'الرسالة طويلة زيادة، اختصرها شوية.')
+});
+
 export const adminOrdersQuerySchema = z.object({
   status: z.enum(['pending', 'confirmed', 'completed', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
   shortage: z.enum(['1', 'true']).optional()
