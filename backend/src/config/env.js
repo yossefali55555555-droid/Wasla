@@ -58,9 +58,12 @@ export const env = Object.freeze({
     'APP_URL',
     process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5173'
   ).replace(/\/+$/, ''),
-  // Email via Brevo's free plan (300/day). Email is off until both are set.
+  // Email: Gmail (SMTP with an App Password) if set, otherwise Brevo's API.
+  // Email stays off until one of them is configured.
+  GMAIL_USER: read('GMAIL_USER').trim(),
+  GMAIL_APP_PASSWORD: read('GMAIL_APP_PASSWORD').replace(/\s+/g, ''),
   BREVO_API_KEY: read('BREVO_API_KEY'),
-  MAIL_FROM: read('MAIL_FROM'),
+  MAIL_FROM: read('MAIL_FROM', read('GMAIL_USER').trim()),
   MAIL_FROM_NAME: read('MAIL_FROM_NAME', 'وصلة'),
   // Optional: fixed VAPID keys for push. Otherwise generated once and kept in MongoDB.
   VAPID_PUBLIC_KEY: read('VAPID_PUBLIC_KEY'),

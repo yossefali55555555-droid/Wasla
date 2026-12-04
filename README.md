@@ -174,7 +174,9 @@ Vercel passes the original path to the service, so `/api/orders` reaches Express
    ```
    Optional:
    ```
-   BREVO_API_KEY=<Brevo API key>     # email notifications + "forgot password" emails (free: 300/day)
+   GMAIL_USER=<gmail address>         # email via Gmail SMTP ("forgot password" + notifications, ~500/day)
+   GMAIL_APP_PASSWORD=<16-char Google App Password, never the real password>
+   BREVO_API_KEY=<Brevo API key>     # alternative to Gmail (free: 300/day)
    MAIL_FROM=<sender verified in Brevo>
    MAIL_FROM_NAME=وصلة
    APP_URL=https://<your domain>      # links in emails/push; defaults to the Vercel production URL

@@ -1,8 +1,42 @@
 import { env } from '../config/env.js';
 
-/** Email is optional: it turns on when BREVO_API_KEY and MAIL_FROM are set. */
+const gmailConfigured = () => Boolean(env.GMAIL_USER && env.GMAIL_APP_PASSWORD);
+const brevoConfigured = () => Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
+
+/** Email is optional: on when Gmail (GMAIL_USER + GMAIL_APP_PASSWORD) or Brevo is set. */
 export function emailEnabled() {
-  return Boolean(env.BREVO_API_KEY && env.MAIL_FROM) && !env.isTest;
+  return (gmailConfigured() || brevoConfigured()) && !env.isTest;
+}
+
+// One SMTP transport per server instance; nodemailer is loaded only when Gmail is used.
+let gmailTransport = null;
+async function getGmailTransport() {
+  if (!gmailTransport) {
+    const { default: nodemailer } = await import('nodemailer');
+    gmailTransport = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD },
+      connectionTimeout: 6000,
+      greetingTimeout: 6000,
+      socketTimeout: 8000
+    });
+  }
+  return gmailTransport;
+}
+
+async function sendWithGmail({ to, name, subject, html, text }) {
+  const transport = await getGmailTransport();
+  // Gmail always sends as the signed-in account, so the sender is GMAIL_USER.
+  await transport.sendMail({
+    from: { name: env.MAIL_FROM_NAME, address: env.GMAIL_USER },
+    to: name ? { name, address: to } : to,
+    subject,
+    text: text || subject,
+    html
+  });
+  return true;
 }
 
 const escapeHtml = (value) =>
@@ -24,9 +58,18 @@ ${footer ? `<p style="color:#667085;font-size:13px;margin:16px 0 0">${escapeHtml
 </div></div></body></html>`;
 }
 
-/** Sends one email through Brevo's HTTP API. Never throws; resolves to true on success. */
+/** Sends one email (Gmail first, else Brevo). Never throws; resolves to true on success. */
 export async function sendEmail({ to, name, subject, html, text }, { timeoutMs = 6000 } = {}) {
   if (!emailEnabled() || !to) return false;
+  if (gmailConfigured()) {
+    try {
+      return await sendWithGmail({ to, name, subject, html, text });
+    } catch (error) {
+      // Never log credentials; the error code is enough (e.g. EAUTH = wrong app password).
+      console.error('[mail] Gmail sending failed:', error.code || '', error.responseCode || '', String(error.message || '').slice(0, 120));
+      return false;
+    }
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
