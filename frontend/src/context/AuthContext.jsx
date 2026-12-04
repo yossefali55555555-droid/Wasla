@@ -1,3 +1,4 @@
+import { unlinkPush } from '../pwa/push.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authService } from '../services/auth.js';
 import { fetchCsrfToken } from '../services/api.js';
@@ -47,6 +48,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
+      await unlinkPush();
       await authService.logout();
     } catch {
       /* even if the server call fails, clear the local state */

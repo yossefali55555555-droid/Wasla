@@ -93,8 +93,23 @@ export const profileSchema = z.object({
   address: optionalText(300, 'العنوان طويل زيادة.'),
   location: latLng.optional().nullable(),
   paymentNumber: optionalText(60, 'رقم الدفع طويل زيادة.'),
-  accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.')
+  accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.'),
+  emailNotifications: z.boolean().optional()
 });
+
+export const forgotPasswordSchema = z.object({ email });
+
+export const resetPasswordSchema = z.object({
+  token: z.string({ required_error: 'اللينك ناقص.' }).trim().regex(/^[A-Za-z0-9_-]{40,60}$/, 'لينك تغيير كلمة السر مش صحيح.'),
+  password
+});
+
+const b64url = (max) => z.string().trim().min(10).max(max).regex(/^[A-Za-z0-9_-]+={0,2}$/, 'المفتاح مش صحيح.');
+export const pushSubscribeSchema = z.object({
+  endpoint: z.string().trim().url('عنوان الإشعارات مش صحيح.').max(1000),
+  keys: z.object({ p256dh: b64url(200), auth: b64url(100) })
+});
+export const pushUnsubscribeSchema = z.object({ endpoint: z.string().trim().max(1000) });
 
 const price = z.coerce
   .number({ invalid_type_error: 'السعر لازم يكون رقم.' })
@@ -142,13 +157,33 @@ const quantity = z.coerce
   .transform((value) => Math.round(value * 1000) / 1000)
   .refine((value) => value > 0, 'الكمية لازم تكون أكبر من صفر.');
 
-export const orderCreateSchema = z.object({
-  offerId: objectId('العرض مش صحيح.'),
-  quantity,
-  note: optionalText(500, 'الملاحظة طويلة زيادة.'),
-  deliveryLocation: latLng,
-  deliveryAddress: optionalText(300, 'العنوان طويل زيادة.')
-});
+// Either one offer (offerId + quantity) or a cart of up to 30 lines from one supplier.
+export const orderCreateSchema = z
+  .object({
+    offerId: objectId('العرض مش صحيح.').optional(),
+    quantity: quantity.optional(),
+    items: z
+      .array(z.object({ offerId: objectId('العرض مش صحيح.'), quantity }))
+      .max(30, 'أقصى عدد منتجات في الطلب الواحد ٣٠.')
+      .optional(),
+    note: optionalText(500, 'الملاحظة طويلة زيادة.'),
+    deliveryLocation: latLng,
+    deliveryAddress: optionalText(300, 'العنوان طويل زيادة.')
+  })
+  .superRefine((value, ctx) => {
+    if (value.items && value.items.length > 0) {
+      const seen = new Set();
+      value.items.forEach((item, index) => {
+        if (seen.has(item.offerId)) {
+          ctx.addIssue({ code: 'custom', path: ['items', index, 'offerId'], message: 'المنتج ده متكرر في الطلب.' });
+        }
+        seen.add(item.offerId);
+      });
+      return;
+    }
+    if (!value.offerId) ctx.addIssue({ code: 'custom', path: ['offerId'], message: 'اختار منتج تطلبه.' });
+    if (value.quantity === undefined) ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'الكمية مطلوبة.' });
+  });
 
 export const orderConfirmSchema = z.object({
   expectedDelivery: z
@@ -173,14 +208,43 @@ const optionalCoord = (min, max) =>
 // Multipart text fields always arrive as strings.
 export const deliveryFieldsSchema = z.object({
   driverName: trimmed(2, 100, 'اكتب اسم السواق.', 'اسم السواق طويل زيادة.'),
+  // Single-line orders may send deliveredQuantity; cart orders send `items` as a
+  // JSON string: [{ "id": "<line id>", "deliveredQuantity": 7 }, ...].
   deliveredQuantity: z
-    .string({ required_error: 'الكمية المستلمة مطلوبة.' })
+    .string()
     .trim()
-    .min(1, 'الكمية المستلمة مطلوبة.')
-    .transform((value) => Number(value))
-    .refine((value) => Number.isFinite(value), 'الكمية المستلمة لازم تكون رقم.')
-    .refine((value) => value >= 0, 'الكمية المستلمة مينفعش تكون بالسالب.')
-    .transform((value) => Math.round(value * 1000) / 1000),
+    .optional()
+    .transform((value) => (value === undefined || value === '' ? undefined : Number(value)))
+    .refine((value) => value === undefined || Number.isFinite(value), 'الكمية المستلمة لازم تكون رقم.')
+    .refine((value) => value === undefined || value >= 0, 'الكمية المستلمة مينفعش تكون بالسالب.')
+    .transform((value) => (value === undefined ? undefined : Math.round(value * 1000) / 1000)),
+  items: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value.trim() === '') return undefined;
+      try {
+        return JSON.parse(value);
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'الكميات المستلمة مش صحيحة.' });
+        return z.NEVER;
+      }
+    })
+    .pipe(
+      z
+        .array(
+          z.object({
+            id: objectId('المنتج مش صحيح.'),
+            deliveredQuantity: z
+              .number({ invalid_type_error: 'الكمية المستلمة لازم تكون رقم.' })
+              .finite('الكمية المستلمة لازم تكون رقم.')
+              .min(0, 'الكمية المستلمة مينفعش تكون بالسالب.')
+              .transform((value) => Math.round(value * 1000) / 1000)
+          })
+        )
+        .max(30)
+        .optional()
+    ),
   deliveryNote: optionalText(500, 'الملاحظة طويلة زيادة.'),
   // Accepts Arabic-Indic digits too (٠١٢٣ / ۰۱۲۳).
   deliveryPin: z

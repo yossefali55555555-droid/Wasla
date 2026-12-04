@@ -7,6 +7,7 @@ import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, AccountStatus } from '../../components/common/Feedback.jsx';
 import { ROLE_LABELS, formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
+import Modal from '../../components/common/Modal.jsx';
 
 function PendingAccountCard({ user, onDecide, busy }) {
   return (
@@ -87,6 +88,28 @@ export default function AdminAccounts() {
   const [roleFilter, setRoleFilter] = useState('');
   const all = useAsync(() => adminService.users({ role: roleFilter }), [roleFilter]);
   const [busyId, setBusyId] = useState(null);
+  const [resetFor, setResetFor] = useState(null); // { user, url, expiresAt }
+
+  const makeResetLink = async (user) => {
+    setBusyId(user.id);
+    try {
+      const { url, expiresAt } = await adminService.resetLink(user.id);
+      setResetFor({ user, url, expiresAt });
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const copyResetLink = async () => {
+    try {
+      await navigator.clipboard.writeText(resetFor.url);
+      toast.success('اتنسخ اللينك.');
+    } catch {
+      toast.error('مقدرناش ننسخ. علّم على اللينك وانسخه بإيدك.');
+    }
+  };
 
   const decide = async (user, status) => {
     setBusyId(user.id);
@@ -191,6 +214,9 @@ export default function AdminAccounts() {
                               ارفض
                             </button>
                           ) : null}
+                          <button type="button" className="btn btn-outline btn-sm" disabled={busyId === user.id} onClick={() => makeResetLink(user)} data-testid="reset-link">
+                            لينك كلمة سر
+                          </button>
                         </div>
                       ) : (
                         '—'
@@ -203,6 +229,29 @@ export default function AdminAccounts() {
           </div>
         ) : null}
       </section>
+      {resetFor ? (
+        <Modal
+          open
+          title={`لينك كلمة سر جديدة لـ ${resetFor.user.name}`}
+          onClose={() => setResetFor(null)}
+          footer={
+            <>
+              <button type="button" className="btn btn-outline" onClick={() => setResetFor(null)}>
+                قفل
+              </button>
+              <button type="button" className="btn btn-primary" onClick={copyResetLink}>
+                <Icon name="clipboard" size={18} /> انسخ اللينك
+              </button>
+            </>
+          }
+        >
+          <p>ابعت اللينك ده لصاحب الحساب بنفسك (واتساب مثلًا). بيشتغل مرة واحدة لمدة ٢٤ ساعة، وأول ما يغيّر كلمة السر بيتقفل أي دخول قديم لحسابه.</p>
+          <p className="ltr small" style={{ overflowWrap: 'anywhere', userSelect: 'all' }} data-testid="reset-link-url">
+            {resetFor.url}
+          </p>
+          <p className="xsmall muted mb-0">متبعتهوش لحد غير صاحب الحساب: اللي معاه اللينك يقدر يغيّر كلمة السر.</p>
+        </Modal>
+      ) : null}
     </div>
   );
 }

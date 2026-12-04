@@ -53,6 +53,19 @@ export const env = Object.freeze({
     .map((origin) => origin.trim())
     .filter(Boolean),
   SERVE_FRONTEND: read('SERVE_FRONTEND') === '1',
+  // Public site address used in emails and push links.
+  APP_URL: read(
+    'APP_URL',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5173'
+  ).replace(/\/+$/, ''),
+  // Email via Brevo's free plan (300/day). Email is off until both are set.
+  BREVO_API_KEY: read('BREVO_API_KEY'),
+  MAIL_FROM: read('MAIL_FROM'),
+  MAIL_FROM_NAME: read('MAIL_FROM_NAME', 'وصلة'),
+  // Optional: fixed VAPID keys for push. Otherwise generated once and kept in MongoDB.
+  VAPID_PUBLIC_KEY: read('VAPID_PUBLIC_KEY'),
+  VAPID_PRIVATE_KEY: read('VAPID_PRIVATE_KEY'),
+  VAPID_SUBJECT: read('VAPID_SUBJECT', 'mailto:support@wasla.app'),
   // Rate limits are multiplied in tests so automated suites are not throttled.
   RATE_LIMIT_MULTIPLIER: Number(read('RATE_LIMIT_MULTIPLIER', isTest ? '100' : '1')),
   repoRoot

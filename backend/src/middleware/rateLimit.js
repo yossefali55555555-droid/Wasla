@@ -77,6 +77,13 @@ export const loginLimiter = buildLimiter({
   message: 'محاولات دخول كتير، استنى ربع ساعة وجرّب تاني.'
 });
 
+export const forgotLimiter = buildLimiter({
+  name: 'forgot',
+  windowMs: 15 * 60 * 1000,
+  max: 8,
+  message: 'طلبات كتير لتغيير كلمة السر، استنى ربع ساعة وجرّب تاني.'
+});
+
 export const registerLimiter = buildLimiter({
   name: 'register',
   windowMs: 60 * 60 * 1000,

@@ -3,7 +3,7 @@ import Modal from '../common/Modal.jsx';
 import { Spinner, FieldError } from '../common/Feedback.jsx';
 import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatMoney, formatQty } from '../../utils/format.js';
+import { formatMoney, formatQty, linesText } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 
 function localISODate(offsetDays = 0) {
@@ -69,7 +69,7 @@ export function ConfirmOrderModal({ order, open, onClose, onDone }) {
     >
       <form id="confirm-order-form" className="form" onSubmit={submit} noValidate>
         <div className="alert alert-info">
-          {order.itemName} — {formatQty(order.quantity)} {order.unit} — الإجمالي {formatMoney(order.originalTotal)}
+          {linesText(order)} — الإجمالي {formatMoney(order.originalTotal)}
         </div>
         <div className="form-grid two">
           <div className="field">
@@ -131,7 +131,7 @@ export function RejectOrderModal({ order, open, onClose, onDone }) {
     >
       <div className="form">
         <p className="mb-0">
-          هترفض طلب <strong>{order.itemName}</strong> ({formatQty(order.quantity)} {order.unit}). الحركة دي مش هينفع ترجع فيها.
+          هترفض طلب <strong>{order.itemName}</strong> ({linesText(order)}). الحركة دي مش هينفع ترجع فيها.
         </p>
         <div className="field">
           <label htmlFor="reject-reason">السبب (اختياري)</label>

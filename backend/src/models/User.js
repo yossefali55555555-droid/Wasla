@@ -46,6 +46,10 @@ const userSchema = new mongoose.Schema(
     // No default: documents without a location are skipped by the 2dsphere index.
     location: { type: pointSchema, default: undefined },
     address: { type: String, trim: true, maxlength: 300, default: '' },
+    // Bumped when the password is reset: every older session is signed out.
+    sessionVersion: { type: Number, default: 0 },
+    // Notifications by email (when email sending is set up). Users can turn it off.
+    emailNotifications: { type: Boolean, default: true },
     statusChangedAt: { type: Date },
     lastLoginAt: { type: Date }
   },
@@ -71,6 +75,7 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     paymentNumber: this.paymentNumber,
     accountNumber: this.accountNumber,
     address: this.address,
+    emailNotifications: this.emailNotifications !== false,
     location,
     createdAt: this.createdAt
   };

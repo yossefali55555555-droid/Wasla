@@ -86,6 +86,12 @@ export default function Login() {
             </div>
           </div>
 
+          <p className="small mb-0" style={{ marginTop: '-4px' }}>
+            <Link to="/forgot-password" data-testid="forgot-link">
+              نسيت كلمة السر؟
+            </Link>
+          </p>
+
           <FieldError message={error} />
 
           <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy} data-testid="login-submit">

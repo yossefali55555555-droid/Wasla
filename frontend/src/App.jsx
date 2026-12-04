@@ -3,6 +3,7 @@ import { ThemeProvider } from './context/ThemeContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { NotificationsProvider } from './context/NotificationsContext.jsx';
+import { CartProvider } from './context/CartContext.jsx';
 import ErrorBoundary from './pages/errors/ErrorBoundary.jsx';
 import AppLayout from './layouts/AppLayout.jsx';
 import ProtectedRoute, { GuestRoute } from './components/common/ProtectedRoute.jsx';
@@ -11,10 +12,12 @@ import Home from './pages/Home.jsx';
 import Login from './pages/auth/Login.jsx';
 import Register from './pages/auth/Register.jsx';
 import { PendingPage, RejectedPage } from './pages/auth/AccountStatusPages.jsx';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/PasswordReset.jsx';
 
 import ContractorDashboard from './pages/contractor/ContractorDashboard.jsx';
 import BrowseOffers from './pages/contractor/BrowseOffers.jsx';
 import ContractorOrders from './pages/contractor/ContractorOrders.jsx';
+import CartPage from './pages/contractor/CartPage.jsx';
 
 import SupplierDashboard from './pages/supplier/SupplierDashboard.jsx';
 import SupplierOffers from './pages/supplier/SupplierOffers.jsx';
@@ -43,6 +46,7 @@ export default function App() {
         <BrowserRouter basename={basename}>
           <AuthProvider>
             <NotificationsProvider>
+              <CartProvider>
               <ErrorBoundary>
                 <Routes>
                   <Route element={<AppLayout />}>
@@ -51,7 +55,9 @@ export default function App() {
                     <Route element={<GuestRoute />}>
                       <Route path="login" element={<Login />} />
                       <Route path="register" element={<Register />} />
+                      <Route path="forgot-password" element={<ForgotPasswordPage />} />
                     </Route>
+                    <Route path="reset-password" element={<ResetPasswordPage />} />
 
                     <Route path="pending" element={<PendingPage />} />
                     <Route path="rejected" element={<RejectedPage />} />
@@ -60,6 +66,7 @@ export default function App() {
                       <Route path="contractor" element={<ContractorDashboard />} />
                       <Route path="contractor/browse" element={<BrowseOffers />} />
                       <Route path="contractor/orders" element={<ContractorOrders />} />
+                      <Route path="contractor/cart" element={<CartPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute roles={['supplier']} />}>
@@ -92,6 +99,7 @@ export default function App() {
                   </Route>
                 </Routes>
               </ErrorBoundary>
+              </CartProvider>
             </NotificationsProvider>
           </AuthProvider>
         </BrowserRouter>

@@ -1,9 +1,22 @@
 import { PriceBadges } from '../common/Feedback.jsx';
 import { formatMoney, formatKm } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
+import { useCart } from '../../context/CartContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
 
 /** Approved offer as seen by a contractor while browsing. */
 export default function OfferCard({ offer, onOrder, showDistance }) {
+  const cart = useCart();
+  const toast = useToast();
+  const inCart = cart.has(offer.id);
+
+  const addToCart = () => {
+    const result = cart.add(offer, 1);
+    if (result === 'full') toast.error('السلة فيها ٣٠ منتج من المورد ده، ودي أقصى عدد للطلب الواحد.');
+    else if (result === 'updated') toast.success(`زوّدنا ${offer.itemName} في السلة.`);
+    else toast.success(`اتضاف ${offer.itemName} للسلة.`);
+  };
+
   return (
     <article className="card offer-card" data-testid="offer-card">
       <div className="offer-card__top">
@@ -39,9 +52,22 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
         {offer.description ? <span className="small">{offer.description}</span> : null}
       </div>
 
-      <button type="button" className="btn btn-cta btn-block mt-2" onClick={() => onOrder(offer)} data-testid="order-button">
-        <Icon name="cart" size={18} /> اطلب دلوقتي
-      </button>
+      <div className="offer-card__actions mt-2">
+        <button type="button" className="btn btn-cta" onClick={() => onOrder(offer)} data-testid="order-button">
+          اطلب دلوقتي
+        </button>
+        {cart.enabled ? (
+          <button
+            type="button"
+            className={`btn ${inCart ? 'btn-success' : 'btn-outline'}`}
+            onClick={addToCart}
+            data-testid="add-to-cart"
+            aria-label={inCart ? `زوّد ${offer.itemName} في السلة` : `ضيف ${offer.itemName} للسلة`}
+          >
+            <Icon name={inCart ? 'check' : 'cart'} size={18} /> {inCart ? 'في السلة' : 'ضيف للسلة'}
+          </button>
+        ) : null}
+      </div>
     </article>
   );
 }

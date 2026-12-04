@@ -4,6 +4,7 @@ import { notifyUser, notifyAdmins } from '../services/notificationService.js';
 import { processDeliveryPhoto, processSignature } from '../services/imageService.js';
 import { serializeOrder } from '../utils/serialize.js';
 import { toPoint, fromPoint, haversineKm, roundKm } from '../utils/geo.js';
+import { orderLines, orderTitle, linesText, shortageText } from '../services/orderItems.js';
 import { generateDeliveryPin, samePin, computeSeal, verifySeal, SEAL_VERSION, FAR_FROM_SITE_KM } from '../services/deliverySeal.js';
 import { lineTotal, roundMoney, roundQuantity, formatEGP, formatQuantity } from '../utils/money.js';
 import { AppError, badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
@@ -43,40 +44,78 @@ async function loadAuthorizedOrder(req, { populate = true } = {}) {
 }
 
 export async function createOrder(req, res) {
-  const { offerId, quantity, note, deliveryLocation, deliveryAddress } = req.body;
+  const { note, deliveryLocation, deliveryAddress } = req.body;
+  // Single-offer orders (offerId + quantity) and cart orders (items[]) share one path.
+  const requested = req.body.items?.length ? req.body.items : [{ offerId: req.body.offerId, quantity: req.body.quantity }];
 
-  const offer = await Offer.findById(offerId)
+  const ids = requested.map((r) => r.offerId);
+  const offers = await Offer.find({ _id: { $in: ids } })
     .populate('masterItem', 'name')
     .populate('category', 'name')
     .populate('supplier', 'name company status');
-  if (!offer || !offer.masterItem || !offer.supplier) throw notFound('العرض ده مش موجود.');
-  if (offer.status !== 'approved' || !offer.active) throw conflict('العرض ده مش متاح للطلب دلوقتي.');
-  if (offer.supplier.status !== 'approved') throw conflict('المورد ده مش متاح دلوقتي.');
+  const byId = new Map(offers.map((o) => [o._id.toString(), o]));
 
-  // Snapshot item, unit and price onto the order so later price changes never touch it.
-  const unitPrice = roundMoney(offer.price);
+  const lines = [];
+  let supplier = null;
+  requested.forEach((r, index) => {
+    const offer = byId.get(String(r.offerId));
+    const field = req.body.items?.length ? `items.${index}.offerId` : 'offerId';
+    if (!offer || !offer.masterItem || !offer.supplier) {
+      throw notFound('منتج من اللي في الطلب مبقاش موجود. شيله من السلة وجرّب تاني.');
+    }
+    const name = offer.masterItem.name;
+    if (offer.status !== 'approved' || !offer.active) {
+      throw conflict(`عرض «${name}» مبقاش متاح للطلب. شيله من السلة وجرّب تاني.`);
+    }
+    if (offer.supplier.status !== 'approved') throw conflict('المورد ده مش متاح دلوقتي.');
+    if (supplier && supplier._id.toString() !== offer.supplier._id.toString()) {
+      throw badRequest('الطلب الواحد لازم يكون من مورد واحد.', { fields: { [field]: 'المنتج ده من مورد تاني.' } });
+    }
+    supplier = offer.supplier;
+
+    // Snapshot item, unit and price so later price changes never touch the order.
+    const unitPrice = roundMoney(offer.price);
+    const quantity = roundQuantity(r.quantity);
+    lines.push({
+      offer: offer._id,
+      masterItemId: offer.masterItem._id,
+      itemName: name,
+      unit: offer.unit,
+      unitPrice,
+      classType: offer.classType,
+      material: offer.material,
+      categoryName: offer.category?.name || '',
+      quantity,
+      lineTotal: lineTotal(unitPrice, quantity)
+    });
+  });
+
+  const originalTotal = roundMoney(lines.reduce((sum, l) => sum + l.lineTotal, 0));
+  const single = lines.length === 1 ? lines[0] : null;
   const order = await Order.create({
-    offer: offer._id,
-    itemName: offer.masterItem.name,
-    unit: offer.unit,
-    unitPrice,
-    classType: offer.classType,
-    material: offer.material,
-    categoryName: offer.category?.name || '',
-    masterItemId: offer.masterItem._id,
+    items: lines,
+    offer: lines[0].offer,
+    itemName: orderTitle(lines),
+    // Summary fields mirror the line for one-item orders.
+    unit: single?.unit,
+    unitPrice: single?.unitPrice,
+    classType: single?.classType,
+    material: single ? single.material : '',
+    categoryName: single ? single.categoryName : lines.length > 1 ? 'أكتر من منتج' : '',
+    masterItemId: single?.masterItemId,
+    quantity: single?.quantity,
     contractor: req.user._id,
-    supplier: offer.supplier._id,
-    quantity,
+    supplier: supplier._id,
     note,
     deliveryLocation: toPoint(deliveryLocation),
     deliveryAddress,
-    originalTotal: lineTotal(unitPrice, quantity),
+    originalTotal,
     status: 'pending'
   });
 
   await notifyUser(
-    offer.supplier._id,
-    `طلب جديد من ${req.user.company || req.user.name}: ${formatQuantity(quantity)} ${offer.unit} ${offer.masterItem.name} بإجمالي ${formatEGP(order.originalTotal)}. أكّد الطلب وحدد ميعاد التسليم.`,
+    supplier._id,
+    `طلب جديد من ${req.user.company || req.user.name}: ${linesText(lines)} بإجمالي ${formatEGP(originalTotal)}. أكّد الطلب وحدد ميعاد التسليم.`,
     `/orders/${order._id}`
   );
 
@@ -201,13 +240,33 @@ export async function confirmDelivery(req, res) {
     throw badRequest(Object.values(fields)[0], { fields });
   }
   const { driverName, deliveryNote, deliveryPin, lat, lng, accuracy } = parsed.data;
-  const deliveredQuantity = roundQuantity(parsed.data.deliveredQuantity);
 
-  if (deliveredQuantity > order.quantity) {
-    throw badRequest('الكمية المستلمة مينفعش تكون أكتر من الكمية المطلوبة.', {
-      fields: { deliveredQuantity: `أقصى كمية ${formatQuantity(order.quantity)}.` }
-    });
+  // Delivered quantity per line; single-line orders may send one deliveredQuantity.
+  const lines = orderLines(order).map((l) => (l.toObject ? l.toObject() : { ...l }));
+  const sent = new Map((parsed.data.items || []).map((i) => [i.id, i.deliveredQuantity]));
+  if (lines.length === 1 && !sent.size && parsed.data.deliveredQuantity !== undefined) {
+    sent.set(lines[0]._id.toString(), parsed.data.deliveredQuantity);
   }
+  const unknown = [...sent.keys()].find((id) => !lines.some((l) => l._id.toString() === id));
+  if (unknown) throw badRequest('منتج من الكميات المستلمة مش في الطلب ده.');
+  lines.forEach((line, index) => {
+    const id = line._id.toString();
+    const field = lines.length === 1 ? 'deliveredQuantity' : `items.${index}`;
+    if (!sent.has(id)) {
+      throw badRequest(`اكتب الكمية المستلمة من ${line.itemName}.`, { fields: { [field]: 'الكمية المستلمة مطلوبة.' } });
+    }
+    const delivered = roundQuantity(sent.get(id));
+    if (delivered > line.quantity) {
+      throw badRequest('الكمية المستلمة مينفعش تكون أكتر من الكمية المطلوبة.', {
+        fields: { [field]: `أقصى كمية من ${line.itemName} ${formatQuantity(line.quantity)}.` }
+      });
+    }
+    // Server-side line invoice: unitPrice × deliveredQuantity.
+    line.deliveredQuantity = delivered;
+    line.finalLine = lineTotal(line.unitPrice, delivered);
+    line.shortageQuantity = delivered < line.quantity ? roundQuantity(line.quantity - delivered) : 0;
+    line.shortageAmount = delivered < line.quantity ? roundMoney(line.lineTotal - line.finalLine) : 0;
+  });
 
   const signatureFile = req.files?.signature?.[0];
   const photoFile = req.files?.photo?.[0];
@@ -216,7 +275,7 @@ export async function confirmDelivery(req, res) {
   }
 
   // A shortage changes the invoice, so it needs photo evidence.
-  const hasShortage = deliveredQuantity < order.quantity;
+  const hasShortage = lines.some((l) => l.shortageQuantity > 0);
   if (hasShortage && !photoFile) {
     throw badRequest('في حالة العجز لازم تصوّر البون أو الحمولة.', {
       fields: { photo: 'صوّر البون أو الحمولة عشان العجز يتثبت.' }
@@ -288,23 +347,26 @@ export async function confirmDelivery(req, res) {
     throw error;
   }
 
-  // Server-side invoice: finalInvoice = unitPrice × deliveredQuantity.
-  const finalInvoice = lineTotal(order.unitPrice, deliveredQuantity);
-  const shortageQuantity = hasShortage ? roundQuantity(order.quantity - deliveredQuantity) : 0;
+  // Server-side invoice: finalInvoice = Σ unitPrice × deliveredQuantity.
+  const finalInvoice = roundMoney(lines.reduce((sum, l) => sum + l.finalLine, 0));
   const shortageAmount = hasShortage ? roundMoney(order.originalTotal - finalInvoice) : 0;
+  const single = lines.length === 1 ? lines[0] : null;
 
   const completion = {
     status: 'completed',
+    items: lines,
     driverName,
-    deliveredQuantity,
+    // Summary quantities are only meaningful for one-line orders.
+    deliveredQuantity: single ? single.deliveredQuantity : undefined,
+    shortageQuantity: single ? single.shortageQuantity : 0,
     deliveryNote,
     deliveredAt: new Date(),
     driverSignatureId: signatureDoc._id,
     finalInvoice,
     hasShortage,
-    shortageQuantity,
     shortageAmount
   };
+  if (completion.deliveredQuantity === undefined) delete completion.deliveredQuantity;
   if (photoDoc) completion.driverPhotoId = photoDoc._id;
 
   // Where the device was at confirmation, compared with the order's delivery point.
@@ -354,11 +416,11 @@ export async function confirmDelivery(req, res) {
   if (hasShortage) {
     await notifyUser(
       updated.supplier._id,
-      `⚠️ تم استلام طلب ${updated.itemName} بعجز: المطلوب ${formatQuantity(updated.quantity)} ${updated.unit} والمستلم ${formatQuantity(deliveredQuantity)} ${updated.unit} (عجز ${formatQuantity(shortageQuantity)} ${updated.unit}). الفاتورة النهائية اتعدّلت من ${formatEGP(updated.originalTotal)} إلى ${formatEGP(finalInvoice)}. السواق: ${driverName}.`,
+      `⚠️ تم استلام طلب ${updated.itemName} بعجز: ${shortageText(lines)}. الفاتورة النهائية اتعدّلت من ${formatEGP(updated.originalTotal)} إلى ${formatEGP(finalInvoice)}. السواق: ${driverName}.`,
       link
     );
     await notifyAdmins(
-      `⚠️ طلب اتسلم بعجز: ${updated.itemName} — المقاول ${contractorLabel} والمورد ${supplierLabel}. المطلوب ${formatQuantity(updated.quantity)} والمستلم ${formatQuantity(deliveredQuantity)} ${updated.unit}. الفاتورة الأصلية ${formatEGP(updated.originalTotal)} والنهائية ${formatEGP(finalInvoice)}.`,
+      `⚠️ طلب اتسلم بعجز: ${updated.itemName} — المقاول ${contractorLabel} والمورد ${supplierLabel}. ${shortageText(lines)}. الفاتورة الأصلية ${formatEGP(updated.originalTotal)} والنهائية ${formatEGP(finalInvoice)}.`,
       '/admin/shortages'
     );
   }
@@ -371,7 +433,7 @@ export async function confirmDelivery(req, res) {
   if (!hasShortage) {
     await notifyUser(
       updated.supplier._id,
-      `✅ تم استلام طلب ${updated.itemName} كامل (${formatQuantity(deliveredQuantity)} ${updated.unit}) وتوقيع السواق ${driverName}. الفاتورة النهائية: ${formatEGP(finalInvoice)}.`,
+      `✅ تم استلام طلب ${updated.itemName} كامل (${linesText(lines, { field: 'deliveredQuantity' })}) وتوقيع السواق ${driverName}. الفاتورة النهائية: ${formatEGP(finalInvoice)}.`,
       link
     );
   }

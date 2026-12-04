@@ -5,6 +5,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import MapPicker from '../../components/maps/MapPicker.jsx';
 import { Spinner, FieldError, AccountStatus } from '../../components/common/Feedback.jsx';
 import { ROLE_LABELS } from '../../utils/format.js';
+import { PushSettingsCard } from '../../components/common/PushNotifications.jsx';
+import Icon from '../../components/common/Icon.jsx';
 
 /** Profile for contractors and suppliers. Suppliers also manage location + payment info. */
 export default function ProfilePage() {
@@ -158,6 +160,55 @@ export default function ProfilePage() {
           {busy ? <Spinner small /> : null} احفظ التعديلات
         </button>
       </form>
+
+      <div className="stack mt-4">
+        <PushSettingsCard />
+        <EmailNotificationsCard />
+      </div>
+    </div>
+  );
+}
+
+/** Email notifications on/off (emails are only sent once email is set up on the server). */
+function EmailNotificationsCard() {
+  const { user, updateProfile } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const on = user.emailNotifications !== false;
+
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      await updateProfile({
+        name: user.name,
+        company: user.company || '',
+        phone: user.phone,
+        address: user.address || '',
+        paymentNumber: user.paymentNumber || '',
+        accountNumber: user.accountNumber || '',
+        emailNotifications: !on
+      });
+      toast.success(on ? 'اتقفلت الإشعارات بالإيميل.' : 'اتفعّلت الإشعارات بالإيميل.');
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card push-card">
+      <div className="push-card__text">
+        <h2 className="mb-0">
+          <Icon name="inbox" size={20} /> إشعارات بالإيميل
+        </h2>
+        <p className="muted mb-0">
+          {on ? 'شغالة: نسخة من الإشعارات المهمة بتوصل على' : 'مقفولة: مش هيوصلك إيميلات على'} <span className="ltr">{user.email}</span>.
+        </p>
+      </div>
+      <button type="button" className={`btn ${on ? 'btn-outline' : 'btn-cta'}`} onClick={toggle} disabled={busy} data-testid="email-toggle">
+        {busy ? <Spinner small /> : null} {on ? 'اقفلها' : 'فعّلها'}
+      </button>
     </div>
   );
 }

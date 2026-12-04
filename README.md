@@ -170,7 +170,16 @@ Vercel passes the original path to the service, so `/api/orders` reaches Express
    ADMIN_EMAIL=<admin email>
    ADMIN_PASSWORD=<admin password>
    VITE_API_URL=/api
+   DELIVERY_SEAL_SECRET=<40+ random chars, never change it once deliveries exist>
    ```
+   Optional:
+   ```
+   BREVO_API_KEY=<Brevo API key>     # email notifications + "forgot password" emails (free: 300/day)
+   MAIL_FROM=<sender verified in Brevo>
+   MAIL_FROM_NAME=وصلة
+   APP_URL=https://<your domain>      # links in emails/push; defaults to the Vercel production URL
+   ```
+   Push notifications need no setup: the VAPID key pair is generated once and stored in MongoDB.
 7. **Connect MongoDB Atlas:** make sure Atlas *Network Access* allows `0.0.0.0/0` (step 4.4). You can also use the *MongoDB Atlas* integration in the Vercel Marketplace, which sets `MONGODB_URI` for you.
 8. **Deploy:** click *Deploy*. After that, every push to `main` redeploys automatically.
 9. **Test the deployed app** at `https://<project>.vercel.app`:

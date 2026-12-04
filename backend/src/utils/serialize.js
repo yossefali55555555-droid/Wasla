@@ -1,3 +1,4 @@
+import { orderLines } from '../services/orderItems.js';
 import { fromPoint } from './geo.js';
 
 const idOf = (value) => {
@@ -78,6 +79,22 @@ export function serializeOrder(order, viewer) {
   return {
     id: order._id.toString(),
     offerId: idOf(order.offer),
+    items: orderLines(order).map((l) => ({
+      id: l._id.toString(),
+      offerId: idOf(l.offer),
+      itemName: l.itemName,
+      unit: l.unit,
+      unitPrice: l.unitPrice,
+      classType: l.classType,
+      material: l.material || '',
+      categoryName: l.categoryName || '',
+      quantity: l.quantity,
+      lineTotal: l.lineTotal,
+      deliveredQuantity: l.deliveredQuantity ?? null,
+      finalLine: l.finalLine ?? null,
+      shortageQuantity: l.shortageQuantity || 0,
+      shortageAmount: l.shortageAmount || 0
+    })),
     itemName: order.itemName,
     unit: order.unit,
     unitPrice: order.unitPrice,

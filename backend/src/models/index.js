@@ -6,3 +6,6 @@ export { Order, ORDER_STATUSES } from './Order.js';
 export { Notification } from './Notification.js';
 export { Upload, UPLOAD_KINDS } from './Upload.js';
 export { RateLimit } from './RateLimit.js';
+export { PushSubscription } from './PushSubscription.js';
+export { AppSetting } from './AppSetting.js';
+export { PasswordReset } from './PasswordReset.js';

@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 
-export const SEAL_VERSION = 1;
+import { orderLines } from './orderItems.js';
+
+export const SEAL_VERSION = 2;
 
 /** Distance from the site (beyond the GPS accuracy) that counts as "far". */
 export const FAR_FROM_SITE_KM = 1;
@@ -27,10 +29,57 @@ function sealKey() {
 }
 
 /** Canonical, order-stable payload of everything that proves the delivery. */
-export function sealPayload(order, { signature, photo }) {
+export function sealPayload(order, images) {
+  return (order.deliverySealVersion || SEAL_VERSION) === 1 ? sealPayloadV1(order, images) : sealPayloadV2(order, images);
+}
+
+function common(order, { signature, photo }) {
+  const loc = order.deliveryCheck?.location?.coordinates;
+  return [
+    order.driverName,
+    order.deliveryNote || '',
+    new Date(order.deliveredAt).toISOString(),
+    order.originalTotal,
+    order.finalInvoice,
+    Boolean(order.hasShortage),
+    order.shortageAmount || 0,
+    Boolean(order.deliveryCheck?.pinVerified),
+    loc ? [loc[0], loc[1]] : null,
+    order.deliveryCheck?.distanceKm ?? null,
+    signature ? sha256(signature) : null,
+    photo ? sha256(photo) : null
+  ];
+}
+
+// v2: multi-item orders (cart). Every line's snapshot and delivered quantity is sealed.
+function sealPayloadV2(order, images) {
+  return JSON.stringify([
+    2,
+    order._id.toString(),
+    (order.contractor._id || order.contractor).toString(),
+    (order.supplier._id || order.supplier).toString(),
+    orderLines(order).map((l) => [
+      l._id.toString(),
+      (l.offer?._id || l.offer).toString(),
+      l.itemName,
+      l.unit,
+      l.unitPrice,
+      l.quantity,
+      l.lineTotal,
+      l.deliveredQuantity ?? null,
+      l.finalLine ?? null,
+      l.shortageQuantity || 0,
+      l.shortageAmount || 0
+    ]),
+    ...common(order, images)
+  ]);
+}
+
+// v1: single-item orders sealed before the cart existed.
+function sealPayloadV1(order, { signature, photo }) {
   const loc = order.deliveryCheck?.location?.coordinates;
   return JSON.stringify([
-    SEAL_VERSION,
+    1,
     order._id.toString(),
     (order.contractor._id || order.contractor).toString(),
     (order.supplier._id || order.supplier).toString(),

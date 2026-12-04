@@ -2,9 +2,11 @@ import { Router } from 'express';
 import { asyncHandler as h } from '../utils/asyncHandler.js';
 import { requireAuth, requireApproved, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter } from '../middleware/rateLimit.js';
+import { loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter, forgotLimiter } from '../middleware/rateLimit.js';
 import { parseDeliveryUpload } from '../middleware/upload.js';
 import * as auth from '../controllers/authController.js';
+import * as passwords from '../controllers/passwordController.js';
+import * as push from '../controllers/pushController.js';
 import * as catalog from '../controllers/catalogController.js';
 import * as offers from '../controllers/offerController.js';
 import * as orders from '../controllers/orderController.js';
@@ -28,7 +30,11 @@ import {
   masterItemSchema,
   adminListQuerySchema,
   adminOrdersQuerySchema,
-  assistantMessageSchema
+  assistantMessageSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  pushSubscribeSchema,
+  pushUnsubscribeSchema
 } from '../validators/schemas.js';
 
 const router = Router();
@@ -46,6 +52,12 @@ router.get('/auth/me', h(auth.me));
 router.post('/auth/register', registerLimiter, validate(registerSchema), h(auth.register));
 router.post('/auth/login', loginLimiter, validate(loginSchema), h(auth.login));
 router.post('/auth/logout', h(auth.logout));
+router.post('/auth/forgot-password', forgotLimiter, validate(forgotPasswordSchema), h(passwords.forgotPassword));
+router.post('/auth/reset-password', forgotLimiter, validate(resetPasswordSchema), h(passwords.resetPassword));
+
+router.get('/push/public-key', h(push.publicKey));
+router.post('/push/subscribe', ...approved, sensitiveLimiter, validate(pushSubscribeSchema), h(push.subscribe));
+router.post('/push/unsubscribe', requireAuth, validate(pushUnsubscribeSchema), h(push.unsubscribe));
 router.put('/auth/profile', ...approved, sensitiveLimiter, validate(profileSchema), h(auth.updateProfile));
 
 // ── Catalog (read-only for every approved user) ────────
@@ -86,6 +98,7 @@ router.get('/uploads/:id', ...approved, h(uploads.getUpload));
 // ── Admin ──────────────────────────────────────────────
 router.get('/admin/stats', ...adminOnly, h(admin.stats));
 router.get('/admin/users', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listUsers));
+router.post('/admin/users/:id/reset-link', ...adminOnly, sensitiveLimiter, h(passwords.adminResetLink));
 router.patch('/admin/users/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setUserStatus));
 router.get('/admin/offers', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listOffers));
 router.patch('/admin/offers/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setOfferStatus));

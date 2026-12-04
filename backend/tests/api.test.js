@@ -581,6 +581,85 @@ test('order schema rejects statuses outside the four allowed', async () => {
   await assert.rejects(order.validate());
 });
 
+test('cart: one order with several lines from one supplier, delivered per line', async () => {
+  // A second approved offer from the same supplier
+  let res = await ctx.supplier.get(`/api/catalog/items?category=${ctx.plumbing.id}`);
+  const other = res.body.items.find((i) => i.id !== ctx.mixer.id);
+  res = await ctx.supplier.post('/api/offers', {
+    categoryId: ctx.plumbing.id,
+    masterItemId: other.id,
+    classType: 'A',
+    material: 'بلاستيك',
+    price: 250.5,
+    unitConfirmed: true
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const secondOffer = res.body.offer.id;
+  res = await ctx.admin.patch(`/api/admin/offers/${secondOffer}/status`, { status: 'approved' });
+  assert.equal(res.status, 200);
+  const firstPrice = (await models.Offer.findById(ctx.offerId)).price;
+
+  const base = { deliveryLocation: { lat: 30.06, lng: 31.24 }, deliveryAddress: 'التجمع' };
+  res = await ctx.contractor.post('/api/orders', { ...base, items: [{ offerId: ctx.offerId, quantity: 1 }, { offerId: ctx.offer2Id, quantity: 1 }] });
+  assert.equal(res.status, 400, 'lines from two suppliers are refused');
+  res = await ctx.contractor.post('/api/orders', { ...base, items: [{ offerId: ctx.offerId, quantity: 1 }, { offerId: ctx.offerId, quantity: 2 }] });
+  assert.equal(res.status, 400, 'duplicate lines are refused');
+
+  res = await ctx.contractor.post('/api/orders', { ...base, items: [{ offerId: ctx.offerId, quantity: 2 }, { offerId: secondOffer, quantity: 4 }] });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  let order = res.body.order;
+  assert.equal(order.items.length, 2);
+  assert.equal(order.items[1].unitPrice, 250.5, 'price snapshot per line');
+  assert.equal(order.originalTotal, firstPrice * 2 + 1002);
+  assert.match(order.itemName, /منتج تاني/);
+  const cartOrderId = order.id;
+  assert.ok(await models.Notification.findOne({ user: ctx.supplierId, link: `/orders/${cartOrderId}` }), 'supplier notified once');
+
+  // Later price change does not touch the lines
+  await models.Offer.updateOne({ _id: secondOffer }, { $set: { price: 1 } });
+
+  res = await ctx.supplier.post(`/api/orders/${cartOrderId}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString() });
+  assert.equal(res.status, 200);
+  res = await ctx.supplier.get(`/api/orders/${cartOrderId}`);
+  const pin = res.body.order.deliveryPin;
+  const [l1, l2] = res.body.order.items;
+
+  const deliver = async (items, withPhoto) => {
+    let r = ctx.contractor.agent
+      .post(`/api/orders/${cartOrderId}/deliver`)
+      .set('X-CSRF-Token', ctx.contractor.csrf)
+      .field('driverName', 'محمود')
+      .field('deliveryPin', pin)
+      .field('items', JSON.stringify(items))
+      .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+    if (withPhoto) r = r.attach('photo', await photoImage(), { filename: 'goods.jpg', contentType: 'image/jpeg' });
+    return r;
+  };
+  res = await deliver([{ id: l1.id, deliveredQuantity: 2 }], true);
+  assert.equal(res.status, 400, 'every line needs a delivered quantity');
+  res = await deliver([{ id: l1.id, deliveredQuantity: 2 }, { id: l2.id, deliveredQuantity: 5 }], true);
+  assert.equal(res.status, 400, 'cannot receive more than ordered on a line');
+  res = await deliver([{ id: l1.id, deliveredQuantity: 2 }, { id: l2.id, deliveredQuantity: 3 }], false);
+  assert.equal(res.status, 400, 'shortage on any line needs a photo');
+  res = await deliver([{ id: l1.id, deliveredQuantity: 2 }, { id: l2.id, deliveredQuantity: 3 }], true);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  order = res.body.order;
+  assert.equal(order.status, 'completed');
+  assert.equal(order.items[0].shortageQuantity, 0);
+  assert.equal(order.items[1].deliveredQuantity, 3);
+  assert.equal(order.items[1].shortageQuantity, 1);
+  assert.equal(order.items[1].shortageAmount, 250.5);
+  assert.equal(order.finalInvoice, firstPrice * 2 + 751.5, 'server-side invoice from the snapshotted prices');
+  assert.equal(order.hasShortage, true);
+  assert.ok(await models.Notification.findOne({ user: ctx.admin2Id, message: /عجز 1|عجز ١/ }), 'admins told which line was short');
+
+  res = await ctx.admin.get(`/api/admin/orders/${cartOrderId}/seal`);
+  assert.deepEqual([res.body.sealed, res.body.valid], [true, true]);
+  await models.Order.updateOne({ _id: cartOrderId, 'items._id': l2.id }, { $set: { 'items.$.deliveredQuantity': 4 } });
+  res = await ctx.admin.get(`/api/admin/orders/${cartOrderId}/seal`);
+  assert.equal(res.body.valid, false, 'editing one line breaks the seal');
+});
+
 test('supplier rejection flow and offer deletion', async () => {
   let res = await ctx.contractor.post('/api/orders', {
     offerId: ctx.offer2Id,
@@ -671,6 +750,61 @@ test('assistant answers with live offers and the user\'s own orders', async () =
 
   res = await ctx.contractor.post('/api/assistant/message', { message: '' });
   assert.equal(res.status, 400);
+});
+
+test('forgot password: same answer for any email; admin link resets once and signs out old sessions', async () => {
+  const guest = await createClient(app);
+  let res = await guest.post('/api/auth/forgot-password', { email: 'nobody@wasla.test' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.emailEnabled, false, 'email is off in tests');
+  const known = await guest.post('/api/auth/forgot-password', { email: contractorData.email });
+  assert.deepEqual(known.body, res.body, 'no way to tell which emails exist');
+
+  const outsiderUser = await models.User.findOne({ email: `outsider-${unique}@wasla.test` });
+  res = await ctx.contractor.post(`/api/admin/users/${outsiderUser._id}/reset-link`, {});
+  assert.equal(res.status, 403, 'admin only');
+  res = await ctx.admin.post(`/api/admin/users/${outsiderUser._id}/reset-link`, {});
+  assert.equal(res.status, 200);
+  const token = new URL(res.body.url).searchParams.get('token');
+  assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+  const stored = await models.PasswordReset.findOne({ user: outsiderUser._id });
+  assert.notEqual(stored.tokenHash, token, 'only the hash is stored');
+
+  res = await guest.post('/api/auth/reset-password', { token, password: 'short' });
+  assert.equal(res.status, 400, 'password rules apply');
+  assert.ok(await ctx.outsider.get('/api/auth/me').then((r) => r.body.user), 'still signed in before the reset');
+
+  res = await guest.post('/api/auth/reset-password', { token, password: 'NewPassw0rd' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await ctx.outsider.get('/api/auth/me');
+  assert.equal(res.body.user, null, 'old sessions are signed out');
+  res = await guest.post('/api/auth/reset-password', { token, password: 'NewPassw0rd2' });
+  assert.equal(res.status, 400, 'a link works once');
+
+  const fresh = await createClient(app);
+  res = await fresh.post('/api/auth/login', { email: outsiderUser.email, password: contractorData.password });
+  assert.equal(res.status, 401, 'old password no longer works');
+  res = await fresh.post('/api/auth/login', { email: outsiderUser.email, password: 'NewPassw0rd' });
+  assert.equal(res.status, 200, 'new password works');
+});
+
+test('push: public key, subscribe only to real push services, unsubscribe', async () => {
+  let res = await ctx.supplier.get('/api/push/public-key');
+  assert.equal(res.status, 200);
+  assert.equal(Buffer.from(res.body.publicKey, 'base64url').length, 65);
+  const again = await ctx.contractor.get('/api/push/public-key');
+  assert.equal(again.body.publicKey, res.body.publicKey, 'one key pair, stored once');
+
+  const keys = { p256dh: 'BOr8m3' + 'A'.repeat(81), auth: 'c2VjcmV0c2VjcmV0MTIzNA' };
+  res = await ctx.supplier.post('/api/push/subscribe', { endpoint: 'https://169.254.169.254/latest/meta-data', keys });
+  assert.equal(res.status, 400, 'arbitrary URLs are refused');
+  const endpoint = `https://fcm.googleapis.com/fcm/send/test-${unique}`;
+  res = await ctx.supplier.post('/api/push/subscribe', { endpoint, keys });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(await models.PushSubscription.countDocuments({ endpoint, user: ctx.supplierId }), 1);
+  res = await ctx.supplier.post('/api/push/unsubscribe', { endpoint });
+  assert.equal(res.status, 200);
+  assert.equal(await models.PushSubscription.countDocuments({ endpoint }), 0);
 });
 
 test('logout destroys the session', async () => {

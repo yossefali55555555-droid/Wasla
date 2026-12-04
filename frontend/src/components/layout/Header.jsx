@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import NotificationBell from '../notifications/NotificationBell.jsx';
+import { useCart } from '../../context/CartContext.jsx';
 import Icon from '../common/Icon.jsx';
 import { InstallAppButton } from '../common/InstallApp.jsx';
 import { ROLE_LABELS, homePathFor } from '../../utils/format.js';
@@ -39,6 +40,7 @@ export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const cart = useCart();
 
   useEffect(() => {
     setMenuOpen(false);
@@ -96,6 +98,13 @@ export default function Header() {
           >
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
+
+          {cart.enabled ? (
+            <Link to="/contractor/cart" className="icon-btn cart-btn" aria-label={`السلة (${cart.count})`} title="السلة" data-testid="cart-link">
+              <Icon name="cart" />
+              {cart.count > 0 ? <span className="cart-count" data-testid="cart-count">{cart.count}</span> : null}
+            </Link>
+          ) : null}
 
           {approved ? <NotificationBell /> : null}
 

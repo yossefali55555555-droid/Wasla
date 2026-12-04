@@ -105,3 +105,22 @@ export function homePathFor(user) {
   if (user.role === 'supplier') return '/supplier';
   return '/contractor';
 }
+
+/** "١٠ طن" for one-line orders, or each line "١٠ طن حديد، ٥ شيكارة أسمنت" for cart orders. */
+export function linesText(order, field = 'quantity') {
+  const items = order.items && order.items.length ? order.items : null;
+  if (!items || items.length === 1) {
+    const value = items ? items[0][field] : order[field];
+    const unit = items ? items[0].unit : order.unit;
+    return value === null || value === undefined ? '—' : `${formatQty(value)} ${unit}`;
+  }
+  return items
+    .map((l) => (l[field] === null || l[field] === undefined ? `${l.itemName}` : `${formatQty(l[field])} ${l.unit} ${l.itemName}`))
+    .join('، ');
+}
+
+/** Short quantity label for compact rows: "١٠ طن" or "٣ منتجات". */
+export function qtyShort(order) {
+  if (order.items && order.items.length > 1) return `${formatQty(order.items.length)} منتجات`;
+  return `${formatQty(order.quantity ?? order.items?.[0]?.quantity)} ${order.unit ?? order.items?.[0]?.unit ?? ''}`;
+}

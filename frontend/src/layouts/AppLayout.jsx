@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import Header from '../components/layout/Header.jsx';
 import Footer from '../components/layout/Footer.jsx';
 import AssistantWidget from '../components/assistant/AssistantWidget.jsx';
+import { PushPrompt } from '../components/common/PushNotifications.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function AppLayout() {
@@ -20,6 +21,7 @@ export default function AppLayout() {
         تخطّى للمحتوى
       </a>
       <Header />
+      {user && user.status === 'approved' ? <PushPrompt key={user.id} /> : null}
       <main id="main" className="app-main">
         <Outlet />
       </main>

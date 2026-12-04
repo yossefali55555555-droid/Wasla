@@ -23,7 +23,10 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
   const [pin, setPin] = useState('');
   // Device location at confirmation: 'locating' | 'ok' | 'denied' | 'unavailable'
   const [geo, setGeo] = useState({ state: 'locating', coords: null });
-  const [deliveredQuantity, setDeliveredQuantity] = useState(order.quantity);
+  const lines = order.items && order.items.length ? order.items : [{ id: order.id, itemName: order.itemName, unit: order.unit, unitPrice: order.unitPrice, quantity: order.quantity }];
+  const multi = lines.length > 1;
+  const fullQuantities = () => Object.fromEntries(lines.map((l) => [l.id, l.quantity]));
+  const [quantities, setQuantities] = useState(fullQuantities);
   const [deliveryNote, setDeliveryNote] = useState('');
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
@@ -36,14 +39,15 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
     if (open) {
       setDriverName('');
       setPin('');
-      setDeliveredQuantity(order.quantity);
+      setQuantities(fullQuantities());
       setDeliveryNote('');
       setPhoto(null);
       setPhotoPreview('');
       setSigned(false);
       setErrors({});
     }
-  }, [open, order.quantity]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, order.id]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -79,9 +83,14 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
     [photoPreview]
   );
 
-  const shortage = deliveredQuantity < order.quantity;
-  const shortageQty = Math.round((order.quantity - deliveredQuantity) * 1000) / 1000;
-  const estimated = previewTotal(order.unitPrice, deliveredQuantity);
+  const qtyOf = (l) => quantities[l.id] ?? l.quantity;
+  const shortLines = lines.filter((l) => qtyOf(l) < l.quantity);
+  const shortage = shortLines.length > 0;
+  const estimated = Math.round(lines.reduce((sum, l) => sum + previewTotal(l.unitPrice, qtyOf(l)), 0) * 100) / 100;
+  const shortageSummary = shortLines.map((l) => `${l.itemName} ناقص ${formatQty(Math.round((l.quantity - qtyOf(l)) * 1000) / 1000)} ${l.unit}`).join('، ');
+  // Single-line orders keep the original field names.
+  const deliveredQuantity = qtyOf(lines[0]);
+  const setDeliveredQuantity = (q) => setQuantities((prev) => ({ ...prev, [lines[0].id]: q }));
 
   const onPhotoChange = async (event) => {
     const file = event.target.files?.[0];
@@ -111,9 +120,12 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
     const nextErrors = {};
     if (!/^\d{4}$/.test(pin)) nextErrors.deliveryPin = 'اكتب كود التسليم (٤ أرقام) اللي مع السواق.';
     if (driverName.trim().length < 2) nextErrors.driverName = 'اكتب اسم السواق.';
-    if (!(deliveredQuantity >= 0) || deliveredQuantity > order.quantity) {
-      nextErrors.deliveredQuantity = `الكمية لازم تكون بين صفر و ${formatQty(order.quantity)}.`;
-    }
+    lines.forEach((l, index) => {
+      const q = qtyOf(l);
+      if (!(q >= 0) || q > l.quantity) {
+        nextErrors[multi ? `items.${index}` : 'deliveredQuantity'] = `الكمية لازم تكون بين صفر و ${formatQty(l.quantity)}.`;
+      }
+    });
     if (!signatureRef.current || signatureRef.current.isEmpty()) nextErrors.signature = 'خلّي السواق يوقّع الأول.';
     if (shortage && !photo) nextErrors.photo = 'في حالة العجز لازم تصوّر البون أو الحمولة.';
     setErrors(nextErrors);
@@ -133,7 +145,7 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
         formData.append('lng', String(geo.coords.lng));
         formData.append('accuracy', String(Math.round(geo.coords.accuracy || 0)));
       }
-      formData.append('deliveredQuantity', String(deliveredQuantity));
+      formData.append('items', JSON.stringify(lines.map((l) => ({ id: l.id, deliveredQuantity: qtyOf(l) }))));
       formData.append('deliveryNote', deliveryNote.trim());
       formData.append('signature', signatureBlob, 'signature.png');
       if (photo) formData.append('photo', photo, photo.name || 'delivery-photo.jpg');
@@ -222,47 +234,87 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
           <FieldError message={errors.driverName} />
         </div>
 
+        {multi ? (
+          <div className="delivery-lines">
+            <span className="label">الكميات اللي اتسلمت فعلًا</span>
+            {lines.map((l, index) => (
+              <div className={`delivery-line ${qtyOf(l) < l.quantity ? 'short' : ''}`} key={l.id}>
+                <div className="delivery-line__name">
+                  {l.itemName} <span className="muted small">({formatMoney(l.unitPrice)} / {l.unit})</span>
+                </div>
+                <QuantityStepper
+                  id={`delivered-qty-${l.id}`}
+                  label={`المستلم من ${l.itemName}`}
+                  unit={l.unit}
+                  value={qtyOf(l)}
+                  onChange={(q) => setQuantities((prev) => ({ ...prev, [l.id]: q }))}
+                  min={0}
+                  max={l.quantity}
+                  invalid={Boolean(errors[`items.${index}`])}
+                />
+                <span className="field-hint">
+                  المطلوب: {formatQty(l.quantity)} {l.unit}
+                </span>
+                <FieldError message={errors[`items.${index}`]} />
+              </div>
+            ))}
+            <div className="invoice-live" aria-live="polite">
+              <div className="row-between">
+                <span className="muted small">الإجمالي الأصلي</span>
+                <span className={shortage ? 'money-strike' : ''}>{formatMoney(order.originalTotal)}</span>
+              </div>
+              <div className="row-between">
+                <span className="muted small">الإجمالي المتوقع بعد الاستلام</span>
+                <span className="money-final" data-testid="live-total">
+                  {formatMoney(estimated)}
+                </span>
+              </div>
+              <span className="xsmall muted">الفاتورة النهائية بتتحسب على السيرفر.</span>
+            </div>
+          </div>
+        ) : (
         <div className="grid two">
-          <div className="stack-sm">
-            <QuantityStepper
-              id="delivered-qty"
-              label="الكمية اللي اتسلمت فعلًا"
-              unit={order.unit}
-              value={deliveredQuantity}
-              onChange={setDeliveredQuantity}
-              min={0}
-              max={order.quantity}
-              invalid={Boolean(errors.deliveredQuantity)}
-            />
-            <span className="field-hint">
-              الكمية المطلوبة: {formatQty(order.quantity)} {order.unit}
-            </span>
-            <FieldError message={errors.deliveredQuantity} />
-          </div>
-
-          <div className="invoice-live" aria-live="polite">
-            <div className="row-between">
-              <span className="muted small">سعر الوحدة</span>
-              <strong>{formatMoney(order.unitPrice)}</strong>
-            </div>
-            <div className="row-between">
-              <span className="muted small">الإجمالي الأصلي</span>
-              <span className={shortage ? 'money-strike' : ''}>{formatMoney(order.originalTotal)}</span>
-            </div>
-            <div className="row-between">
-              <span className="muted small">الإجمالي المتوقع بعد الاستلام</span>
-              <span className="money-final" data-testid="live-total">
-                {formatMoney(estimated)}
+            <div className="stack-sm">
+              <QuantityStepper
+                id="delivered-qty"
+                label="الكمية اللي اتسلمت فعلًا"
+                unit={order.unit}
+                value={deliveredQuantity}
+                onChange={setDeliveredQuantity}
+                min={0}
+                max={order.quantity}
+                invalid={Boolean(errors.deliveredQuantity)}
+              />
+              <span className="field-hint">
+                الكمية المطلوبة: {formatQty(order.quantity)} {order.unit}
               </span>
+              <FieldError message={errors.deliveredQuantity} />
             </div>
-            <span className="xsmall muted">الفاتورة النهائية بتتحسب على السيرفر.</span>
+  
+            <div className="invoice-live" aria-live="polite">
+              <div className="row-between">
+                <span className="muted small">سعر الوحدة</span>
+                <strong>{formatMoney(order.unitPrice)}</strong>
+              </div>
+              <div className="row-between">
+                <span className="muted small">الإجمالي الأصلي</span>
+                <span className={shortage ? 'money-strike' : ''}>{formatMoney(order.originalTotal)}</span>
+              </div>
+              <div className="row-between">
+                <span className="muted small">الإجمالي المتوقع بعد الاستلام</span>
+                <span className="money-final" data-testid="live-total">
+                  {formatMoney(estimated)}
+                </span>
+              </div>
+              <span className="xsmall muted">الفاتورة النهائية بتتحسب على السيرفر.</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {shortage ? (
           <div className="alert alert-warning" role="alert" data-testid="shortage-warning">
             <Icon name="alert" size={18} />
-            <span>الكمية المستلمة أقل من المطلوبة بـ {formatQty(shortageQty)} {order.unit}. هنبلّغ المورد والإدارة بالعجز والفاتورة هتتعدّل.</span>
+            <span>فيه عجز: {shortageSummary}. هنبلّغ المورد والإدارة بالعجز والفاتورة هتتعدّل، ولازم تصوّر البون أو الحمولة.</span>
           </div>
         ) : null}
 

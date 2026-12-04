@@ -1,10 +1,11 @@
+import { orderLines } from './orderItems.js';
 // Wasla assistant: answers questions about the site using live data.
 // Rule-based (no AI service, no cost). Every query is scoped to the
 // requesting user exactly like the rest of the API.
 import { MasterItem, Offer, Order, User } from '../models/index.js';
 import { serializeOffer } from '../utils/serialize.js';
 import { haversineKm, fromPoint, roundKm } from '../utils/geo.js';
-import { roundMoney } from '../utils/money.js';
+import { roundMoney, formatQuantity } from '../utils/money.js';
 import { detectIntent, scoreItems, itemsForBundle, BUNDLES } from './assistantNlp.js';
 
 const STATUS_LABELS = {
@@ -30,7 +31,10 @@ const chipsFor = (role) => CHIPS[role] || CHIPS.contractor;
 
 const FAQ = {
   password: {
-    all: { text: 'لحد دلوقتي مفيش استرجاع تلقائي لكلمة السر من الموقع. كلّم إدارة وصلة وابعتلهم الإيميل اللي مسجل بيه، وهيساعدوك تدخل تاني.' }
+    all: {
+      text: 'لو نسيت كلمة السر: في صفحة الدخول دوس «نسيت كلمة السر؟» واكتب إيميلك، وهيوصلك لينك تغيّرها بيه (شغال ساعة). لو الإيميل موصلش، كلّم إدارة وصلة وهيبعتولك لينك على الواتساب.',
+      links: [{ label: 'نسيت كلمة السر', to: '/forgot-password' }]
+    }
   },
   register: {
     all: {
@@ -118,7 +122,7 @@ const FAQ = {
     supplier: { text: 'المقاولين بيشوفوا أسعار كل الموردين على نفس المنتج جنب بعض. اسألني «سعري فين من السوق؟» وأنا أقولك ترتيبك.' }
   },
   notifications: {
-    all: { text: 'الجرس اللي فوق بيوريك آخر الإشعارات: طلبات جديدة، وتأكيد طلب، واستلام، وموافقة على حساب أو عرض. بيتحدّث لوحده كل نص دقيقة تقريبًا، ولما تدوس على أي إشعار يوديك للصفحة بتاعته.', links: [{ label: 'كل الإشعارات', to: '/notifications' }] }
+    all: { text: 'الجرس اللي فوق بيوريك آخر الإشعارات: طلبات جديدة، وتأكيد طلب، واستلام، وموافقة على حساب أو عرض. بيتحدّث لوحده كل نص دقيقة تقريبًا، ولما تدوس على أي إشعار يوديك للصفحة بتاعته. ولو عايز الإشعارات توصلك على الموبايل حتى والموقع مقفول، فعّلها من صفحة الإشعارات («فعّل الإشعارات»). على الآيفون لازم تنزّل التطبيق الأول.', links: [{ label: 'كل الإشعارات', to: '/notifications' }] }
   },
   darkMode: {
     all: { text: 'دوس زرار القمر (أو الشمس) في الشريط اللي فوق علشان تبدّل بين الوضع الفاتح والغامق. الموقع بيفتكر اختيارك.' }
@@ -136,10 +140,11 @@ const FAQ = {
       steps: [
         'افتح «تصفح العروض» واختار القسم أو المنتج.',
         'قارن الأسعار، ولو عايز الأقرب دوس «الأقرب ليّا».',
-        'دوس «اطلب دلوقتي»، واكتب الكمية، وحدد مكان التسليم على الخريطة.',
+        'دوس «اطلب دلوقتي» لمنتج واحد، أو «ضيف للسلة» لو محتاج كذا منتج من نفس المورد: كلهم هيتبعتوا في طلب واحد من صفحة السلة.',
+        'اكتب الكمية، وحدد مكان التسليم على الخريطة.',
         'المورد بيأكد ويحدد ميعاد التسليم، وهيوصلك إشعار.'
       ],
-      links: [{ label: 'تصفح العروض', to: '/contractor/browse' }]
+      links: [{ label: 'تصفح العروض', to: '/contractor/browse' }, { label: 'السلة', to: '/contractor/cart' }]
     },
     supplier: { text: 'الطلبات بتوصلك من المقاولين على عروضك المعتمدة. أول ما يوصل طلب جديد هيجيلك إشعار، وتأكده من صفحة الطلبات.', links: [{ label: 'الطلبات', to: '/supplier/orders' }] }
   },
@@ -324,8 +329,7 @@ async function ordersAnswer(user, { onlyPending = false } = {}) {
     return {
       id: order._id.toString(),
       itemName: order.itemName,
-      quantity: order.quantity,
-      unit: order.unit,
+      qtyText: orderLines(order).length > 1 ? `${formatQuantity(orderLines(order).length)} منتجات` : `${formatQuantity(order.quantity)} ${order.unit}`,
       status: order.status,
       statusLabel: STATUS_LABELS[order.status],
       total: order.status === 'completed' ? order.finalInvoice : order.originalTotal,

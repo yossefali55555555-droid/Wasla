@@ -4,7 +4,7 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, OrderStatus } from '../../components/common/Feedback.jsx';
-import { formatMoney, formatQty, formatDateTime } from '../../utils/format.js';
+import { formatMoney, formatQty, formatDateTime, linesText } from '../../utils/format.js';
 
 export default function AdminOrders() {
   useDocumentTitle('كل الطلبات');
@@ -56,10 +56,10 @@ export default function AdminOrders() {
                   <td>{order.contractor.company || order.contractor.name}</td>
                   <td>{order.supplier.company || order.supplier.name}</td>
                   <td className="nowrap">
-                    {formatQty(order.quantity)} {order.unit}
+                    {linesText(order)}
                   </td>
                   <td className={`nowrap ${order.hasShortage ? 'text-danger bold' : ''}`}>
-                    {order.deliveredQuantity !== null ? `${formatQty(order.deliveredQuantity)} ${order.unit}` : '—'}
+                    {order.status === 'completed' ? linesText(order, 'deliveredQuantity') : '—'}
                   </td>
                   <td className="nowrap">{formatMoney(order.originalTotal)}</td>
                   <td className="nowrap">{order.finalInvoice !== null ? formatMoney(order.finalInvoice) : '—'}</td>

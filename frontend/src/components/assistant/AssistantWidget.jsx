@@ -147,7 +147,7 @@ function OrdersBlock({ block, go }) {
               <span className={`status status-${order.status}`}>{order.statusLabel}</span>
             </span>
             <span className="xsmall muted">
-              {formatQty(order.quantity)} {order.unit}، {formatMoney(order.total)}
+              {order.qtyText}، {formatMoney(order.total)}
               {order.counterpart ? `، ${order.counterpart}` : ''}
             </span>
             {order.expectedDelivery ? <span className="xsmall">التسليم المتوقع: {formatDateTime(order.expectedDelivery)}</span> : null}

@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import { OrderStatus } from '../common/Feedback.jsx';
-import { formatMoney, formatQty, formatDateTime, formatDateLong } from '../../utils/format.js';
+import { formatMoney, formatQty, formatDateTime, formatDateLong, linesText } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 
 /** Compact order summary used in contractor/supplier order lists. */
 export default function OrderCard({ order, viewerRole, actions }) {
   const counterpart = viewerRole === 'supplier' ? order.contractor : order.supplier;
   const counterpartLabel = viewerRole === 'supplier' ? 'المقاول' : 'المورد';
+  const multi = (order.items?.length || 0) > 1;
 
   return (
     <article className="card order-card" data-testid="order-card">
@@ -14,7 +15,7 @@ export default function OrderCard({ order, viewerRole, actions }) {
         <div>
           <h3 className="order-card__title">{order.itemName}</h3>
           <span className="muted xsmall">
-            {order.categoryName}، فئة {order.classType}، طلب رقم {order.id.slice(-6)}
+            {multi ? `${formatQty(order.items.length)} منتجات` : `${order.categoryName}، فئة ${order.classType}`}، طلب رقم {order.id.slice(-6)}
           </span>
         </div>
         <OrderStatus status={order.status} />
@@ -26,10 +27,10 @@ export default function OrderCard({ order, viewerRole, actions }) {
           <dd>{counterpart?.company || counterpart?.name || '—'}</dd>
         </div>
         <div>
-          <dt>الكمية</dt>
+          <dt>{multi ? 'المنتجات' : 'الكمية'}</dt>
           <dd>
-            {formatQty(order.quantity)} {order.unit}
-            {order.deliveredQuantity !== null && order.deliveredQuantity !== order.quantity ? (
+            {linesText(order)}
+            {!multi && order.deliveredQuantity !== null && order.deliveredQuantity !== order.quantity ? (
               <span className="text-danger"> (اتسلم {formatQty(order.deliveredQuantity)})</span>
             ) : null}
           </dd>
@@ -56,7 +57,14 @@ export default function OrderCard({ order, viewerRole, actions }) {
         </div>
       </dl>
 
-      {order.hasShortage ? <div className="alert alert-warning"><Icon name="alert" size={18} /> الطلب ده اتسلم بعجز {formatQty(order.shortageQuantity)} {order.unit}.</div> : null}
+      {order.hasShortage ? (
+        <div className="alert alert-warning">
+          <Icon name="alert" size={18} />{' '}
+          {multi
+            ? `الطلب ده اتسلم بعجز في ${order.items.filter((l) => l.shortageQuantity > 0).map((l) => l.itemName).join('، ')}.`
+            : `الطلب ده اتسلم بعجز ${formatQty(order.shortageQuantity)} ${order.unit}.`}
+        </div>
+      ) : null}
 
       <div className="btn-group mt-2">
         <Link to={`/orders/${order.id}`} className="btn btn-outline btn-sm">

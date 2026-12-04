@@ -11,8 +11,10 @@ export async function loadUser(req, res, next) {
     const userId = req.session?.userId;
     if (!userId) return next();
     const user = await User.findById(userId);
-    if (!user) {
+    // A password reset signs out every session started before it.
+    if (!user || (user.sessionVersion || 0) !== (req.session.sv || 0)) {
       delete req.session.userId;
+      delete req.session.sv;
       return next();
     }
     req.user = user;

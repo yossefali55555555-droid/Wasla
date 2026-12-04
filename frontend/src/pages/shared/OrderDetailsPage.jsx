@@ -72,6 +72,7 @@ export default function OrderDetailsPage() {
   };
 
   const check = order.deliveryCheck;
+  const multi = (order.items?.length || 0) > 1;
 
   return (
     <div className="container">
@@ -81,7 +82,7 @@ export default function OrderDetailsPage() {
         <div>
           <h1>{order.itemName}</h1>
           <p>
-            طلب رقم {order.id.slice(-6)}، {order.categoryName}، فئة {order.classType}
+            طلب رقم {order.id.slice(-6)}، {multi ? `${formatQty(order.items.length)} منتجات من مورد واحد` : `${order.categoryName}، فئة ${order.classType}`}
           </p>
         </div>
         <OrderStatus status={order.status} />
@@ -191,7 +192,45 @@ export default function OrderDetailsPage() {
 
           <div className="card">
             <h2>تفاصيل الطلب</h2>
+            {multi ? (
+              <div className="scroll mb-3">
+                <table className="lines-table" data-testid="order-lines">
+                  <thead>
+                    <tr>
+                      <th>المنتج</th>
+                      <th className="num">سعر الوحدة</th>
+                      <th className="num">المطلوب</th>
+                      <th className="num">المستلم</th>
+                      <th className="num">الإجمالي</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {order.items.map((l) => (
+                      <tr key={l.id} className={l.shortageQuantity > 0 ? 'short' : ''}>
+                        <td>
+                          <strong>{l.itemName}</strong>
+                          <div className="xsmall muted">
+                            فئة {l.classType}
+                            {l.material ? `، ${l.material}` : ''}
+                          </div>
+                        </td>
+                        <td className="num">
+                          {formatMoney(l.unitPrice)} / {l.unit}
+                        </td>
+                        <td className="num">
+                          {formatQty(l.quantity)} {l.unit}
+                        </td>
+                        <td className="num">{l.deliveredQuantity !== null ? `${formatQty(l.deliveredQuantity)} ${l.unit}` : '—'}</td>
+                        <td className="num">{formatMoney(l.finalLine !== null ? l.finalLine : l.lineTotal)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
             <dl className="kv two">
+              {multi ? null : (
+              <>
               <div>
                 <dt>المنتج</dt>
                 <dd>{order.itemName}</dd>
@@ -218,6 +257,8 @@ export default function OrderDetailsPage() {
                   {order.deliveredQuantity !== null ? `${formatQty(order.deliveredQuantity)} ${order.unit}` : '—'}
                 </dd>
               </div>
+              </>
+              )}
               <div>
                 <dt>الإجمالي الأصلي</dt>
                 <dd className={order.status === 'completed' && order.hasShortage ? 'money-strike' : ''}>{formatMoney(order.originalTotal)}</dd>
@@ -257,9 +298,20 @@ export default function OrderDetailsPage() {
             {order.hasShortage ? (
               <div className="alert alert-warning mt-3" data-testid="shortage-note">
                 <Icon name="alert" size={18} />
+                {multi ? (
+                  <span>
+                    <strong>اتسلم بعجز:</strong>{' '}
+                    {order.items
+                      .filter((l) => l.shortageQuantity > 0)
+                      .map((l) => `${l.itemName} (عجز ${formatQty(l.shortageQuantity)} ${l.unit})`)
+                      .join('، ')}
+                    . قيمة العجز {formatMoney(order.shortageAmount)}، والفاتورة اتعدّلت من {formatMoney(order.originalTotal)} إلى {formatMoney(order.finalInvoice)}.
+                  </span>
+                ) : (
                 <span><strong>اتسلم بعجز:</strong> المطلوب {formatQty(order.quantity)} والمستلم {formatQty(order.deliveredQuantity)} {order.unit} (عجز{' '}
                 {formatQty(order.shortageQuantity)} {order.unit} بقيمة {formatMoney(order.shortageAmount)}). الفاتورة اتعدّلت من{' '}
                 {formatMoney(order.originalTotal)} إلى {formatMoney(order.finalInvoice)}.</span>
+                )}
               </div>
             ) : null}
           </div>

@@ -33,6 +33,7 @@ async function startSession(req, user) {
   await regenerateSession(req);
   req.session.userId = user._id.toString();
   req.session.role = user.role;
+  req.session.sv = user.sessionVersion || 0;
   const csrfToken = rotateCsrfToken(req);
   await saveSession(req);
   return csrfToken;
@@ -141,6 +142,7 @@ export async function updateProfile(req, res) {
     user.accountNumber = data.accountNumber;
   }
   if (data.location) user.location = toPoint(data.location);
+  if (typeof data.emailNotifications === 'boolean') user.emailNotifications = data.emailNotifications;
 
   await user.save();
   res.json({ user: user.toPublicJSON() });

@@ -11,15 +11,45 @@ const pointSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// One product line of an order. Price and product details are snapshots taken
+// when the order is placed; later offer/catalog changes never alter them.
+const orderItemSchema = new mongoose.Schema({
+  offer: { type: mongoose.Schema.Types.ObjectId, ref: 'Offer', required: true },
+  masterItemId: { type: mongoose.Schema.Types.ObjectId, ref: 'MasterItem' },
+  itemName: { type: String, required: true, trim: true },
+  unit: { type: String, required: true, trim: true },
+  unitPrice: { type: Number, required: true, min: 0 },
+  classType: { type: String, enum: ['A', 'B', 'C'], required: true },
+  material: { type: String, trim: true, default: '' },
+  categoryName: { type: String, trim: true, default: '' },
+  quantity: { type: Number, required: true, min: 0.001 },
+  lineTotal: { type: Number, required: true, min: 0 },
+  // Filled in at delivery (server-computed).
+  deliveredQuantity: { type: Number, min: 0 },
+  finalLine: { type: Number, min: 0 },
+  shortageQuantity: { type: Number, min: 0, default: 0 },
+  shortageAmount: { type: Number, min: 0, default: 0 }
+});
+
+export const MAX_ORDER_ITEMS = 30;
+
 const orderSchema = new mongoose.Schema(
   {
-    offer: { type: mongoose.Schema.Types.ObjectId, ref: 'Offer', required: true },
+    // All product lines of the order (one supplier). Orders placed before the
+    // cart existed are converted to a single line at bootstrap.
+    items: {
+      type: [orderItemSchema],
+      default: [],
+      validate: [(v) => v.length <= MAX_ORDER_ITEMS, 'عدد المنتجات في الطلب كبير زيادة.']
+    },
 
-    // ── Snapshots taken at order time. Later offer/catalog changes never alter these. ──
+    // ── Summary / legacy single-item fields. For one-item orders they mirror the
+    // line; for multi-item orders itemName is a title and the rest are unused. ──
+    offer: { type: mongoose.Schema.Types.ObjectId, ref: 'Offer', required: true },
     itemName: { type: String, required: true, trim: true },
-    unit: { type: String, required: true, trim: true },
-    unitPrice: { type: Number, required: true, min: 0 },
-    classType: { type: String, enum: ['A', 'B', 'C'], required: true },
+    unit: { type: String, trim: true },
+    unitPrice: { type: Number, min: 0 },
+    classType: { type: String, enum: ['A', 'B', 'C'] },
     material: { type: String, trim: true, default: '' },
     categoryName: { type: String, trim: true, default: '' },
     masterItemId: { type: mongoose.Schema.Types.ObjectId, ref: 'MasterItem' },
@@ -27,12 +57,12 @@ const orderSchema = new mongoose.Schema(
     contractor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     supplier: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
 
-    quantity: { type: Number, required: true, min: 0.001 },
+    quantity: { type: Number, min: 0.001 },
     note: { type: String, trim: true, maxlength: 500, default: '' },
     deliveryLocation: { type: pointSchema, required: true },
     deliveryAddress: { type: String, trim: true, maxlength: 300, default: '' },
 
-    // Original total = unitPrice × ordered quantity (computed on the server at creation).
+    // Original total = Σ unitPrice × ordered quantity (computed on the server at creation).
     originalTotal: { type: Number, required: true, min: 0 },
 
     status: { type: String, enum: ORDER_STATUSES, default: 'pending', index: true },
@@ -72,7 +102,7 @@ const orderSchema = new mongoose.Schema(
     deliverySeal: { type: String, match: /^[a-f0-9]{64}$/ },
     deliverySealVersion: { type: Number },
 
-    // Final invoice = unitPrice × deliveredQuantity (server-computed only).
+    // Final invoice = Σ unitPrice × deliveredQuantity (server-computed only).
     finalInvoice: { type: Number, min: 0 },
     hasShortage: { type: Boolean, default: false, index: true },
     shortageQuantity: { type: Number, min: 0, default: 0 },

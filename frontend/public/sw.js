@@ -7,8 +7,9 @@
  * - /assets/* (hashed by Vite, never change): cache first.
  * - Icons/images/manifest: stale-while-revalidate.
  * - /api/* and other origins (fonts, maps): not touched.
+ * - Push: shows Wasla notifications and opens the related page on tap.
  */
-const VERSION = 'wasla-v1';
+const VERSION = 'wasla-v2';
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/images/icon-192.png', '/images/wasla-logo-icon.png', '/images/wasla-logo-full.png'];
@@ -89,4 +90,41 @@ self.addEventListener('fetch', (event) => {
       )
     );
   }
+});
+
+// ── Push notifications ──
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const url = typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/notifications';
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'وصلة', {
+      body: data.body || 'عندك إشعار جديد في وصلة.',
+      icon: '/images/icon-192.png',
+      badge: '/images/icon-192.png',
+      dir: 'rtl',
+      lang: 'ar',
+      tag: data.tag || undefined,
+      renotify: Boolean(data.tag),
+      data: { url }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const same = clients.find((c) => c.url === target);
+      if (same) return same.focus();
+      const any = clients.find((c) => new URL(c.url).origin === self.location.origin);
+      if (any) return any.focus().then((c) => (c && 'navigate' in c ? c.navigate(target) : self.clients.openWindow(target)));
+      return self.clients.openWindow(target);
+    })
+  );
 });

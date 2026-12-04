@@ -1,3 +1,4 @@
+import { PushSettingsCard } from '../../components/common/PushNotifications.jsx';
 import { useNavigate } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -46,6 +47,10 @@ export default function NotificationsPage() {
         <button type="button" className="btn btn-outline" onClick={handleMarkAll} disabled={!data || data.unreadCount === 0}>
           علّم الكل كمقروء
         </button>
+      </div>
+
+      <div className="mb-4">
+        <PushSettingsCard />
       </div>
 
       {loading && !data ? <Loading /> : null}

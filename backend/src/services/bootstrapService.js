@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { env } from '../config/env.js';
 import { connectDB } from '../config/db.js';
 import { generateDeliveryPin } from './deliverySeal.js';
-import { User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit } from '../models/index.js';
+import { User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit, PushSubscription, AppSetting, PasswordReset } from '../models/index.js';
 import { SEED_CATALOG } from './seedData.js';
 
 export const BCRYPT_ROUNDS = 12;
@@ -83,7 +83,7 @@ export async function ensureAdmin({ resetPassword = false } = {}) {
 }
 
 export async function syncAllIndexes() {
-  const models = [User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit];
+  const models = [User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit, PushSubscription, AppSetting, PasswordReset];
   for (const model of models) {
     await model.init();
   }
