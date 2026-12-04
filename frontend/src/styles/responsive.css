@@ -52,7 +52,7 @@
   .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { padding: var(--space-8) var(--space-5); }
   .hero__inner { grid-template-columns: 1.1fr 1fr; gap: var(--space-7); }
-  .hero h1 { font-size: var(--fs-4xl); }
+  .hero h1 { font-size: 2.5rem; }
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .auth-card { padding: var(--space-7) var(--space-6); }
 }

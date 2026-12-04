@@ -1054,7 +1054,8 @@ textarea {
   font-size: var(--fs-3xl);
   line-height: 1.25;
   margin-bottom: var(--space-4);
-  max-width: 16ch;
+  max-width: 22ch;
+  text-wrap: balance;
 }
 
 .hero__lead { color: rgba(255, 255, 255, 0.8); font-size: var(--fs-lg); max-width: 46ch; margin-bottom: var(--space-5); }
