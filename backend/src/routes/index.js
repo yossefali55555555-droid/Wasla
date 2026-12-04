@@ -68,6 +68,7 @@ router.get('/orders/:id', ...approved, h(orders.getOrder));
 router.post('/orders/:id/confirm', ...supplier, sensitiveLimiter, validate(orderConfirmSchema), h(orders.confirmOrder));
 router.post('/orders/:id/reject', ...supplier, sensitiveLimiter, validate(orderRejectSchema), h(orders.rejectOrder));
 router.post('/orders/:id/deliver', ...contractor, uploadLimiter, parseDeliveryUpload, h(orders.confirmDelivery));
+router.post('/orders/:id/pin', ...supplier, sensitiveLimiter, h(orders.regenerateDeliveryPin));
 
 // ── Notifications ──────────────────────────────────────
 router.get('/notifications', ...approved, h(notifications.listNotifications));
@@ -88,6 +89,7 @@ router.get('/admin/users', ...adminOnly, validate(adminListQuerySchema, 'query')
 router.patch('/admin/users/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setUserStatus));
 router.get('/admin/offers', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listOffers));
 router.patch('/admin/offers/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setOfferStatus));
+router.get('/admin/orders/:id/seal', ...adminOnly, h(orders.verifyDeliverySeal));
 router.get('/admin/orders', ...adminOnly, validate(adminOrdersQuerySchema, 'query'), h(admin.listOrders));
 router.get('/admin/categories', ...adminOnly, h(admin.listCategories));
 router.post('/admin/categories', ...adminOnly, sensitiveLimiter, validate(categorySchema), h(admin.createCategory));

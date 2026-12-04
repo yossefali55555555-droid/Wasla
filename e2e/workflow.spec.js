@@ -135,6 +135,8 @@ test('register → approve → offer → order → confirm → shortage delivery
   await s.getByTestId('supplier-confirm').click();
   await s.getByTestId('confirm-order-submit').click();
   await expect(s.getByText('متأكد — في الطريق').first()).toBeVisible();
+  const pin = (await s.getByTestId('delivery-pin-value').textContent()).trim();
+  expect(pin).toMatch(/^\d{4}$/);
 
   // 10. Contractor now sees the supplier payment information
   await c.goto(`/orders/${orderId}`);
@@ -143,6 +145,7 @@ test('register → approve → offer → order → confirm → shortage delivery
 
   // 11–15. On-site delivery: driver name, shortage, signature, photo
   await c.getByTestId('open-delivery').click();
+  await c.getByTestId('delivery-pin').fill(pin);
   await c.locator('#driver-name').fill('سيد السواق');
   for (let i = 0; i < 3; i += 1) await c.getByTestId('stepper-minus').click();
   await expect(c.getByTestId('stepper-input')).toHaveValue('7');
@@ -164,6 +167,8 @@ test('register → approve → offer → order → confirm → shortage delivery
   expect(order.hasShortage).toBe(true);
   expect(order.driverSignatureId).toBeTruthy();
   expect(order.driverPhotoId).toBeTruthy();
+  expect(order.sealed).toBe(true);
+  expect(order.deliveryCheck.pinVerified).toBe(true);
 
   // Signature and photo are served from MongoDB to the parties of the order
   const sig = await c.request.get(`/api/uploads/${order.driverSignatureId}`);

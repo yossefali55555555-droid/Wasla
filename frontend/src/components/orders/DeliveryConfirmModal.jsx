@@ -20,6 +20,9 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
   const toast = useToast();
   const signatureRef = useRef(null);
   const [driverName, setDriverName] = useState('');
+  const [pin, setPin] = useState('');
+  // Device location at confirmation: 'locating' | 'ok' | 'denied' | 'unavailable'
+  const [geo, setGeo] = useState({ state: 'locating', coords: null });
   const [deliveredQuantity, setDeliveredQuantity] = useState(order.quantity);
   const [deliveryNote, setDeliveryNote] = useState('');
   const [photo, setPhoto] = useState(null);
@@ -32,6 +35,7 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
   useEffect(() => {
     if (open) {
       setDriverName('');
+      setPin('');
       setDeliveredQuantity(order.quantity);
       setDeliveryNote('');
       setPhoto(null);
@@ -40,6 +44,33 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
       setErrors({});
     }
   }, [open, order.quantity]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    if (!('geolocation' in navigator)) {
+      setGeo({ state: 'unavailable', coords: null });
+      return undefined;
+    }
+    setGeo({ state: 'locating', coords: null });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!cancelled) {
+          setGeo({
+            state: 'ok',
+            coords: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }
+          });
+        }
+      },
+      (err) => {
+        if (!cancelled) setGeo({ state: err.code === 1 ? 'denied' : 'unavailable', coords: null });
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(
     () => () => {
@@ -78,11 +109,13 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
   const submit = async (event) => {
     event.preventDefault();
     const nextErrors = {};
+    if (!/^\d{4}$/.test(pin)) nextErrors.deliveryPin = 'اكتب كود التسليم (٤ أرقام) اللي مع السواق.';
     if (driverName.trim().length < 2) nextErrors.driverName = 'اكتب اسم السواق.';
     if (!(deliveredQuantity >= 0) || deliveredQuantity > order.quantity) {
       nextErrors.deliveredQuantity = `الكمية لازم تكون بين صفر و ${formatQty(order.quantity)}.`;
     }
     if (!signatureRef.current || signatureRef.current.isEmpty()) nextErrors.signature = 'خلّي السواق يوقّع الأول.';
+    if (shortage && !photo) nextErrors.photo = 'في حالة العجز لازم تصوّر البون أو الحمولة.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       toast.error(Object.values(nextErrors)[0]);
@@ -94,6 +127,12 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
       const signatureBlob = await signatureRef.current.toBlob();
       const formData = new FormData();
       formData.append('driverName', driverName.trim());
+      formData.append('deliveryPin', pin);
+      if (geo.coords) {
+        formData.append('lat', String(geo.coords.lat));
+        formData.append('lng', String(geo.coords.lng));
+        formData.append('accuracy', String(Math.round(geo.coords.accuracy || 0)));
+      }
       formData.append('deliveredQuantity', String(deliveredQuantity));
       formData.append('deliveryNote', deliveryNote.trim());
       formData.append('signature', signatureBlob, 'signature.png');
@@ -135,7 +174,36 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
       <form id="delivery-form" className="form" onSubmit={submit} noValidate>
         <div className="alert alert-info">
           <Icon name="truck" size={18} />
-          <span>اعمل الخطوة دي والسواق واقف معاك: اكتب اسمه، راجع الكمية، وخليه يوقّع على الشاشة.</span>
+          <span>اعمل الخطوة دي والسواق واقف معاك: خد منه كود التسليم، اكتب اسمه، راجع الكمية، وخليه يوقّع على الشاشة.</span>
+        </div>
+
+        <div className="field">
+          <label htmlFor="delivery-pin">
+            كود التسليم اللي مع السواق<span className="required">*</span>
+          </label>
+          <input
+            id="delivery-pin"
+            className={`input pin-input ${errors.deliveryPin ? 'invalid' : ''}`}
+            value={pin}
+            onChange={(e) => {
+              const digits = e.target.value
+                .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+                .replace(/\D/g, '')
+                .slice(0, 4);
+              setPin(digits);
+              if (digits.length === 4) setErrors((prev) => ({ ...prev, deliveryPin: '' }));
+            }}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={4}
+            dir="ltr"
+            placeholder="0000"
+            required
+            data-testid="delivery-pin"
+          />
+          <span className="field-hint">المورد بيدي الكود ده للسواق. بيثبت إن السواق جاي من المورد ده.</span>
+          <FieldError message={errors.deliveryPin} />
         </div>
 
         <div className="field">
@@ -215,7 +283,16 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
         </div>
 
         <div className="field">
-          <label htmlFor="delivery-photo">صورة البضاعة (اختياري)</label>
+          <label htmlFor="delivery-photo">
+            {shortage ? (
+              <>
+                صورة البون أو الحمولة<span className="required">*</span>
+              </>
+            ) : (
+              'صورة البضاعة (اختياري)'
+            )}
+          </label>
+          {shortage && !photo ? <span className="field-hint">مطلوبة لأن فيه عجز: الصورة بتثبت اللي وصل فعلًا.</span> : null}
           <input
             id="delivery-photo"
             type="file"
@@ -249,6 +326,14 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
             placeholder="مثلًا: كرتونة واحدة مفتوحة"
           />
         </div>
+
+        <p className={`geo-status ${geo.state}`} aria-live="polite">
+          <Icon name="locate" size={16} />
+          {geo.state === 'locating' ? 'بنسجّل مكان الاستلام…' : null}
+          {geo.state === 'ok' ? 'اتسجّل مكان الاستلام.' : null}
+          {geo.state === 'denied' ? 'إذن الموقع مقفول. تقدر تكمّل، بس الاستلام هيتسجّل من غير مكان.' : null}
+          {geo.state === 'unavailable' ? 'مقدرناش نحدد المكان. تقدر تكمّل عادي.' : null}
+        </p>
       </form>
     </Modal>
   );

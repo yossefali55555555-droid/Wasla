@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { useToast } from '../../context/ToastContext.jsx';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
-import { Loading, ErrorState, OrderStatus, BackLink } from '../../components/common/Feedback.jsx';
+import { Loading, ErrorState, OrderStatus, BackLink, Spinner } from '../../components/common/Feedback.jsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.jsx';
 import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.jsx';
 import { ConfirmOrderModal, RejectOrderModal } from '../../components/orders/SupplierDecisionModals.jsx';
@@ -23,6 +24,9 @@ export default function OrderDetailsPage() {
   const { user } = useAuth();
   const { data: order, error, loading, reload, setData } = useAsync(() => orderService.get(id), [id]);
   const [modal, setModal] = useState(null);
+  const toast = useToast();
+  const [pinBusy, setPinBusy] = useState(false);
+  const [seal, setSeal] = useState({ busy: false, result: null });
   useDocumentTitle(order ? `طلب ${order.itemName}` : 'تفاصيل الطلب');
 
   if (loading && !order) return <Loading />;
@@ -44,6 +48,30 @@ export default function OrderDetailsPage() {
     setData(updated);
     setModal(null);
   };
+
+  const newPin = async () => {
+    setPinBusy(true);
+    try {
+      setData(await orderService.regeneratePin(order.id));
+      toast.success('طلع كود جديد. ابعته للسواق، والكود القديم مبقاش شغال.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const checkSeal = async () => {
+    setSeal({ busy: true, result: null });
+    try {
+      setSeal({ busy: false, result: await orderService.verifySeal(order.id) });
+    } catch (err) {
+      setSeal({ busy: false, result: null });
+      toast.error(err.message);
+    }
+  };
+
+  const check = order.deliveryCheck;
 
   return (
     <div className="container">
@@ -75,11 +103,41 @@ export default function OrderDetailsPage() {
         </div>
       ) : null}
 
+      {/* Supplier/admin: the delivery PIN to hand to the driver */}
+      {(isSupplier || user.role === 'admin') && order.status === 'confirmed' && order.deliveryPin ? (
+        <div className="card mb-4 pin-card" data-testid="delivery-pin-card">
+          <div>
+            <h2>كود التسليم</h2>
+            <p className="muted">
+              {isSupplier
+                ? 'ادي الكود ده للسواق. المقاول هيكتبه وقت الاستلام، ومن غيره الاستلام مش هيتأكد.'
+                : 'الكود ده مع المورد والسواق بس.'}
+            </p>
+            {order.deliveryPinLocked ? (
+              <div className="alert alert-warning mt-2">
+                <Icon name="alert" size={18} />
+                <span>الكود اتقفل بعد ٥ محاولات غلط. طلّع كود جديد وابعته للسواق.</span>
+              </div>
+            ) : null}
+          </div>
+          <div className="pin-side">
+            <span className={`pin-code ${order.deliveryPinLocked ? 'locked' : ''}`} dir="ltr" data-testid="delivery-pin-value">
+              {order.deliveryPin}
+            </span>
+            {isSupplier ? (
+              <button type="button" className="btn btn-outline btn-sm" onClick={newPin} disabled={pinBusy}>
+                <Icon name="refresh" size={16} /> طلّع كود جديد
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {/* Contractor: on-site delivery confirmation */}
       {isContractor && order.status === 'confirmed' ? (
         <div className="card mb-4 action-panel">
           <h2>البضاعة وصلت؟</h2>
-          <p className="muted">لما السواق يوصل الموقع، أكّد الاستلام من هنا وهو موجود: اسمه، الكمية اللي وصلت، وتوقيعه.</p>
+          <p className="muted">لما السواق يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، اسمه، الكمية اللي وصلت، وتوقيعه.</p>
           <button type="button" className="btn btn-cta btn-lg" onClick={() => setModal('deliver')} data-testid="open-delivery">
             <Icon name="pen" size={18} /> أكّد الاستلام دلوقتي
           </button>
@@ -218,6 +276,36 @@ export default function OrderDetailsPage() {
                   <dt>وقت الاستلام</dt>
                   <dd>{formatDateTime(order.deliveredAt)}</dd>
                 </div>
+                {check ? (
+                  <div>
+                    <dt>كود التسليم</dt>
+                    <dd>{check.pinVerified ? 'اتأكد من الكود' : '—'}</dd>
+                  </div>
+                ) : null}
+                {check ? (
+                  <div>
+                    <dt>مكان التأكيد</dt>
+                    <dd className={check.farFromSite ? 'text-danger' : ''} data-testid="delivery-place">
+                      {check.locationMissing
+                        ? 'مكانش متاح وقت التأكيد'
+                        : check.distanceKm !== null
+                          ? `${check.farFromSite ? 'بعيد عن الموقع: ' : ''}على بعد ${formatQty(check.distanceKm)} كم من عنوان التسليم`
+                          : 'اتسجّل'}
+                      {check.location ? (
+                        <>
+                          {' '}
+                          <a
+                            href={`https://www.openstreetmap.org/?mlat=${check.location.lat}&mlon=${check.location.lng}#map=17/${check.location.lat}/${check.location.lng}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            الخريطة <Icon name="external" size={14} />
+                          </a>
+                        </>
+                      ) : null}
+                    </dd>
+                  </div>
+                ) : null}
                 {order.deliveryNote ? (
                   <div>
                     <dt>ملاحظة الاستلام</dt>
@@ -225,6 +313,9 @@ export default function OrderDetailsPage() {
                   </div>
                 ) : null}
               </dl>
+              {user.role === 'admin' && check?.userAgent ? (
+                <p className="xsmall muted mb-3 ltr-anywhere">الجهاز: {check.userAgent}{check.ip ? ` · IP ${check.ip}` : ''}</p>
+              ) : null}
               <div className="evidence-grid">
                 <div>
                   <h3 className="small">توقيع السواق</h3>
@@ -241,6 +332,27 @@ export default function OrderDetailsPage() {
                   )}
                 </div>
               </div>
+              {order.sealed ? (
+                <div className="seal-row">
+                  <span className="small muted">
+                    <Icon name="shield" size={16} /> بيانات الاستلام دي متختومة ببصمة رقمية، وأي تعديل بعد التوقيع بيبان.
+                  </span>
+                  {user.role === 'admin' ? (
+                    <div className="seal-check">
+                      <button type="button" className="btn btn-outline btn-sm" onClick={checkSeal} disabled={seal.busy} data-testid="verify-seal">
+                        {seal.busy ? <Spinner small /> : <Icon name="shield" size={16} />} اتأكد إن البيانات متعدلتش
+                      </button>
+                      {seal.result ? (
+                        seal.result.valid ? (
+                          <span className="seal-ok" data-testid="seal-result">البيانات زي ما اتسجلت وقت التوقيع.</span>
+                        ) : (
+                          <span className="seal-bad" data-testid="seal-result">تحذير: بيانات الاستلام أو الصور اتعدلت بعد التوقيع.</span>
+                        )
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>

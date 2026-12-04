@@ -3,7 +3,8 @@ import { Offer, Order, Upload } from '../models/index.js';
 import { notifyUser, notifyAdmins } from '../services/notificationService.js';
 import { processDeliveryPhoto, processSignature } from '../services/imageService.js';
 import { serializeOrder } from '../utils/serialize.js';
-import { toPoint } from '../utils/geo.js';
+import { toPoint, fromPoint, haversineKm, roundKm } from '../utils/geo.js';
+import { generateDeliveryPin, samePin, computeSeal, verifySeal, SEAL_VERSION, FAR_FROM_SITE_KM } from '../services/deliverySeal.js';
 import { lineTotal, roundMoney, roundQuantity, formatEGP, formatQuantity } from '../utils/money.js';
 import { AppError, badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
 import { deliveryFieldsSchema } from '../validators/schemas.js';
@@ -95,9 +96,32 @@ export async function listOrders(req, res) {
   res.json({ orders: orders.map((order) => serializeOrder(order, req.user)) });
 }
 
+export const MAX_PIN_FAILURES = 5;
+
 export async function getOrder(req, res) {
   const order = await loadAuthorizedOrder(req);
+  // Orders confirmed before delivery PINs existed get one the first time the supplier opens them.
+  if (order.status === 'confirmed' && !order.deliveryPin && req.user.role === 'supplier') {
+    const pin = generateDeliveryPin();
+    await Order.updateOne({ _id: order._id, deliveryPin: { $exists: false } }, { $set: { deliveryPin: pin, deliveryPinFailures: 0 } });
+    const fresh = await Order.findById(order._id).populate(ORDER_POPULATE);
+    return res.json({ order: serializeOrder(fresh, req.user) });
+  }
   res.json({ order: serializeOrder(order, req.user) });
+}
+
+/** Supplier issues a new delivery PIN (e.g. after it was locked by wrong attempts). */
+export async function regenerateDeliveryPin(req, res) {
+  const order = await loadAuthorizedOrder(req, { populate: false });
+  if (order.supplier.toString() !== req.user._id.toString()) throw forbidden('بس المورد صاحب الطلب يقدر يغيّر الكود.');
+  if (order.status !== 'confirmed') throw conflict('الكود بيتغيّر بس في الطلبات المؤكدة اللي لسه متسلمتش.');
+  const updated = await Order.findOneAndUpdate(
+    { _id: order._id, supplier: req.user._id, status: 'confirmed' },
+    { $set: { deliveryPin: generateDeliveryPin(), deliveryPinFailures: 0 } },
+    { new: true }
+  ).populate(ORDER_POPULATE);
+  if (!updated) throw conflict('الطلب اتسلم خلاص.');
+  res.json({ order: serializeOrder(updated, req.user) });
 }
 
 export async function confirmOrder(req, res) {
@@ -109,14 +133,22 @@ export async function confirmOrder(req, res) {
   // Atomic transition guards against double submissions.
   const updated = await Order.findOneAndUpdate(
     { _id: order._id, supplier: req.user._id, status: 'pending' },
-    { $set: { status: 'confirmed', confirmedAt: now, expectedDelivery: req.body.expectedDelivery } },
+    {
+      $set: {
+        status: 'confirmed',
+        confirmedAt: now,
+        expectedDelivery: req.body.expectedDelivery,
+        deliveryPin: generateDeliveryPin(),
+        deliveryPinFailures: 0
+      }
+    },
     { new: true }
   ).populate(ORDER_POPULATE);
   if (!updated) throw conflict('الطلب ده اتأكد أو اترفض قبل كده.');
 
   await notifyUser(
     updated.contractor._id,
-    `${req.user.company || req.user.name} أكّد طلبك (${updated.itemName}). التسليم المتوقع: ${formatCairoDateTime(updated.expectedDelivery)}. بيانات الدفع ورقم المورد ظاهرين في تفاصيل الطلب.`,
+    `${req.user.company || req.user.name} أكّد طلبك (${updated.itemName}). التسليم المتوقع: ${formatCairoDateTime(updated.expectedDelivery)}. بيانات الدفع ورقم المورد ظاهرين في تفاصيل الطلب. وقت الاستلام هتحتاج كود التسليم اللي مع السواق.`,
     `/orders/${updated._id}`
   );
 
@@ -168,7 +200,7 @@ export async function confirmDelivery(req, res) {
     });
     throw badRequest(Object.values(fields)[0], { fields });
   }
-  const { driverName, deliveryNote } = parsed.data;
+  const { driverName, deliveryNote, deliveryPin, lat, lng, accuracy } = parsed.data;
   const deliveredQuantity = roundQuantity(parsed.data.deliveredQuantity);
 
   if (deliveredQuantity > order.quantity) {
@@ -181,6 +213,47 @@ export async function confirmDelivery(req, res) {
   const photoFile = req.files?.photo?.[0];
   if (!signatureFile) {
     throw badRequest('توقيع السواق مطلوب.', { fields: { signature: 'خلّي السواق يوقّع.' } });
+  }
+
+  // A shortage changes the invoice, so it needs photo evidence.
+  const hasShortage = deliveredQuantity < order.quantity;
+  if (hasShortage && !photoFile) {
+    throw badRequest('في حالة العجز لازم تصوّر البون أو الحمولة.', {
+      fields: { photo: 'صوّر البون أو الحمولة عشان العجز يتثبت.' }
+    });
+  }
+
+  // Delivery PIN: proves the driver came from this supplier.
+  if (!order.deliveryPin) {
+    throw conflict('كود التسليم لسه مطلعش. اطلب من المورد يفتح الطلب من حسابه عشان الكود يظهرله.');
+  }
+  if (order.deliveryPinFailures >= MAX_PIN_FAILURES) {
+    throw new AppError(423, 'الكود اتقفل بعد محاولات غلط كتير. اطلب من المورد يطلّع كود جديد من صفحة الطلب.', 'PIN_LOCKED', {
+      fields: { deliveryPin: 'الكود اتقفل. المورد لازم يطلّع كود جديد.' }
+    });
+  }
+  if (!samePin(deliveryPin, order.deliveryPin)) {
+    const bumped = await Order.findOneAndUpdate(
+      { _id: order._id, status: 'confirmed' },
+      { $inc: { deliveryPinFailures: 1 } },
+      { new: true }
+    );
+    const failures = bumped?.deliveryPinFailures ?? MAX_PIN_FAILURES;
+    if (failures >= MAX_PIN_FAILURES) {
+      const contractorName = req.user.company || req.user.name;
+      await notifyUser(
+        order.supplier,
+        `🔒 كود التسليم لطلب ${order.itemName} اتقفل بعد ${MAX_PIN_FAILURES} محاولات غلط من ${contractorName}. افتح الطلب وطلّع كود جديد وابعته للسواق.`,
+        `/orders/${order._id}`
+      );
+      await notifyAdmins(
+        `🔒 كود التسليم لطلب ${order.itemName} (المقاول ${contractorName}) اتقفل بعد ${MAX_PIN_FAILURES} محاولات غلط.`,
+        `/orders/${order._id}`
+      );
+    }
+    const left = Math.max(0, MAX_PIN_FAILURES - failures);
+    const message = left > 0 ? `كود التسليم غلط. فاضلك ${left} محاولات.` : 'كود التسليم غلط والكود اتقفل. اطلب من المورد كود جديد.';
+    throw badRequest(message, { fields: { deliveryPin: message } });
   }
 
   const signature = await processSignature(signatureFile);
@@ -217,7 +290,6 @@ export async function confirmDelivery(req, res) {
 
   // Server-side invoice: finalInvoice = unitPrice × deliveredQuantity.
   const finalInvoice = lineTotal(order.unitPrice, deliveredQuantity);
-  const hasShortage = deliveredQuantity < order.quantity;
   const shortageQuantity = hasShortage ? roundQuantity(order.quantity - deliveredQuantity) : 0;
   const shortageAmount = hasShortage ? roundMoney(order.originalTotal - finalInvoice) : 0;
 
@@ -234,6 +306,34 @@ export async function confirmDelivery(req, res) {
     shortageAmount
   };
   if (photoDoc) completion.driverPhotoId = photoDoc._id;
+
+  // Where the device was at confirmation, compared with the order's delivery point.
+  const check = {
+    pinVerified: true,
+    locationMissing: true,
+    farFromSite: false,
+    ip: String(req.ip || '').slice(0, 64),
+    userAgent: String(req.get('user-agent') || '').slice(0, 300)
+  };
+  const site = fromPoint(order.deliveryLocation);
+  if (lat !== undefined && lng !== undefined) {
+    check.location = toPoint({ lat, lng });
+    check.locationMissing = false;
+    if (accuracy !== undefined) check.accuracyM = Math.round(accuracy);
+    if (site) {
+      const km = haversineKm(site, { lat, lng });
+      check.distanceKm = roundKm(km);
+      check.farFromSite = km - (accuracy || 0) / 1000 > FAR_FROM_SITE_KM;
+    }
+  }
+  completion.deliveryCheck = check;
+
+  // Tamper seal over the final record and the exact image bytes.
+  completion.deliverySealVersion = SEAL_VERSION;
+  completion.deliverySeal = computeSeal(
+    { ...order.toObject(), ...completion },
+    { signature: signature.data, photo: photo ? photo.data : null }
+  );
 
   const updated = await Order.findOneAndUpdate(
     { _id: order._id, contractor: req.user._id, status: 'confirmed' },
@@ -261,7 +361,14 @@ export async function confirmDelivery(req, res) {
       `⚠️ طلب اتسلم بعجز: ${updated.itemName} — المقاول ${contractorLabel} والمورد ${supplierLabel}. المطلوب ${formatQuantity(updated.quantity)} والمستلم ${formatQuantity(deliveredQuantity)} ${updated.unit}. الفاتورة الأصلية ${formatEGP(updated.originalTotal)} والنهائية ${formatEGP(finalInvoice)}.`,
       '/admin/shortages'
     );
-  } else {
+  }
+  if (check.farFromSite) {
+    await notifyAdmins(
+      `📍 تأكيد استلام بعيد عن موقع المشروع: طلب ${updated.itemName} (المقاول ${contractorLabel} والمورد ${supplierLabel}) اتأكد على بعد ${formatQuantity(check.distanceKm)} كم من عنوان التسليم.`,
+      link
+    );
+  }
+  if (!hasShortage) {
     await notifyUser(
       updated.supplier._id,
       `✅ تم استلام طلب ${updated.itemName} كامل (${formatQuantity(deliveredQuantity)} ${updated.unit}) وتوقيع السواق ${driverName}. الفاتورة النهائية: ${formatEGP(finalInvoice)}.`,
@@ -291,4 +398,23 @@ export async function contractorSummary(req, res) {
     if (row._id === 'completed') completedValue = row.value;
   });
   res.json({ orders, completedValue });
+}
+
+/** Admin: recompute the tamper seal of a delivered order. */
+export async function verifyDeliverySeal(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw notFound('الطلب مش موجود.');
+  const order = await Order.findById(req.params.id);
+  if (!order) throw notFound('الطلب مش موجود.');
+  if (order.status !== 'completed') throw conflict('الطلب لسه متسلمش.');
+  if (!order.deliverySeal) {
+    return res.json({ sealed: false, valid: null, checkedAt: new Date() });
+  }
+  const ids = [order.driverSignatureId, order.driverPhotoId].filter(Boolean);
+  const uploads = await Upload.find({ _id: { $in: ids } }).select('+data');
+  const byId = new Map(uploads.map((u) => [u._id.toString(), u.data]));
+  const signature = order.driverSignatureId ? byId.get(order.driverSignatureId.toString()) : null;
+  const photo = order.driverPhotoId ? byId.get(order.driverPhotoId.toString()) : null;
+  const missingImage = (order.driverSignatureId && !signature) || (order.driverPhotoId && !photo);
+  const valid = !missingImage && verifySeal(order, { signature, photo });
+  res.json({ sealed: true, valid, checkedAt: new Date() });
 }

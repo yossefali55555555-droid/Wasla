@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { env } from '../config/env.js';
 import { connectDB } from '../config/db.js';
+import { generateDeliveryPin } from './deliverySeal.js';
 import { User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit } from '../models/index.js';
 import { SEED_CATALOG } from './seedData.js';
 
@@ -88,6 +89,14 @@ export async function syncAllIndexes() {
   }
 }
 
+/** Confirmed orders from before delivery PINs existed get one. */
+export async function backfillDeliveryPins() {
+  const orders = await Order.find({ status: 'confirmed', deliveryPin: { $exists: false } }).select('_id').limit(500).lean();
+  for (const { _id } of orders) {
+    await Order.updateOne({ _id, deliveryPin: { $exists: false } }, { $set: { deliveryPin: generateDeliveryPin(), deliveryPinFailures: 0 } });
+  }
+}
+
 // Runs once per serverless instance: make sure indexes (incl. 2dsphere) exist,
 // the admin exists, and the catalog is not empty on a brand-new database.
 const globalKey = '__waslaBootstrap';
@@ -98,6 +107,7 @@ export function ensureBootstrapped() {
       await connectDB();
       await syncAllIndexes();
       await ensureAdmin();
+      await backfillDeliveryPins();
       const categoryCount = await Category.estimatedDocumentCount();
       if (categoryCount === 0) {
         await seedCatalog();

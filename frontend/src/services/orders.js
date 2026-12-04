@@ -8,5 +8,7 @@ export const orderService = {
   reject: (id, reason) => api.post(`/orders/${id}/reject`, { reason }).then((d) => d.order),
   /** formData: driverName, deliveredQuantity, deliveryNote, signature (PNG blob), photo (optional) */
   deliver: (id, formData) => api.upload(`/orders/${id}/deliver`, formData).then((d) => d.order),
+  regeneratePin: (id) => api.post(`/orders/${id}/pin`, {}).then((d) => d.order),
+  verifySeal: (id) => api.get(`/admin/orders/${id}/seal`),
   contractorSummary: () => api.get('/contractor/summary')
 };

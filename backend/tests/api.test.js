@@ -345,6 +345,11 @@ test('only pending → confirmed is allowed and payment info appears after confi
   assert.equal(order.supplier.accountNumber, supplierData.accountNumber);
   assert.equal(order.supplier.phone, supplierData.phone);
   assert.equal(new Date(order.expectedDelivery).getTime(), expected.getTime());
+  assert.equal(order.deliveryPin, null, 'contractor never sees the delivery PIN');
+
+  res = await ctx.supplier.get(`/api/orders/${ctx.orderId}`);
+  assert.match(res.body.order.deliveryPin, /^\d{4}$/, 'supplier sees the PIN');
+  ctx.pin = res.body.order.deliveryPin;
 
   res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/reject`, {});
   assert.equal(res.status, 409, 'cannot reject a confirmed order');
@@ -355,7 +360,8 @@ test('delivery confirmation validates the signature and uploads', async () => {
     .post(`/api/orders/${ctx.orderId}/deliver`)
     .set('X-CSRF-Token', ctx.contractor.csrf)
     .field('driverName', 'سيد السواق')
-    .field('deliveredQuantity', '7')
+    .field('deliveryPin', ctx.pin)
+    .field('deliveredQuantity', '10')
     .attach('signature', await blankSignature(), { filename: 'signature.png', contentType: 'image/png' });
   assert.equal(res.status, 400);
   assert.equal(res.body.error.code, 'EMPTY_SIGNATURE');
@@ -364,6 +370,7 @@ test('delivery confirmation validates the signature and uploads', async () => {
     .post(`/api/orders/${ctx.orderId}/deliver`)
     .set('X-CSRF-Token', ctx.contractor.csrf)
     .field('driverName', 'سيد السواق')
+    .field('deliveryPin', ctx.pin)
     .field('deliveredQuantity', '7');
   assert.equal(res.status, 400, 'signature required');
 
@@ -371,6 +378,7 @@ test('delivery confirmation validates the signature and uploads', async () => {
     .post(`/api/orders/${ctx.orderId}/deliver`)
     .set('X-CSRF-Token', ctx.contractor.csrf)
     .field('driverName', 'سيد السواق')
+    .field('deliveryPin', ctx.pin)
     .field('deliveredQuantity', '11')
     .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
   assert.equal(res.status, 400, 'cannot receive more than ordered');
@@ -379,6 +387,7 @@ test('delivery confirmation validates the signature and uploads', async () => {
     .post(`/api/orders/${ctx.orderId}/deliver`)
     .set('X-CSRF-Token', ctx.contractor.csrf)
     .field('driverName', 'سيد السواق')
+    .field('deliveryPin', ctx.pin)
     .field('deliveredQuantity', '7')
     .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' })
     .attach('photo', Buffer.from('MZ-not-an-image-at-all-really'), { filename: 'evil.jpg', contentType: 'image/jpeg' });
@@ -395,13 +404,61 @@ test('delivery confirmation validates the signature and uploads', async () => {
   assert.equal(await models.Upload.countDocuments({ order: ctx.orderId }), 0, 'no orphan uploads after failures');
 });
 
+test('delivery PIN: wrong codes are counted, locked after 5, and the supplier can issue a new one', async () => {
+  const wrong = ctx.pin === '0000' ? '1111' : '0000';
+  const attempt = async (pin) =>
+    ctx.contractor.agent
+      .post(`/api/orders/${ctx.orderId}/deliver`)
+      .set('X-CSRF-Token', ctx.contractor.csrf)
+      .field('driverName', 'سيد السواق')
+      .field('deliveryPin', pin)
+      .field('deliveredQuantity', '10')
+      .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+
+  let res = await attempt('12');
+  assert.equal(res.status, 400, 'PIN must be 4 digits');
+  for (let i = 1; i <= 5; i += 1) {
+    res = await attempt(wrong);
+    assert.equal(res.status, 400);
+  }
+  assert.match(res.body.error.message, /اتقفل/);
+  res = await attempt(ctx.pin);
+  assert.equal(res.status, 423, 'even the right PIN is refused once locked');
+  assert.ok(await models.Notification.findOne({ user: ctx.supplierId, message: /اتقفل/ }), 'supplier told about the lock');
+
+  res = await ctx.contractor.post(`/api/orders/${ctx.orderId}/pin`, {});
+  assert.equal(res.status, 403, 'contractor cannot issue a PIN');
+  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/pin`, {});
+  assert.equal(res.status, 200);
+  assert.equal(res.body.order.deliveryPinLocked, false);
+  ctx.pin = res.body.order.deliveryPin;
+  assert.match(ctx.pin, /^\d{4}$/);
+
+  // Arabic-Indic digits are accepted for the code
+  const arabic = ctx.pin.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+  res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد السواق')
+    .field('deliveryPin', arabic)
+    .field('deliveredQuantity', '7')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(res.status, 400, 'right PIN, but a shortage without a photo');
+  assert.ok(res.body.error.details.fields.photo, 'shortage requires a photo');
+  assert.equal(await models.Upload.countDocuments({ order: ctx.orderId }), 0);
+});
+
 test('shortage delivery: server computes the adjusted invoice and notifies supplier + all admins', async () => {
   const res = await ctx.contractor.agent
     .post(`/api/orders/${ctx.orderId}/deliver`)
     .set('X-CSRF-Token', ctx.contractor.csrf)
     .field('driverName', 'سيد السواق')
+    .field('deliveryPin', ctx.pin)
     .field('deliveredQuantity', '7')
     .field('deliveryNote', 'كرتونة ناقصة')
+    .field('lat', '30.087')
+    .field('lng', '31.24')
+    .field('accuracy', '20')
     .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' })
     .attach('photo', await photoImage(), { filename: 'goods.jpg', contentType: 'image/jpeg' });
   assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -416,6 +473,14 @@ test('shortage delivery: server computes the adjusted invoice and notifies suppl
   assert.equal(order.driverName, 'سيد السواق');
   assert.ok(order.driverSignatureId);
   assert.ok(order.driverPhotoId);
+  assert.equal(order.sealed, true);
+  assert.equal(order.deliveryPin, null);
+  assert.equal(order.deliveryCheck.pinVerified, true);
+  assert.equal(order.deliveryCheck.locationMissing, false);
+  assert.ok(order.deliveryCheck.distanceKm > 2.5 && order.deliveryCheck.distanceKm < 3.5, String(order.deliveryCheck.distanceKm));
+  assert.equal(order.deliveryCheck.farFromSite, true);
+  assert.equal(order.deliveryCheck.ip, undefined, 'IP is admin-only');
+  assert.ok(await models.Notification.findOne({ message: /بعيد عن موقع المشروع/ }), 'admins told about a far confirmation');
   ctx.signatureId = order.driverSignatureId;
   ctx.photoId = order.driverPhotoId;
 
@@ -441,9 +506,34 @@ test('shortage delivery: server computes the adjusted invoice and notifies suppl
     .post(`/api/orders/${ctx.orderId}/deliver`)
     .set('X-CSRF-Token', ctx.contractor.csrf)
     .field('driverName', 'سيد السواق')
+    .field('deliveryPin', ctx.pin)
     .field('deliveredQuantity', '7')
     .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
   assert.equal(again.status, 409, 'cannot complete twice');
+});
+
+test('delivery seal: valid as stored, broken by any later edit', async () => {
+  let res = await ctx.contractor.get(`/api/admin/orders/${ctx.orderId}/seal`);
+  assert.equal(res.status, 403, 'admin only');
+  res = await ctx.admin.get(`/api/admin/orders/${ctx.orderId}/seal`);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual([res.body.sealed, res.body.valid], [true, true]);
+
+  await models.Order.updateOne({ _id: ctx.orderId }, { $set: { deliveredQuantity: 10, finalInvoice: 15000 } });
+  res = await ctx.admin.get(`/api/admin/orders/${ctx.orderId}/seal`);
+  assert.equal(res.body.valid, false, 'edited quantity is detected');
+  await models.Order.updateOne({ _id: ctx.orderId }, { $set: { deliveredQuantity: 7, finalInvoice: 10500 } });
+  res = await ctx.admin.get(`/api/admin/orders/${ctx.orderId}/seal`);
+  assert.equal(res.body.valid, true, 'restoring the data restores the seal');
+
+  const sig = await models.Upload.findById(ctx.signatureId).select('+data');
+  const original = Buffer.from(sig.data);
+  const changed = Buffer.from(original);
+  changed[changed.length - 20] ^= 0xff;
+  await models.Upload.updateOne({ _id: ctx.signatureId }, { $set: { data: changed } });
+  res = await ctx.admin.get(`/api/admin/orders/${ctx.orderId}/seal`);
+  assert.equal(res.body.valid, false, 'swapped signature image is detected');
+  await models.Upload.updateOne({ _id: ctx.signatureId }, { $set: { data: original } });
 });
 
 test('uploads are private and authorized per order', async () => {

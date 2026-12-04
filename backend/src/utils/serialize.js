@@ -100,6 +100,21 @@ export function serializeOrder(order, viewer) {
     deliveredQuantity: order.deliveredQuantity ?? null,
     deliveryNote: order.deliveryNote || '',
     deliveredAt: order.deliveredAt || null,
+    // PIN only for the supplier (to hand to the driver) and admins, never the contractor.
+    deliveryPin: (isSupplier || isAdmin) && order.status === 'confirmed' ? order.deliveryPin || null : null,
+    deliveryPinLocked: order.status === 'confirmed' && (order.deliveryPinFailures || 0) >= 5,
+    deliveryCheck: order.deliveryCheck && order.status === 'completed'
+      ? {
+          location: fromPoint(order.deliveryCheck.location),
+          accuracyM: order.deliveryCheck.accuracyM ?? null,
+          distanceKm: order.deliveryCheck.distanceKm ?? null,
+          farFromSite: Boolean(order.deliveryCheck.farFromSite),
+          locationMissing: Boolean(order.deliveryCheck.locationMissing),
+          pinVerified: Boolean(order.deliveryCheck.pinVerified),
+          ...(isAdmin ? { ip: order.deliveryCheck.ip || '', userAgent: order.deliveryCheck.userAgent || '' } : {})
+        }
+      : null,
+    sealed: Boolean(order.deliverySeal),
     finalInvoice: order.finalInvoice ?? null,
     hasShortage: Boolean(order.hasShortage),
     shortageQuantity: order.shortageQuantity || 0,

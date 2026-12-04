@@ -163,6 +163,13 @@ export const orderRejectSchema = z.object({
   reason: optionalText(300, 'سبب الرفض طويل زيادة.')
 });
 
+const optionalCoord = (min, max) =>
+  z
+    .string()
+    .optional()
+    .transform((value) => (value === undefined || value.trim() === '' ? undefined : Number(value)))
+    .refine((value) => value === undefined || (Number.isFinite(value) && value >= min && value <= max), 'الموقع مش صحيح.');
+
 // Multipart text fields always arrive as strings.
 export const deliveryFieldsSchema = z.object({
   driverName: trimmed(2, 100, 'اكتب اسم السواق.', 'اسم السواق طويل زيادة.'),
@@ -174,7 +181,21 @@ export const deliveryFieldsSchema = z.object({
     .refine((value) => Number.isFinite(value), 'الكمية المستلمة لازم تكون رقم.')
     .refine((value) => value >= 0, 'الكمية المستلمة مينفعش تكون بالسالب.')
     .transform((value) => Math.round(value * 1000) / 1000),
-  deliveryNote: optionalText(500, 'الملاحظة طويلة زيادة.')
+  deliveryNote: optionalText(500, 'الملاحظة طويلة زيادة.'),
+  // Accepts Arabic-Indic digits too (٠١٢٣ / ۰۱۲۳).
+  deliveryPin: z
+    .string({ required_error: 'اكتب كود التسليم اللي مع السواق.' })
+    .transform((value) =>
+      value
+        .trim()
+        .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    )
+    .refine((value) => /^\d{4}$/.test(value), 'كود التسليم ٤ أرقام.'),
+  // Optional device location (the browser may refuse); multipart → strings.
+  lat: optionalCoord(-90, 90),
+  lng: optionalCoord(-180, 180),
+  accuracy: optionalCoord(0, 100000)
 });
 
 export const ordersQuerySchema = z.object({

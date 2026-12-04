@@ -43,6 +43,11 @@ const orderSchema = new mongoose.Schema(
     rejectedAt: { type: Date },
     rejectionReason: { type: String, trim: true, maxlength: 300, default: '' },
 
+    // Delivery PIN: generated when the supplier confirms, handed to the driver,
+    // typed by the contractor on site. Proves the driver came from this supplier.
+    deliveryPin: { type: String, match: /^\d{4}$/ },
+    deliveryPinFailures: { type: Number, default: 0, min: 0 },
+
     // On-site delivery confirmation (contractor device, driver present)
     driverName: { type: String, trim: true, maxlength: 100 },
     driverPhotoId: { type: mongoose.Schema.Types.ObjectId, ref: 'Upload' },
@@ -50,6 +55,22 @@ const orderSchema = new mongoose.Schema(
     deliveredQuantity: { type: Number, min: 0 },
     deliveryNote: { type: String, trim: true, maxlength: 500, default: '' },
     deliveredAt: { type: Date },
+
+    // Where the contractor's device was when delivery was confirmed (from the browser,
+    // may be missing if the user refused location access) and its distance to the site.
+    deliveryCheck: {
+      location: { type: pointSchema, default: undefined },
+      accuracyM: { type: Number, min: 0 },
+      distanceKm: { type: Number, min: 0 },
+      farFromSite: { type: Boolean, default: false },
+      locationMissing: { type: Boolean, default: false },
+      pinVerified: { type: Boolean, default: false },
+      ip: { type: String, trim: true, maxlength: 64 },
+      userAgent: { type: String, trim: true, maxlength: 300 }
+    },
+    // Tamper seal: HMAC-SHA256 over the delivery record and the image bytes.
+    deliverySeal: { type: String, match: /^[a-f0-9]{64}$/ },
+    deliverySealVersion: { type: Number },
 
     // Final invoice = unitPrice × deliveredQuantity (server-computed only).
     finalInvoice: { type: Number, min: 0 },
