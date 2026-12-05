@@ -134,6 +134,22 @@ export const offerPriceSchema = z.object({
   note: optionalText(200, 'الملاحظة طويلة زيادة.')
 });
 
+export const bulkPriceSchema = z.object({
+  changes: z
+    .array(z.object({ id: objectId('العرض مش صحيح.'), price }))
+    .min(1, 'غيّر سعر عرض واحد على الأقل.')
+    .max(200, 'أقصى ٢٠٠ عرض مرة واحدة.'),
+  note: optionalText(200, 'الملاحظة طويلة زيادة.')
+});
+
+export const cancelOrderSchema = z.object({ reason: optionalText(300, 'السبب طويل زيادة.') });
+
+export const siteSchema = z.object({
+  name: trimmed(2, 60, 'اسم الموقع لازم يكون حرفين على الأقل.', 'اسم الموقع طويل زيادة.'),
+  address: optionalText(300, 'العنوان طويل زيادة.'),
+  location: latLng
+});
+
 export const priceDecisionSchema = z.object({
   decision: z.enum(['approve', 'reject'], { errorMap: () => ({ message: 'القرار لازم يكون موافقة أو رفض.' }) }),
   reason: optionalText(200, 'السبب طويل زيادة.')

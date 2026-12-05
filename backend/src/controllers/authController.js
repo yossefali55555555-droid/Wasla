@@ -3,7 +3,7 @@ import { User } from '../models/index.js';
 import { BCRYPT_ROUNDS } from '../services/bootstrapService.js';
 import { notifyAdmins } from '../services/notificationService.js';
 import { issueCsrfToken, rotateCsrfToken } from '../middleware/csrf.js';
-import { AppError, badRequest } from '../utils/AppError.js';
+import { AppError, badRequest, notFound } from '../utils/AppError.js';
 import { toPoint } from '../utils/geo.js';
 import { SESSION_COOKIE_NAME } from '../config/session.js';
 import { env } from '../config/env.js';
@@ -144,6 +144,35 @@ export async function updateProfile(req, res) {
   if (data.location) user.location = toPoint(data.location);
   if (typeof data.emailNotifications === 'boolean') user.emailNotifications = data.emailNotifications;
 
+  await user.save();
+  res.json({ user: user.toPublicJSON() });
+}
+
+/** Contractor saved sites: add, edit, remove. Each returns the updated user. */
+export async function addSite(req, res) {
+  const user = await User.findById(req.user._id);
+  if ((user.sites || []).length >= 20) throw badRequest('أقصى عدد مواقع ٢٠. امسح موقع قديم الأول.');
+  user.sites.push({ name: req.body.name, address: req.body.address || '', location: toPoint(req.body.location) });
+  await user.save();
+  res.status(201).json({ user: user.toPublicJSON() });
+}
+
+export async function updateSite(req, res) {
+  const user = await User.findById(req.user._id);
+  const site = user.sites.id(req.params.siteId);
+  if (!site) throw notFound('الموقع مش موجود.');
+  site.name = req.body.name;
+  site.address = req.body.address || '';
+  site.location = toPoint(req.body.location);
+  await user.save();
+  res.json({ user: user.toPublicJSON() });
+}
+
+export async function deleteSite(req, res) {
+  const user = await User.findById(req.user._id);
+  const site = user.sites.id(req.params.siteId);
+  if (!site) throw notFound('الموقع مش موجود.');
+  site.deleteOne();
   await user.save();
   res.json({ user: user.toPublicJSON() });
 }

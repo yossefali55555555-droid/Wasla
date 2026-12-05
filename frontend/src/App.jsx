@@ -22,6 +22,7 @@ import InvoicePage from './pages/shared/InvoicePage.jsx';
 
 import SupplierDashboard from './pages/supplier/SupplierDashboard.jsx';
 import SupplierOffers from './pages/supplier/SupplierOffers.jsx';
+import SupplierPrices from './pages/supplier/SupplierPrices.jsx';
 import SupplierOrders from './pages/supplier/SupplierOrders.jsx';
 
 import AdminLayout from './pages/admin/AdminLayout.jsx';
@@ -73,6 +74,7 @@ export default function App() {
                     <Route element={<ProtectedRoute roles={['supplier']} />}>
                       <Route path="supplier" element={<SupplierDashboard />} />
                       <Route path="supplier/offers" element={<SupplierOffers />} />
+                      <Route path="supplier/prices" element={<SupplierPrices />} />
                       <Route path="supplier/orders" element={<SupplierOrders />} />
                     </Route>
 

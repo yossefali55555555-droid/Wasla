@@ -21,6 +21,7 @@ const NAV_BY_ROLE = {
   supplier: [
     { to: '/supplier', label: 'الرئيسية', end: true },
     { to: '/supplier/offers', label: 'عروضي' },
+    { to: '/supplier/prices', label: 'الأسعار' },
     { to: '/supplier/orders', label: 'الطلبات' },
     { to: '/profile', label: 'حسابي' }
   ],

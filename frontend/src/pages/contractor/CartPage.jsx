@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Modal from '../../components/common/Modal.jsx';
+import SiteSelector from '../../components/orders/SiteSelector.jsx';
 import MapPicker from '../../components/maps/MapPicker.jsx';
 import QuantityStepper from '../../components/orders/QuantityStepper.jsx';
 import { Spinner, FieldError } from '../../components/common/Feedback.jsx';
@@ -175,6 +176,16 @@ function CheckoutModal({ group, onClose }) {
             placeholder="مثلًا: التسليم الصبح بدري، الدور الأرضي"
           />
         </div>
+
+        <SiteSelector
+          idPrefix="cart-site"
+          location={location}
+          address={address}
+          onPick={({ location: loc, address: addr }) => {
+            setLocation(loc);
+            if (addr) setAddress(addr);
+          }}
+        />
 
         <MapPicker
           ref={mapRef}

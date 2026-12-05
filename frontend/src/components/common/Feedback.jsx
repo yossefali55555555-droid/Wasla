@@ -52,7 +52,8 @@ export function ErrorState({ error, onRetry }) {
   );
 }
 
-export function OrderStatus({ status }) {
+export function OrderStatus({ status, cancelled = false }) {
+  if (status === 'rejected' && cancelled) return <span className="status status-rejected">ملغي</span>;
   return <span className={`status status-${status}`}>{ORDER_STATUS_LABELS[status] || status}</span>;
 }
 

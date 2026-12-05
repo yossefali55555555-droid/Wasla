@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useToast } from '../../context/ToastContext.jsx';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCart } from '../../context/CartContext.jsx';
+import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -27,6 +29,11 @@ export default function OrderDetailsPage() {
   const toast = useToast();
   const [pinBusy, setPinBusy] = useState(false);
   const [seal, setSeal] = useState({ busy: false, result: null });
+  const cart = useCart();
+  const navigate = useNavigate();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [reordering, setReordering] = useState(false);
   useDocumentTitle(order ? `طلب ${order.itemName}` : 'تفاصيل الطلب');
 
   if (loading && !order) return <Loading />;
@@ -71,6 +78,40 @@ export default function OrderDetailsPage() {
     }
   };
 
+  const cancelOrder = async () => {
+    try {
+      setData(await orderService.cancel(order.id, cancelReason.trim()));
+      setCancelOpen(false);
+      toast.success('الطلب اتلغى وبلّغنا المورد.');
+    } catch (err) {
+      toast.error(err.message);
+      setCancelOpen(false);
+      reload();
+    }
+  };
+
+  const orderAgain = async () => {
+    setReordering(true);
+    try {
+      const { available, unavailable } = await orderService.reorder(order.id);
+      available.forEach(({ offer, quantity }) => cart.add(offer, quantity));
+      const changed = available.filter((a) => a.offer.price !== a.oldPrice).length;
+      if (!available.length) {
+        toast.error('المنتجات دي مبقتش متاحة عند المورد ده. دوّر عليها في العروض.');
+        return;
+      }
+      toast.success(
+        `اتضاف ${available.length.toLocaleString('ar-EG')} منتج للسلة بنفس الكميات${changed ? '، وفيه أسعار اتغيرت من الطلب القديم' : ''}.` +
+          (unavailable.length ? ` مش متاح دلوقتي: ${unavailable.join('، ')}.` : '')
+      );
+      navigate('/contractor/cart');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setReordering(false);
+    }
+  };
+
   const check = order.deliveryCheck;
   const multi = (order.items?.length || 0) > 1;
 
@@ -86,14 +127,39 @@ export default function OrderDetailsPage() {
           </p>
         </div>
         <div className="row" style={{ alignItems: 'center', gap: '10px' }}>
+          {isContractor && order.status === 'pending' ? (
+            <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setCancelOpen(true)} data-testid="cancel-order">
+              الغي الطلب
+            </button>
+          ) : null}
+          {isContractor && order.status !== 'pending' && cart.enabled ? (
+            <button type="button" className="btn btn-outline btn-sm" onClick={orderAgain} disabled={reordering} data-testid="order-again">
+              {reordering ? <Spinner small /> : <Icon name="refresh" size={16} />} اطلبه تاني
+            </button>
+          ) : null}
           {order.status === 'confirmed' || order.status === 'completed' ? (
             <Link to={`/orders/${order.id}/invoice`} className="btn btn-outline btn-sm" data-testid="open-invoice">
               <Icon name="receipt" size={16} /> {order.status === 'completed' ? 'الفاتورة PDF' : 'الفاتورة المبدئية'}
             </Link>
           ) : null}
-          <OrderStatus status={order.status} />
+          <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
         </div>
       </div>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="تلغي الطلب؟"
+        danger
+        confirmLabel="أيوه، الغيه"
+        onClose={() => setCancelOpen(false)}
+        onConfirm={cancelOrder}
+      >
+        <p>المورد لسه ما أكدش الطلب، فتقدر تلغيه. هنبلّغ المورد إن الطلب اتلغى.</p>
+        <div className="field mb-0">
+          <label htmlFor="cancel-reason">السبب (اختياري، بيوصل للمورد)</label>
+          <input id="cancel-reason" className="input" maxLength={300} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+        </div>
+      </ConfirmDialog>
 
       {/* Supplier actions on a pending order */}
       {isSupplier && order.status === 'pending' ? (

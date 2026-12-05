@@ -18,7 +18,7 @@ export default function OrderCard({ order, viewerRole, actions }) {
             {multi ? `${formatQty(order.items.length)} منتجات` : `${order.categoryName}، فئة ${order.classType}`}، طلب رقم {order.id.slice(-6)}
           </span>
         </div>
-        <OrderStatus status={order.status} />
+        <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
       </div>
 
       <dl className="kv">

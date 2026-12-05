@@ -59,6 +59,18 @@ const userSchema = new mongoose.Schema(
       medianResponseHours: { type: Number, min: 0 },
       computedAt: { type: Date }
     },
+    // Contractors: saved project sites to deliver to (max 20).
+    sites: {
+      type: [
+        new mongoose.Schema({
+          name: { type: String, required: true, trim: true, maxlength: 60 },
+          address: { type: String, trim: true, maxlength: 300, default: '' },
+          location: { type: pointSchema, required: true }
+        })
+      ],
+      default: [],
+      validate: [(v) => v.length <= 20, 'أقصى عدد مواقع ٢٠.']
+    },
     // Bumped when the password is reset: every older session is signed out.
     sessionVersion: { type: Number, default: 0 },
     // Notifications by email (when email sending is set up). Users can turn it off.
@@ -89,6 +101,15 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     accountNumber: this.accountNumber,
     address: this.address,
     emailNotifications: this.emailNotifications !== false,
+    sites:
+      this.role === 'contractor'
+        ? (this.sites || []).map((site) => ({
+            id: site._id.toString(),
+            name: site.name,
+            address: site.address || '',
+            location: { lat: site.location.coordinates[1], lng: site.location.coordinates[0] }
+          }))
+        : undefined,
     rating:
       this.role === 'supplier' && this.rating && this.rating.computedAt
         ? {

@@ -36,7 +36,10 @@ import {
   pushSubscribeSchema,
   pushUnsubscribeSchema,
   offerPriceSchema,
-  priceDecisionSchema
+  priceDecisionSchema,
+  bulkPriceSchema,
+  cancelOrderSchema,
+  siteSchema
 } from '../validators/schemas.js';
 
 const router = Router();
@@ -61,6 +64,9 @@ router.get('/push/public-key', h(push.publicKey));
 router.post('/push/subscribe', ...approved, sensitiveLimiter, validate(pushSubscribeSchema), h(push.subscribe));
 router.post('/push/unsubscribe', requireAuth, validate(pushUnsubscribeSchema), h(push.unsubscribe));
 router.put('/auth/profile', ...approved, sensitiveLimiter, validate(profileSchema), h(auth.updateProfile));
+router.post('/auth/sites', ...contractor, validate(siteSchema), h(auth.addSite));
+router.put('/auth/sites/:siteId', ...contractor, validate(siteSchema), h(auth.updateSite));
+router.delete('/auth/sites/:siteId', ...contractor, h(auth.deleteSite));
 
 // ── Catalog (read-only for every approved user) ────────
 router.get('/catalog/categories', ...approved, h(catalog.listCategories));
@@ -72,6 +78,7 @@ router.get('/offers/mine', ...supplier, h(offers.listMyOffers));
 router.get('/supplier/summary', ...supplier, h(offers.supplierSummary));
 router.post('/offers', ...supplier, sensitiveLimiter, validate(offerCreateSchema), h(offers.createOffer));
 router.patch('/offers/:id/active', ...supplier, validate(offerActiveSchema), h(offers.setOfferActive));
+router.patch('/offers/prices', ...supplier, sensitiveLimiter, validate(bulkPriceSchema), h(offers.bulkPriceChange));
 router.patch('/offers/:id/price', ...supplier, sensitiveLimiter, validate(offerPriceSchema), h(offers.requestPriceChange));
 router.delete('/offers/:id/price', ...supplier, h(offers.cancelPriceChange));
 router.delete('/offers/:id', ...supplier, h(offers.deleteOffer));
@@ -83,6 +90,8 @@ router.post('/orders', ...contractor, sensitiveLimiter, validate(orderCreateSche
 router.get('/orders/:id', ...approved, h(orders.getOrder));
 router.post('/orders/:id/confirm', ...supplier, sensitiveLimiter, validate(orderConfirmSchema), h(orders.confirmOrder));
 router.post('/orders/:id/reject', ...supplier, sensitiveLimiter, validate(orderRejectSchema), h(orders.rejectOrder));
+router.post('/orders/:id/cancel', ...contractor, validate(cancelOrderSchema), h(orders.cancelOrder));
+router.get('/orders/:id/reorder', ...contractor, h(orders.reorderOptions));
 router.post('/orders/:id/deliver', ...contractor, uploadLimiter, parseDeliveryUpload, h(orders.confirmDelivery));
 router.post('/orders/:id/pin', ...supplier, sensitiveLimiter, h(orders.regenerateDeliveryPin));
 

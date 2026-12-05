@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -6,6 +6,8 @@ import MapPicker from '../../components/maps/MapPicker.jsx';
 import { Spinner, FieldError, AccountStatus } from '../../components/common/Feedback.jsx';
 import { ROLE_LABELS } from '../../utils/format.js';
 import { PushSettingsCard } from '../../components/common/PushNotifications.jsx';
+import Modal from '../../components/common/Modal.jsx';
+import { authService } from '../../services/auth.js';
 import Icon from '../../components/common/Icon.jsx';
 
 /** Profile for contractors and suppliers. Suppliers also manage location + payment info. */
@@ -162,6 +164,7 @@ export default function ProfilePage() {
       </form>
 
       <div className="stack mt-4">
+        {user.role === 'contractor' ? <SitesCard /> : null}
         <PushSettingsCard />
         <EmailNotificationsCard />
       </div>
@@ -210,5 +213,137 @@ function EmailNotificationsCard() {
         {busy ? <Spinner small /> : null} {on ? 'اقفلها' : 'فعّلها'}
       </button>
     </div>
+  );
+}
+
+/** Contractor's saved project sites: used to fill the delivery place in orders. */
+function SitesCard() {
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const mapRef = useRef(null);
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ name: '', address: '', location: null });
+  const [busy, setBusy] = useState(false);
+  const sites = user.sites || [];
+
+  const remove = async (site) => {
+    try {
+      setUser(await authService.deleteSite(site.id));
+      toast.success(`اتمسح «${site.name}».`);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    if (form.name.trim().length < 2 || !form.location) {
+      toast.error('اكتب اسم للموقع وحدد مكانه على الخريطة.');
+      return;
+    }
+    setBusy(true);
+    try {
+      setUser(
+        await authService.addSite({
+          name: form.name.trim(),
+          address: form.address.trim(),
+          location: { lat: form.location.lat, lng: form.location.lng }
+        })
+      );
+      setAdding(false);
+      setForm({ name: '', address: '', location: null });
+      toast.success('اتحفظ الموقع.');
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card" data-testid="sites-card">
+      <div className="row-between">
+        <h2 className="mb-0">
+          <Icon name="pin" size={20} /> مواقع مشاريعي
+        </h2>
+        {sites.length < 20 ? (
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} /> ضيف موقع
+          </button>
+        ) : null}
+      </div>
+      <p className="muted small">احفظ أماكن مشاريعك، وفي أي طلب اختار الموقع بدل ما تحدده على الخريطة كل مرة.</p>
+      {sites.length ? (
+        <ul className="sites-list">
+          {sites.map((site) => (
+            <li key={site.id}>
+              <span>
+                <strong>{site.name}</strong>
+                {site.address ? <span className="muted small"> ({site.address})</span> : null}
+              </span>
+              <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => remove(site)}>
+                امسح
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mb-0 small">لسه مفيش مواقع محفوظة.</p>
+      )}
+
+      {adding ? (
+        <Modal
+          open
+          size="lg"
+          title="موقع مشروع جديد"
+          onClose={busy ? undefined : () => setAdding(false)}
+          onOpened={() => mapRef.current?.invalidateSize()}
+          footer={
+            <>
+              <button type="button" className="btn btn-outline" onClick={() => setAdding(false)} disabled={busy}>
+                رجوع
+              </button>
+              <button type="submit" form="site-form" className="btn btn-primary" disabled={busy}>
+                {busy ? <Spinner small /> : null} احفظ الموقع
+              </button>
+            </>
+          }
+        >
+          <form id="site-form" className="form" onSubmit={save} noValidate>
+            <div className="field">
+              <label htmlFor="site-name">اسم الموقع</label>
+              <input
+                id="site-name"
+                className="input"
+                maxLength={60}
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                placeholder="مثلًا: عمارة التجمع، فيلا الشيخ زايد"
+                required
+              />
+            </div>
+            <MapPicker
+              ref={mapRef}
+              idPrefix="site"
+              name="site"
+              label="مكان الموقع *"
+              value={form.location}
+              onChange={(location) => setForm((f) => ({ ...f, location }))}
+              onAddress={(address) => setForm((f) => ({ ...f, address: f.address || address }))}
+            />
+            <div className="field">
+              <label htmlFor="site-address">العنوان بالتفصيل</label>
+              <input
+                id="site-address"
+                className="input"
+                maxLength={300}
+                value={form.address}
+                onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+              />
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </section>
   );
 }

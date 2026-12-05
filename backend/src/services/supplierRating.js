@@ -77,7 +77,8 @@ export function computeRating(orders) {
 /** Recomputes and stores one supplier's rating. Never throws. */
 export async function refreshSupplierRating(supplierId) {
   try {
-    const orders = await Order.find({ supplier: supplierId, status: { $in: ['confirmed', 'completed', 'rejected'] } })
+    // Contractor cancellations are not the supplier's doing, so they don't count.
+    const orders = await Order.find({ supplier: supplierId, status: { $in: ['confirmed', 'completed', 'rejected'] }, cancelledBy: { $exists: false } })
       .sort({ createdAt: -1 })
       .limit(HISTORY_LIMIT)
       .select('status hasShortage originalTotal finalInvoice expectedDelivery deliveredAt confirmedAt createdAt')

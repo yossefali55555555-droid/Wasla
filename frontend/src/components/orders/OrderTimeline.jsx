@@ -15,7 +15,7 @@ export default function OrderTimeline({ order }) {
   if (order.status === 'rejected') {
     steps.push({
       key: 'rejected',
-      title: 'المورد رفض الطلب',
+      title: order.cancelledBy === 'contractor' ? 'المقاول لغى الطلب' : 'المورد رفض الطلب',
       time: order.rejectedAt,
       state: 'rejected',
       note: order.rejectionReason ? `السبب: ${order.rejectionReason}` : ''

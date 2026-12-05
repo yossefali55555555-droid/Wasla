@@ -313,6 +313,9 @@ export default function SupplierOffers() {
       <section className="section">
         <div className="section-title">
           <h2>كل عروضي</h2>
+          <Link to="/supplier/prices" className="btn btn-outline btn-sm">
+            حدّث كل الأسعار مرة واحدة
+          </Link>
           {offers.data ? <span className="muted small">{offers.data.length} عرض</span> : null}
         </div>
         {offers.loading && !offers.data ? <Loading /> : null}

@@ -64,7 +64,7 @@ export default function AdminOrders() {
                   <td className="nowrap">{formatMoney(order.originalTotal)}</td>
                   <td className="nowrap">{order.finalInvoice !== null ? formatMoney(order.finalInvoice) : '—'}</td>
                   <td>
-                    <OrderStatus status={order.status} />
+                    <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
                   </td>
                   <td className="nowrap">{formatDateTime(order.createdAt)}</td>
                   <td>

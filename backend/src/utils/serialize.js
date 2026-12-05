@@ -145,6 +145,7 @@ export function serializeOrder(order, viewer) {
           ...(isAdmin ? { ip: order.deliveryCheck.ip || '', userAgent: order.deliveryCheck.userAgent || '' } : {})
         }
       : null,
+    cancelledBy: order.cancelledBy || null,
     sealed: Boolean(order.deliverySeal),
     // Short reference printed on invoices (a prefix of the seal, reveals nothing).
     sealRef: order.deliverySeal ? order.deliverySeal.slice(0, 12).toUpperCase() : null,

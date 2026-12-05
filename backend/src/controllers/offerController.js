@@ -119,6 +119,69 @@ export async function requestPriceChange(req, res) {
   res.json({ offer: serializeOffer(populated) });
 }
 
+/**
+ * Supplier updates many prices at once (e.g. the weekly steel/cement change).
+ * Same rules as one offer: pending offers change directly, approved offers get
+ * a price request for the admin, rejected offers are skipped.
+ */
+export async function bulkPriceChange(req, res) {
+  const { changes, note } = req.body;
+  const ids = changes.map((c) => c.id);
+  const own = await Offer.find({ _id: { $in: ids }, supplier: req.user._id }).populate('masterItem', 'name');
+  const byId = new Map(own.map((o) => [o._id.toString(), o]));
+  const now = new Date();
+  const result = { requested: 0, updated: 0, unchanged: 0, skipped: [] };
+  const lines = [];
+
+  for (const change of changes) {
+    const offer = byId.get(change.id);
+    if (!offer) {
+      result.skipped.push({ id: change.id, reason: 'العرض مش موجود أو مش بتاعك.' });
+      continue;
+    }
+    if (offer.status === 'rejected') {
+      result.skipped.push({ id: change.id, reason: 'عرض مرفوض.' });
+      continue;
+    }
+    if (offer.status === 'pending') {
+      if (offer.price !== change.price) {
+        offer.price = change.price;
+        await offer.save();
+        result.updated += 1;
+      } else result.unchanged += 1;
+      continue;
+    }
+    if (change.price === offer.price) {
+      if (offer.pendingPrice?.price) {
+        offer.pendingPrice = undefined;
+        await offer.save();
+      }
+      result.unchanged += 1;
+      continue;
+    }
+    offer.pendingPrice = { price: change.price, requestedAt: now, note: note || '' };
+    await offer.save();
+    result.requested += 1;
+    const pct = pctChange(offer.price, change.price);
+    lines.push(`${offer.masterItem?.name || 'منتج'} (${pct > 0 ? '+' : ''}${pct}٪)`);
+  }
+
+  if (result.requested > 0) {
+    await notifyAdmins(
+      `💲 ${req.user.company || req.user.name} طالب يغيّر أسعار ${result.requested} عرض: ${lines.slice(0, 5).join('، ')}${lines.length > 5 ? ' وغيرهم' : ''}. راجعها من «العروض».`,
+      '/admin/offers?tab=prices'
+    );
+  }
+
+  const offers = await Offer.find({ supplier: req.user._id })
+    .populate('masterItem', 'name')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address rating')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json({ result, offers: offers.map((offer) => serializeOffer(offer)) });
+}
+
 /** Supplier withdraws a price change that is still waiting for approval. */
 export async function cancelPriceChange(req, res) {
   const offer = await findOwnOffer(req);

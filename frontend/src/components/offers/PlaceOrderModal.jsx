@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Modal from '../common/Modal.jsx';
+import SiteSelector from '../orders/SiteSelector.jsx';
 import MapPicker from '../maps/MapPicker.jsx';
 import QuantityStepper from '../orders/QuantityStepper.jsx';
 import { Spinner, FieldError } from '../common/Feedback.jsx';
@@ -111,6 +112,16 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
             placeholder="مثلًا: التسليم الصبح بدري، الدور الأرضي"
           />
         </div>
+
+        <SiteSelector
+          idPrefix="order-site"
+          location={location}
+          address={address}
+          onPick={({ location: loc, address: addr }) => {
+            setLocation(loc);
+            if (addr) setAddress(addr);
+          }}
+        />
 
         {open ? (
           <MapPicker

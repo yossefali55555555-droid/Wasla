@@ -1964,3 +1964,16 @@ textarea {
 .price-pending { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--color-warning, #b54708); white-space: normal; margin-top: 2px; }
 .link-btn { background: none; border: 0; padding: 0 2px; color: var(--color-primary, #00549c); text-decoration: underline; cursor: pointer; font: inherit; min-height: 0; }
 .price-change-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; font-size: 17px; }
+
+/* ── Saved sites ── */
+.site-selector { display: grid; gap: 8px; }
+.site-save { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.site-save .input { flex: 1 1 200px; }
+.sites-list { list-style: none; margin: 0; padding: 0; }
+.sites-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+
+/* ── Bulk prices ── */
+.bulk-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-3); align-items: end; }
+.price-input { width: 9em; }
+.row-changed td { background: color-mix(in srgb, var(--brand-gold) 10%, transparent); }
+.bulk-save { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); padding: 12px 16px; background: var(--color-surface, #fff); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.06); }

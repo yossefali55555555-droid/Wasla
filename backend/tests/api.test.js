@@ -739,6 +739,80 @@ test('price changes: approved offers wait for admin approval; orders keep their 
   assert.equal(stored.pendingPrice?.price, undefined);
 });
 
+test('contractor cancels a pending order; it stays "rejected" with cancelledBy and is not held against the supplier', async () => {
+  let res = await ctx.contractor.post('/api/orders', { offerId: ctx.offerId, quantity: 1, deliveryLocation: { lat: 30.06, lng: 31.24 } });
+  assert.equal(res.status, 201);
+  const id = res.body.order.id;
+  const ratingBefore = (await models.User.findById(ctx.supplierId).lean()).rating;
+
+  res = await ctx.supplier.post(`/api/orders/${id}/cancel`, {});
+  assert.equal(res.status, 403, 'suppliers use reject, not cancel');
+  res = await ctx.outsider.post(`/api/orders/${id}/cancel`, {});
+  assert.ok([401, 403, 404].includes(res.status), 'other contractors cannot cancel');
+
+  res = await ctx.contractor.post(`/api/orders/${id}/cancel`, { reason: 'غيرت المورد' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.order.status, 'rejected');
+  assert.equal(res.body.order.cancelledBy, 'contractor');
+  assert.ok(await models.Notification.findOne({ user: ctx.supplierId, message: /لغى طلب/ }), 'supplier told');
+  res = await ctx.contractor.post(`/api/orders/${id}/cancel`, {});
+  assert.equal(res.status, 409, 'only pending orders can be cancelled');
+
+  const ratingAfter = (await models.User.findById(ctx.supplierId).lean()).rating;
+  assert.equal(ratingAfter.decidedOrders, ratingBefore.decidedOrders, 'cancellations do not change the rating');
+});
+
+test('order again returns the old lines with today\'s offers', async () => {
+  let res = await ctx.supplier.get(`/api/orders/${ctx.orderId}/reorder`);
+  assert.equal(res.status, 403);
+  res = await ctx.contractor.get(`/api/orders/${ctx.orderId}/reorder`);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.available.length, 1);
+  assert.equal(res.body.available[0].offer.id, ctx.offerId);
+  assert.equal(res.body.available[0].quantity, 10);
+  assert.notEqual(res.body.available[0].offer.price, res.body.available[0].oldPrice, 'current price, old price shown for comparison');
+});
+
+test('bulk price update: own offers only, approved ones wait for approval', async () => {
+  const before = await models.Offer.findById(ctx.offerId).lean();
+  let res = await ctx.supplier.patch('/api/offers/prices', {
+    changes: [
+      { id: ctx.offerId, price: before.price + 250 },
+      { id: ctx.offer2Id, price: 1 }
+    ],
+    note: 'تحديث الأسبوع'
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.result.requested, 1);
+  assert.equal(res.body.result.skipped.length, 1, 'someone else\'s offer is skipped');
+  const after = await models.Offer.findById(ctx.offerId).lean();
+  assert.equal(after.price, before.price, 'live price unchanged until approval');
+  assert.equal(after.pendingPrice.price, before.price + 250);
+  assert.equal((await models.Offer.findById(ctx.offer2Id).lean()).price, 1100, 'other supplier untouched');
+  await ctx.supplier.del(`/api/offers/${ctx.offerId}/price`);
+
+  res = await ctx.supplier.patch('/api/offers/prices', { changes: [] });
+  assert.equal(res.status, 400);
+});
+
+test('contractor saved sites: add, use, delete', async () => {
+  let res = await ctx.contractor.post('/api/auth/sites', { name: 'عمارة التجمع', address: 'التجمع الخامس', location: { lat: 30.02, lng: 31.47 } });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const site = res.body.user.sites.find((s) => s.name === 'عمارة التجمع');
+  assert.ok(site && site.location.lat === 30.02);
+  res = await ctx.contractor.get('/api/auth/me');
+  assert.ok(res.body.user.sites.some((s) => s.id === site.id), 'sites come with the user');
+
+  res = await ctx.supplier.post('/api/auth/sites', { name: 'x موقع', location: { lat: 30, lng: 31 } });
+  assert.equal(res.status, 403, 'contractors only');
+  res = await ctx.contractor.post('/api/auth/sites', { name: 'م', location: { lat: 30, lng: 31 } });
+  assert.equal(res.status, 400, 'name too short');
+
+  res = await ctx.contractor.del(`/api/auth/sites/${site.id}`);
+  assert.equal(res.status, 200);
+  assert.ok(!res.body.user.sites.some((s) => s.id === site.id));
+});
+
 test('supplier rejection flow and offer deletion', async () => {
   let res = await ctx.contractor.post('/api/orders', {
     offerId: ctx.offer2Id,

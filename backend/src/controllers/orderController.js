@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { Offer, Order, Upload } from '../models/index.js';
 import { notifyUser, notifyAdmins } from '../services/notificationService.js';
 import { processDeliveryPhoto, processSignature } from '../services/imageService.js';
-import { serializeOrder } from '../utils/serialize.js';
+import { serializeOrder, serializeOffer } from '../utils/serialize.js';
 import { toPoint, fromPoint, haversineKm, roundKm } from '../utils/geo.js';
 import { orderLines, orderTitle, linesText, shortageText } from '../services/orderItems.js';
 import { refreshSupplierRating } from '../services/supplierRating.js';
@@ -193,6 +193,54 @@ export async function confirmOrder(req, res) {
   );
 
   await refreshSupplierRating(updated.supplier._id || updated.supplier);
+  res.json({ order: serializeOrder(updated, req.user) });
+}
+
+/**
+ * "Order again": the old order's lines matched to offers that can still be
+ * ordered today (current price). The client puts them in the cart.
+ */
+export async function reorderOptions(req, res) {
+  const order = await loadAuthorizedOrder(req, { populate: false });
+  if (order.contractor.toString() !== req.user._id.toString()) throw forbidden('الطلب ده مش بتاعك.');
+  const lines = orderLines(order);
+  const offers = await Offer.find({ _id: { $in: lines.map((l) => l.offer) } })
+    .populate('masterItem', 'name')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address status rating')
+    .lean();
+  const byId = new Map(offers.map((o) => [o._id.toString(), o]));
+  const available = [];
+  const unavailable = [];
+  lines.forEach((line) => {
+    const offer = byId.get(line.offer.toString());
+    if (!offer || offer.status !== 'approved' || !offer.active || !offer.masterItem || offer.supplier?.status !== 'approved') {
+      unavailable.push(line.itemName);
+      return;
+    }
+    available.push({ offer: serializeOffer(offer), quantity: line.quantity, oldPrice: line.unitPrice });
+  });
+  res.json({ available, unavailable });
+}
+
+/** Contractor cancels their own order while it is still waiting for the supplier. */
+export async function cancelOrder(req, res) {
+  const order = await loadAuthorizedOrder(req, { populate: false });
+  if (order.contractor.toString() !== req.user._id.toString()) throw forbidden('بس المقاول صاحب الطلب يقدر يلغيه.');
+  if (order.status !== 'pending') throw conflict('الطلب اتأكد خلاص ومينفعش يتلغى. كلّم المورد من رقمه في تفاصيل الطلب.');
+
+  const updated = await Order.findOneAndUpdate(
+    { _id: order._id, contractor: req.user._id, status: 'pending' },
+    { $set: { status: 'rejected', rejectedAt: new Date(), cancelledBy: 'contractor', rejectionReason: req.body.reason || '' } },
+    { new: true }
+  ).populate(ORDER_POPULATE);
+  if (!updated) throw conflict('الطلب اتأكد خلاص ومينفعش يتلغى.');
+
+  await notifyUser(
+    updated.supplier._id,
+    `${req.user.company || req.user.name} لغى طلب ${updated.itemName} قبل ما تأكده${updated.rejectionReason ? `. السبب: ${updated.rejectionReason}` : ''}. مش محتاج تعمل حاجة.`,
+    `/orders/${updated._id}`
+  );
   res.json({ order: serializeOrder(updated, req.user) });
 }
 
