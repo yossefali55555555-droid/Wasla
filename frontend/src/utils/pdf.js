@@ -73,7 +73,17 @@ export async function elementToPdf(element) {
     backgroundColor: '#ffffff',
     useCORS: false,
     logging: false,
-    windowWidth: element.scrollWidth
+    // Render the sheet alone in a light page: overlapping page parts (header,
+    // dark theme, RTL offsets) otherwise bleed into the capture.
+    onclone: (doc, clone) => {
+      doc.documentElement.setAttribute('data-theme', 'light');
+      doc.body.innerHTML = '';
+      doc.body.style.cssText = 'margin:0;padding:0;background:#ffffff';
+      clone.style.margin = '0';
+      clone.style.boxShadow = 'none';
+      clone.style.borderRadius = '0';
+      doc.body.appendChild(clone);
+    }
   });
 
   const { jsPDF } = window.jspdf;

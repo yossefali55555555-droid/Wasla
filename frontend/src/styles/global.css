@@ -1923,8 +1923,8 @@ textarea {
 .invoice-sheet { width: 794px; min-height: 1123px; margin: 0 auto; padding: 48px 52px; background: #ffffff; color: #13202e; font-family: 'Cairo', 'Tajawal', Tahoma, sans-serif; font-size: 14px; line-height: 1.7; letter-spacing: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); border-radius: 4px; display: flex; flex-direction: column; gap: 22px; }
 .invoice-sheet h1, .invoice-sheet h2, .invoice-sheet p { margin: 0; letter-spacing: 0; color: inherit; }
 .inv-head { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; border-bottom: 3px solid #003c6c; }
-.inv-brand { font-size: 34px; font-weight: 800; color: #003c6c; line-height: 1.1; }
-.inv-sub { font-size: 13px; color: #5b6675; }
+.inv-brand { font-size: 34px; font-weight: 800; color: #003c6c; line-height: 1.5; }
+.inv-sub { font-size: 13px; color: #5b6675; line-height: 1.4; }
 .inv-title { text-align: left; }
 .inv-title h1 { font-size: 26px; font-weight: 800; }
 .inv-no { font-size: 15px; font-weight: 700; color: #5b6675; text-align: left; }
