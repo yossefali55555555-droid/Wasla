@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Offer, Order, Upload } from '../models/index.js';
+import { Offer, Order, Upload, User } from '../models/index.js';
 import { notifyUser, notifyAdmins } from '../services/notificationService.js';
 import { processDeliveryPhoto, processSignature } from '../services/imageService.js';
 import { serializeOrder, serializeOffer } from '../utils/serialize.js';
@@ -91,6 +91,14 @@ export async function createOrder(req, res) {
     });
   });
 
+  // Optional saved project site (must be one of the contractor's own).
+  let siteRef = {};
+  if (req.body.siteId) {
+    const me = await User.findById(req.user._id).select('sites').lean();
+    const site = (me?.sites || []).find((s) => s._id.toString() === req.body.siteId);
+    if (site) siteRef = { site: site._id, siteName: site.name };
+  }
+
   const originalTotal = roundMoney(lines.reduce((sum, l) => sum + l.lineTotal, 0));
   const single = lines.length === 1 ? lines[0] : null;
   const order = await Order.create({
@@ -110,6 +118,7 @@ export async function createOrder(req, res) {
     note,
     deliveryLocation: toPoint(deliveryLocation),
     deliveryAddress,
+    ...siteRef,
     originalTotal,
     status: 'pending'
   });

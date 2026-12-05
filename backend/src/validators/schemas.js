@@ -194,7 +194,8 @@ export const orderCreateSchema = z
       .optional(),
     note: optionalText(500, 'الملاحظة طويلة زيادة.'),
     deliveryLocation: latLng,
-    deliveryAddress: optionalText(300, 'العنوان طويل زيادة.')
+    deliveryAddress: optionalText(300, 'العنوان طويل زيادة.'),
+    siteId: objectId('الموقع مش صحيح.').optional()
   })
   .superRefine((value, ctx) => {
     if (value.items && value.items.length > 0) {
@@ -324,3 +325,11 @@ export const adminOrdersQuerySchema = z.object({
   status: z.enum(['pending', 'confirmed', 'completed', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
   shortage: z.enum(['1', 'true']).optional()
 });
+
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'التاريخ مش صحيح.')
+  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'التاريخ مش صحيح.');
+export const reportQuerySchema = z
+  .object({ from: day.optional(), to: day.optional() })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'بداية الفترة لازم تكون قبل نهايتها.', path: ['to'] });

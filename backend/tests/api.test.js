@@ -905,6 +905,45 @@ test('assistant answers with live offers and the user\'s own orders', async () =
   assert.equal(res.status, 400);
 });
 
+test('reports: contractor spend per site, supplier sales, platform totals', async () => {
+  // An order placed on a saved site is counted under it.
+  let res = await ctx.contractor.post('/api/auth/sites', { name: 'فيلا زايد', location: { lat: 30.05, lng: 30.98 } });
+  const site = res.body.user.sites.find((s) => s.name === 'فيلا زايد');
+  res = await ctx.contractor.post('/api/orders', { offerId: ctx.offerId, quantity: 2, deliveryLocation: { lat: 30.05, lng: 30.98 }, siteId: site.id });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.order.siteName, 'فيلا زايد');
+
+  res = await ctx.contractor.get('/api/reports/contractor');
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const r = res.body;
+  const completed = await models.Order.find({ contractor: ctx.contractorId, status: 'completed' }).lean();
+  const spent = completed.reduce((s, o) => s + o.finalInvoice, 0);
+  assert.equal(r.totals.spent, Math.round(spent * 100) / 100, 'spend = final invoices of delivered orders');
+  assert.ok(r.bySite.some((row) => row.siteId === site.id && row.orders === 1 && row.waiting > 0), 'order counted on its site');
+  assert.ok(r.byMonth.length >= 1);
+  assert.equal(r.orders.length, await models.Order.countDocuments({ contractor: ctx.contractorId }));
+
+  res = await ctx.contractor.get('/api/reports/contractor?from=2000-01-01&to=2000-12-31');
+  assert.equal(res.body.totals.orders, 0, 'date range filters by order date');
+  res = await ctx.contractor.get('/api/reports/contractor?from=2026-12-31&to=2026-01-01');
+  assert.equal(res.status, 400, 'from must be before to');
+
+  res = await ctx.supplier.get('/api/reports/supplier');
+  assert.equal(res.status, 200);
+  const sold = await models.Order.find({ supplier: ctx.supplierId, status: 'completed' }).lean();
+  assert.equal(res.body.totals.spent, Math.round(sold.reduce((s, o) => s + o.finalInvoice, 0) * 100) / 100);
+  assert.ok(res.body.byProduct.length >= 1, 'per-product sales from delivered lines');
+
+  res = await ctx.supplier.get('/api/reports/admin');
+  assert.equal(res.status, 403);
+  res = await ctx.contractor.get('/api/reports/supplier');
+  assert.equal(res.status, 403);
+  res = await ctx.admin.get('/api/reports/admin');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.totals.orders, await models.Order.countDocuments({}));
+  assert.ok(res.body.bySupplier.length >= 1 && res.body.byCategory.length >= 1);
+});
+
 test('forgot password: same answer for any email; admin link resets once and signs out old sessions', async () => {
   const guest = await createClient(app);
   let res = await guest.post('/api/auth/forgot-password', { email: 'nobody@wasla.test' });

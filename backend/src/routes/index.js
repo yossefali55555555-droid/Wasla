@@ -7,6 +7,7 @@ import { parseDeliveryUpload } from '../middleware/upload.js';
 import * as auth from '../controllers/authController.js';
 import * as passwords from '../controllers/passwordController.js';
 import * as push from '../controllers/pushController.js';
+import * as reports from '../controllers/reportController.js';
 import * as catalog from '../controllers/catalogController.js';
 import * as offers from '../controllers/offerController.js';
 import * as orders from '../controllers/orderController.js';
@@ -39,7 +40,8 @@ import {
   priceDecisionSchema,
   bulkPriceSchema,
   cancelOrderSchema,
-  siteSchema
+  siteSchema,
+  reportQuerySchema
 } from '../validators/schemas.js';
 
 const router = Router();
@@ -76,6 +78,9 @@ router.get('/catalog/items', ...approved, h(catalog.listMasterItems));
 router.get('/offers', ...contractor, validate(browseQuerySchema, 'query'), h(offers.browseOffers));
 router.get('/offers/mine', ...supplier, h(offers.listMyOffers));
 router.get('/supplier/summary', ...supplier, h(offers.supplierSummary));
+router.get('/reports/contractor', ...contractor, validate(reportQuerySchema, 'query'), h(reports.contractor));
+router.get('/reports/supplier', ...supplier, validate(reportQuerySchema, 'query'), h(reports.supplier));
+router.get('/reports/admin', ...adminOnly, validate(reportQuerySchema, 'query'), h(reports.admin));
 router.post('/offers', ...supplier, sensitiveLimiter, validate(offerCreateSchema), h(offers.createOffer));
 router.patch('/offers/:id/active', ...supplier, validate(offerActiveSchema), h(offers.setOfferActive));
 router.patch('/offers/prices', ...supplier, sensitiveLimiter, validate(bulkPriceSchema), h(offers.bulkPriceChange));

@@ -146,6 +146,8 @@ export function serializeOrder(order, viewer) {
         }
       : null,
     cancelledBy: order.cancelledBy || null,
+    siteId: order.site ? order.site.toString() : null,
+    siteName: order.siteName || '',
     sealed: Boolean(order.deliverySeal),
     // Short reference printed on invoices (a prefix of the seal, reveals nothing).
     sealRef: order.deliverySeal ? order.deliverySeal.slice(0, 12).toUpperCase() : null,

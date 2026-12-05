@@ -106,6 +106,7 @@ function CheckoutModal({ group, onClose }) {
   const [note, setNote] = useState('');
   const [location, setLocation] = useState(null);
   const [address, setAddress] = useState('');
+  const [siteId, setSiteId] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -125,7 +126,8 @@ function CheckoutModal({ group, onClose }) {
         items: group.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity })),
         note: note.trim(),
         deliveryLocation: { lat: location.lat, lng: location.lng },
-        deliveryAddress: address.trim()
+        deliveryAddress: address.trim(),
+        ...(siteId ? { siteId } : {})
       });
       cart.removeMany(group.lines.map((l) => l.offerId));
       onClose();
@@ -181,9 +183,10 @@ function CheckoutModal({ group, onClose }) {
           idPrefix="cart-site"
           location={location}
           address={address}
-          onPick={({ location: loc, address: addr }) => {
-            setLocation(loc);
+          onPick={({ location: loc, address: addr, siteId: picked }) => {
+            if (loc) setLocation(loc);
             if (addr) setAddress(addr);
+            setSiteId(picked || null);
           }}
         />
 

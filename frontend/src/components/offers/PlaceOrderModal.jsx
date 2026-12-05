@@ -19,6 +19,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
   const [note, setNote] = useState('');
   const [location, setLocation] = useState(initialLocation || null);
   const [address, setAddress] = useState('');
+  const [siteId, setSiteId] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -28,6 +29,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
       setNote('');
       setErrors({});
       setAddress('');
+      setSiteId(null);
       setLocation(initialLocation || null);
     }
   }, [open, initialLocation]);
@@ -49,7 +51,8 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
         quantity,
         note: note.trim(),
         deliveryLocation: { lat: location.lat, lng: location.lng },
-        deliveryAddress: address.trim()
+        deliveryAddress: address.trim(),
+        ...(siteId ? { siteId } : {})
       });
       onClose();
       navigate(`/orders/${order.id}`);
@@ -117,9 +120,10 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
           idPrefix="order-site"
           location={location}
           address={address}
-          onPick={({ location: loc, address: addr }) => {
-            setLocation(loc);
+          onPick={({ location: loc, address: addr, siteId: picked }) => {
+            if (loc) setLocation(loc);
             if (addr) setAddress(addr);
+            setSiteId(picked || null);
           }}
         />
 

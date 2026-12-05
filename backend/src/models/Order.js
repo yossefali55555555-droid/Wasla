@@ -75,6 +75,9 @@ const orderSchema = new mongoose.Schema(
     // 'rejected' covers both: the supplier declined, or the contractor cancelled
     // before confirmation (the four order statuses stay as they are).
     cancelledBy: { type: String, enum: ['contractor'] },
+    // Contractor's saved project site the order was delivered to (snapshot of its name).
+    site: { type: mongoose.Schema.Types.ObjectId },
+    siteName: { type: String, trim: true, maxlength: 60 },
 
     // Delivery PIN: generated when the supplier confirms, handed to the driver,
     // typed by the contractor on site. Proves the driver came from this supplier.

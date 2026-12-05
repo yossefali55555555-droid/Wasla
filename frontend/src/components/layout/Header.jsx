@@ -16,6 +16,7 @@ const NAV_BY_ROLE = {
     { to: '/contractor', label: 'الرئيسية', end: true },
     { to: '/contractor/browse', label: 'تصفح العروض' },
     { to: '/contractor/orders', label: 'طلباتي' },
+    { to: '/contractor/reports', label: 'التقارير' },
     { to: '/profile', label: 'حسابي' }
   ],
   supplier: [
@@ -23,6 +24,7 @@ const NAV_BY_ROLE = {
     { to: '/supplier/offers', label: 'عروضي' },
     { to: '/supplier/prices', label: 'الأسعار' },
     { to: '/supplier/orders', label: 'الطلبات' },
+    { to: '/supplier/reports', label: 'التقارير' },
     { to: '/profile', label: 'حسابي' }
   ],
   admin: [

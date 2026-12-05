@@ -31,6 +31,9 @@ import AdminAccounts from './pages/admin/AdminAccounts.jsx';
 import AdminOffers from './pages/admin/AdminOffers.jsx';
 import AdminOrders from './pages/admin/AdminOrders.jsx';
 import AdminShortages from './pages/admin/AdminShortages.jsx';
+import AdminReports from './pages/reports/AdminReports.jsx';
+import ContractorReports from './pages/reports/ContractorReports.jsx';
+import SupplierReports from './pages/reports/SupplierReports.jsx';
 import AdminCatalog from './pages/admin/AdminCatalog.jsx';
 
 import OrderDetailsPage from './pages/shared/OrderDetailsPage.jsx';
@@ -69,12 +72,14 @@ export default function App() {
                       <Route path="contractor/browse" element={<BrowseOffers />} />
                       <Route path="contractor/orders" element={<ContractorOrders />} />
                       <Route path="contractor/cart" element={<CartPage />} />
+                      <Route path="contractor/reports" element={<ContractorReports />} />
                     </Route>
 
                     <Route element={<ProtectedRoute roles={['supplier']} />}>
                       <Route path="supplier" element={<SupplierDashboard />} />
                       <Route path="supplier/offers" element={<SupplierOffers />} />
                       <Route path="supplier/prices" element={<SupplierPrices />} />
+                      <Route path="supplier/reports" element={<SupplierReports />} />
                       <Route path="supplier/orders" element={<SupplierOrders />} />
                     </Route>
 
@@ -89,6 +94,7 @@ export default function App() {
                         <Route path="offers" element={<AdminOffers />} />
                         <Route path="orders" element={<AdminOrders />} />
                         <Route path="shortages" element={<AdminShortages />} />
+                        <Route path="reports" element={<AdminReports />} />
                         <Route path="catalog" element={<AdminCatalog />} />
                       </Route>
                     </Route>

@@ -22,7 +22,8 @@ export default function SiteSelector({ location, address, onPick, idPrefix = 'si
   const pick = (id) => {
     setSelected(id);
     const site = sites.find((s) => s.id === id);
-    if (site) onPick({ location: { ...site.location, source: 'search' }, address: site.address });
+    if (site) onPick({ location: { ...site.location, source: 'search' }, address: site.address, siteId: site.id });
+    else onPick({ siteId: null });
   };
 
   const save = async () => {
@@ -40,6 +41,7 @@ export default function SiteSelector({ location, address, onPick, idPrefix = 'si
       setUser(updated);
       const added = updated.sites[updated.sites.length - 1];
       setSelected(added?.id || '');
+      if (added) onPick({ siteId: added.id });
       setSaving(false);
       setName('');
       toast.success('اتحفظ الموقع. هتلاقيه هنا في الطلبات الجاية.');

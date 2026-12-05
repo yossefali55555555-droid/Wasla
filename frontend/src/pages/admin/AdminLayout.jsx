@@ -8,6 +8,7 @@ const TABS = [
   { to: '/admin/offers', label: 'العروض', countKey: ['pendingOffers', 'pendingPriceChanges'] },
   { to: '/admin/orders', label: 'الطلبات' },
   { to: '/admin/shortages', label: 'العجز', countKey: 'shortageOrders' },
+  { to: '/admin/reports', label: 'التقارير' },
   { to: '/admin/catalog', label: 'الكتالوج' }
 ];
 
