@@ -17,7 +17,7 @@ const parser = multer({
     parts: 14
   },
   fileFilter: (req, file, cb) => {
-    if (!['signature', 'photo'].includes(file.fieldname)) {
+    if (!['signature', 'photo', 'image'].includes(file.fieldname)) {
       return cb(new AppError(400, 'ملف مش متوقع في الطلب.', 'UNEXPECTED_FILE'));
     }
     if (!ALLOWED_UPLOAD_MIME.has(file.mimetype)) {
@@ -48,6 +48,26 @@ export function parseDeliveryUpload(req, res, next) {
         LIMIT_PART_COUNT: 'الطلب فيه أجزاء كتير.'
       };
       return next(new AppError(400, messages[error.code] || 'مشكلة في رفع الملف.', error.code));
+    }
+    next(error);
+  });
+}
+
+const messageFields = parser.fields([{ name: 'image', maxCount: 1 }]);
+
+/** Order messages: JSON (text only) or multipart with an optional image. */
+export function parseMessageUpload(req, res, next) {
+  if (!req.is('multipart/form-data')) return next();
+  messageFields(req, res, (error) => {
+    if (!error) return next();
+    if (error instanceof AppError) return next(error);
+    if (error instanceof multer.MulterError) {
+      const messages = {
+        LIMIT_FILE_SIZE: 'حجم الصورة كبير، الحد الأقصى 4 ميجا قبل الضغط.',
+        LIMIT_FILE_COUNT: 'صورة واحدة بس في الرسالة.',
+        LIMIT_UNEXPECTED_FILE: 'صورة واحدة بس في الرسالة.'
+      };
+      return next(new AppError(400, messages[error.code] || 'مشكلة في رفع الصورة.', error.code));
     }
     next(error);
   });

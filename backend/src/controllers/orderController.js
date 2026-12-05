@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { Offer, Order, Upload, User } from '../models/index.js';
+import { Offer, Order, OrderMessage, Upload, User } from '../models/index.js';
+import { unreadCounts } from './messageController.js';
 import { notifyUser, notifyAdmins } from '../services/notificationService.js';
 import { processDeliveryPhoto, processSignature } from '../services/imageService.js';
 import { serializeOrder, serializeOffer } from '../utils/serialize.js';
@@ -142,21 +143,26 @@ export async function listOrders(req, res) {
   if (q.status) filter.status = q.status;
 
   const orders = await Order.find(filter).populate(ORDER_POPULATE).sort({ createdAt: -1 }).limit(500);
-  res.json({ orders: orders.map((order) => serializeOrder(order, req.user)) });
+  const unread = await unreadCounts(
+    orders.map((o) => o._id),
+    req.user._id
+  );
+  res.json({ orders: orders.map((order) => ({ ...serializeOrder(order, req.user), unreadMessages: unread.get(order._id.toString()) || 0 })) });
 }
 
 export const MAX_PIN_FAILURES = 5;
 
 export async function getOrder(req, res) {
   const order = await loadAuthorizedOrder(req);
+  const messageCount = await OrderMessage.countDocuments({ order: order._id });
   // Orders confirmed before delivery PINs existed get one the first time the supplier opens them.
   if (order.status === 'confirmed' && !order.deliveryPin && req.user.role === 'supplier') {
     const pin = generateDeliveryPin();
     await Order.updateOne({ _id: order._id, deliveryPin: { $exists: false } }, { $set: { deliveryPin: pin, deliveryPinFailures: 0 } });
     const fresh = await Order.findById(order._id).populate(ORDER_POPULATE);
-    return res.json({ order: serializeOrder(fresh, req.user) });
+    return res.json({ order: { ...serializeOrder(fresh, req.user), messageCount } });
   }
-  res.json({ order: serializeOrder(order, req.user) });
+  res.json({ order: { ...serializeOrder(order, req.user), messageCount } });
 }
 
 /** Supplier issues a new delivery PIN (e.g. after it was locked by wrong attempts). */

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export const UPLOAD_KINDS = ['signature', 'photo'];
+export const UPLOAD_KINDS = ['signature', 'photo', 'message'];
 
 // Images live inside MongoDB (never on disk) so they survive Vercel's
 // ephemeral filesystem. Each document is kept below 2 MB after sharp processing,

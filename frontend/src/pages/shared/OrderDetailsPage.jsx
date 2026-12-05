@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useCart } from '../../context/CartContext.jsx';
@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
 import { Loading, ErrorState, OrderStatus, BackLink, Spinner } from '../../components/common/Feedback.jsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.jsx';
+import OrderChat from '../../components/orders/OrderChat.jsx';
 import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.jsx';
 import { ConfirmOrderModal, RejectOrderModal } from '../../components/orders/SupplierDecisionModals.jsx';
 import SecureImage from '../../components/common/SecureImage.jsx';
@@ -25,6 +26,12 @@ export default function OrderDetailsPage() {
   const { id } = useParams();
   const { user } = useAuth();
   const { data: order, error, loading, reload, setData } = useAsync(() => orderService.get(id), [id]);
+  // Links from message notifications end in #messages: open the thread.
+  useEffect(() => {
+    if (!order || window.location.hash !== '#messages') return undefined;
+    const t = setTimeout(() => document.getElementById('messages')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    return () => clearTimeout(t);
+  }, [order?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [modal, setModal] = useState(null);
   const toast = useToast();
   const [pinBusy, setPinBusy] = useState(false);
@@ -480,6 +487,12 @@ export default function OrderDetailsPage() {
               ) : null}
             </div>
           ) : null}
+          <OrderChat
+            orderId={order.id}
+            counterpartLabel={
+              isContractor ? supplier.company || supplier.name : isSupplier ? contractor.company || contractor.name : 'المقاول والمورد'
+            }
+          />
         </div>
 
         <div className="stack">

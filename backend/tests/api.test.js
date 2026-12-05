@@ -944,6 +944,55 @@ test('reports: contractor spend per site, supplier sales, platform totals', asyn
   assert.ok(res.body.bySupplier.length >= 1 && res.body.byCategory.length >= 1);
 });
 
+test('order messages: parties and admins only, photo allowed, immutable, unread counts, quiet notifications', async () => {
+  const orderId = ctx.orderId;
+  let res = await ctx.supplier2.get(`/api/orders/${orderId}/messages`);
+  assert.equal(res.status, 404, 'other suppliers cannot see the thread');
+
+  res = await ctx.contractor.post(`/api/orders/${orderId}/messages`, { body: '' });
+  assert.equal(res.status, 400, 'empty message refused');
+  res = await ctx.contractor.post(`/api/orders/${orderId}/messages`, { body: 'السواق وصل؟' });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.message.mine, true);
+  res = await ctx.contractor.post(`/api/orders/${orderId}/messages`, { body: 'رد عليا لو سمحت' });
+  const notes = await models.Notification.countDocuments({ user: ctx.supplierId, link: `/orders/${orderId}#messages` });
+  assert.equal(notes, 1, 'one notification while the first is unread');
+
+  res = await ctx.supplier.get('/api/orders');
+  const row = res.body.orders.find((o) => o.id === orderId);
+  assert.equal(row.unreadMessages, 2);
+  res = await ctx.supplier.get(`/api/orders/${orderId}/messages`);
+  assert.equal(res.body.messages.length, 2);
+  assert.equal(res.body.messages[0].senderRole, 'contractor');
+  res = await ctx.supplier.get('/api/orders');
+  assert.equal(res.body.orders.find((o) => o.id === orderId).unreadMessages, 0, 'opening the thread marks it read');
+
+  // Supplier replies with a photo
+  res = await ctx.supplier.agent
+    .post(`/api/orders/${orderId}/messages`)
+    .set('X-CSRF-Token', ctx.supplier.csrf)
+    .field('body', 'ده البون')
+    .attach('image', await photoImage(), { filename: 'bon.jpg', contentType: 'image/jpeg' });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const imageId = res.body.message.imageId;
+  assert.ok(imageId);
+  res = await ctx.contractor.get(`/api/uploads/${imageId}`);
+  assert.equal(res.status, 200, 'contractor can open the photo');
+  res = await ctx.supplier2.get(`/api/uploads/${imageId}`);
+  assert.equal(res.status, 404, 'outsiders cannot');
+
+  // Admin can read and reply (as Wasla)
+  res = await ctx.admin.post(`/api/orders/${orderId}/messages`, { body: 'الإدارة متابعة' });
+  assert.equal(res.status, 201);
+  res = await ctx.contractor.get(`/api/orders/${orderId}/messages`);
+  assert.equal(res.body.messages.at(-1).senderName, 'إدارة وصلة');
+
+  // Immutable
+  await assert.rejects(models.OrderMessage.updateOne({ order: orderId }, { $set: { body: 'متعدلة' } }));
+  await assert.rejects(models.OrderMessage.deleteMany({ order: orderId }));
+  assert.equal(await models.OrderMessage.countDocuments({ order: orderId }), 4);
+});
+
 test('forgot password: same answer for any email; admin link resets once and signs out old sessions', async () => {
   const guest = await createClient(app);
   let res = await guest.post('/api/auth/forgot-password', { email: 'nobody@wasla.test' });

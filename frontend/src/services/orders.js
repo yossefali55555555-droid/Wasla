@@ -10,6 +10,8 @@ export const orderService = {
   deliver: (id, formData) => api.upload(`/orders/${id}/deliver`, formData).then((d) => d.order),
   cancel: (id, reason) => api.post(`/orders/${id}/cancel`, { reason }).then((d) => d.order),
   reorder: (id) => api.get(`/orders/${id}/reorder`),
+  messages: (id) => api.get(`/orders/${id}/messages`).then((d) => d.messages),
+  sendMessage: (id, formData) => api.upload(`/orders/${id}/messages`, formData).then((d) => d.message),
   regeneratePin: (id) => api.post(`/orders/${id}/pin`, {}).then((d) => d.order),
   verifySeal: (id) => api.get(`/admin/orders/${id}/seal`),
   contractorSummary: () => api.get('/contractor/summary')

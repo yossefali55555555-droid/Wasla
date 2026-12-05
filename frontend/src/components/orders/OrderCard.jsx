@@ -18,7 +18,14 @@ export default function OrderCard({ order, viewerRole, actions }) {
             {multi ? `${formatQty(order.items.length)} منتجات` : `${order.categoryName}، فئة ${order.classType}`}، طلب رقم {order.id.slice(-6)}
           </span>
         </div>
-        <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
+        <span className="row" style={{ gap: '6px', alignItems: 'center' }}>
+          {order.unreadMessages ? (
+            <span className="badge badge-chat" title="رسايل جديدة" data-testid="unread-messages">
+              <Icon name="chat" size={14} /> {order.unreadMessages.toLocaleString('ar-EG')}
+            </span>
+          ) : null}
+          <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
+        </span>
       </div>
 
       <dl className="kv">
