@@ -62,6 +62,7 @@ export default function AdminOverview() {
         <div className="card">
           <h3>عروض مستنية الموافقة</h3>
           <p className="stat-card__value">{s.pendingOffers}</p>
+          {s.pendingPriceChanges ? <p className="small">+ {s.pendingPriceChanges.toLocaleString('ar-EG')} تعديل سعر</p> : null}
           <Link to="/admin/offers" className="btn btn-primary btn-sm">
             راجع العروض
           </Link>

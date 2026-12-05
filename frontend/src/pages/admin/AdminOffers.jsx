@@ -16,6 +16,21 @@ export default function AdminOffers() {
   const [statusFilter, setStatusFilter] = useState('');
   const all = useAsync(() => adminService.offers({ status: statusFilter }), [statusFilter]);
   const [busyId, setBusyId] = useState(null);
+  const prices = useAsync(() => adminService.priceChanges(), []);
+  const [reasons, setReasons] = useState({});
+
+  const decidePrice = async (offer, decision) => {
+    setBusyId(offer.id);
+    try {
+      await adminService.decidePrice(offer.id, decision, (reasons[offer.id] || '').trim());
+      await Promise.all([prices.reload(), all.reload(), refreshStats()]);
+      toast.success(decision === 'approve' ? 'السعر الجديد اتطبّق على العرض.' : 'السعر الجديد اترفض والعرض لسه بسعره القديم.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const decide = async (offer, status) => {
     setBusyId(offer.id);
@@ -32,6 +47,70 @@ export default function AdminOffers() {
 
   return (
     <div className="stack">
+      {prices.data && prices.data.length > 0 ? (
+        <section id="prices">
+          <div className="section-title">
+            <h2>تعديلات أسعار مستنية الموافقة</h2>
+            <span className="muted small">{prices.data.length}</span>
+          </div>
+          <div className="offer-grid">
+            {prices.data.map((offer) => {
+              const to = offer.pendingPrice.price;
+              const change = Math.round(((to - offer.price) / offer.price) * 1000) / 10;
+              const m = offer.market;
+              const outside = m && m.count > 1 && (to < m.min * 0.8 || to > m.max * 1.2);
+              return (
+                <article className="card stack-sm" key={offer.id} data-testid="price-change">
+                  <div className="row-between">
+                    <h3 className="mb-0">
+                      {offer.categoryIcon} {offer.itemName}
+                    </h3>
+                    <span className="badge badge-class">فئة {offer.classType}</span>
+                  </div>
+                  <p className="mb-0 muted small">
+                    {offer.supplier.company || offer.supplier.name}، {formatDateTime(offer.pendingPrice.requestedAt)}
+                  </p>
+                  <div className="price-change-row">
+                    <span className="money-strike">{formatMoney(offer.price)}</span>
+                    <span aria-hidden="true">←</span>
+                    <strong className="money-final">{formatMoney(to)}</strong>
+                    <span className={change > 0 ? 'text-danger' : 'text-success'}>
+                      ({change > 0 ? '+' : ''}
+                      {change.toLocaleString('ar-EG')}٪)
+                    </span>
+                    <span className="muted small">/ {offer.unit}</span>
+                  </div>
+                  {m ? (
+                    <p className={`small mb-0 ${outside ? 'text-danger' : 'muted'}`}>
+                      السوق لنفس المنتج والفئة: من {formatMoney(m.min)} لـ {formatMoney(m.max)} (المتوسط {formatMoney(m.avg)}، {m.count.toLocaleString('ar-EG')} عرض)
+                      {outside ? '. السعر الجديد بعيد عن السوق.' : '.'}
+                    </p>
+                  ) : null}
+                  {offer.pendingPrice.note ? <p className="small mb-0">سبب المورد: {offer.pendingPrice.note}</p> : null}
+                  <input
+                    className="input"
+                    maxLength={200}
+                    placeholder="سبب الرفض (اختياري، بيوصل للمورد)"
+                    aria-label={`سبب رفض سعر ${offer.itemName}`}
+                    value={reasons[offer.id] || ''}
+                    onChange={(e) => setReasons((r) => ({ ...r, [offer.id]: e.target.value }))}
+                  />
+                  <div className="btn-group">
+                    <button type="button" className="btn btn-success btn-sm" disabled={busyId === offer.id} onClick={() => decidePrice(offer, 'approve')} data-testid="approve-price">
+                      <Icon name="check" size={16} /> وافق على السعر
+                    </button>
+                    <button type="button" className="btn btn-danger-outline btn-sm" disabled={busyId === offer.id} onClick={() => decidePrice(offer, 'reject')}>
+                      ارفض
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+      {prices.error ? <ErrorState error={prices.error} onRetry={prices.reload} /> : null}
+
       <section>
         <div className="section-title">
           <h2>عروض مستنية الموافقة</h2>
@@ -62,6 +141,7 @@ export default function AdminOffers() {
                     <dt>السعر</dt>
                     <dd>
                       {formatMoney(offer.price)} / {offer.unit}
+                        {offer.pendingPrice ? <div className="price-pending">مطلوب: {formatMoney(offer.pendingPrice.price)}</div> : null}
                     </dd>
                   </div>
                   <div>
@@ -138,6 +218,7 @@ export default function AdminOffers() {
                     <td>{offer.material}</td>
                     <td className="nowrap">
                       {formatMoney(offer.price)} / {offer.unit}
+                        {offer.pendingPrice ? <div className="price-pending">مطلوب: {formatMoney(offer.pendingPrice.price)}</div> : null}
                     </td>
                     <td>
                       <OfferStatus status={offer.status} active={offer.active} />

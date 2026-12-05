@@ -1959,3 +1959,8 @@ textarea {
   .invoice-sheet { position: absolute; inset: 0 auto auto 0; box-shadow: none; border-radius: 0; }
   .no-print { display: none !important; }
 }
+
+/* ── Price changes ── */
+.price-pending { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--color-warning, #b54708); white-space: normal; margin-top: 2px; }
+.link-btn { background: none; border: 0; padding: 0 2px; color: var(--color-primary, #00549c); text-decoration: underline; cursor: pointer; font: inherit; min-height: 0; }
+.price-change-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; font-size: 17px; }

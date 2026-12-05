@@ -11,5 +11,7 @@ export const offerService = {
   create: (payload) => api.post('/offers', payload).then((d) => d.offer),
   remove: (id) => api.delete(`/offers/${id}`),
   setActive: (id, active) => api.patch(`/offers/${id}/active`, { active }),
+  changePrice: (id, price, note) => api.patch(`/offers/${id}/price`, { price, note }).then((d) => d.offer),
+  cancelPrice: (id) => api.delete(`/offers/${id}/price`),
   supplierSummary: () => api.get('/supplier/summary')
 };

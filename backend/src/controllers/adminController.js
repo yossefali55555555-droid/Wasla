@@ -15,7 +15,7 @@ const ensureId = (id, message) => {
 };
 
 export async function stats(req, res) {
-  const [contractors, suppliers, approvedOffers, totalOrders, completedAgg, shortageOrders, pendingAccounts, pendingOffers] =
+  const [contractors, suppliers, approvedOffers, totalOrders, completedAgg, shortageOrders, pendingAccounts, pendingOffers, pendingPriceChanges] =
     await Promise.all([
       User.countDocuments({ role: 'contractor' }),
       User.countDocuments({ role: 'supplier' }),
@@ -27,7 +27,8 @@ export async function stats(req, res) {
       ]),
       Order.countDocuments({ status: 'completed', hasShortage: true }),
       User.countDocuments({ status: 'pending', role: { $ne: 'admin' } }),
-      Offer.countDocuments({ status: 'pending' })
+      Offer.countDocuments({ status: 'pending' }),
+      Offer.countDocuments({ 'pendingPrice.price': { $exists: true } })
     ]);
 
   res.json({
@@ -41,7 +42,8 @@ export async function stats(req, res) {
       completedOrders: completedAgg[0]?.count || 0,
       shortageOrders,
       pendingAccounts,
-      pendingOffers
+      pendingOffers,
+      pendingPriceChanges
     }
   });
 }
@@ -117,6 +119,76 @@ export async function setOfferStatus(req, res) {
     .populate('supplier', 'name company address phone status')
     .lean();
   res.json({ offer: serializeOffer(populated, { includeSupplierPhone: true, includeSupplierStatus: true }) });
+}
+
+/** Price changes waiting for approval, with the current market for the same item. */
+export async function listPriceChanges(req, res) {
+  const offers = await Offer.find({ 'pendingPrice.price': { $exists: true } })
+    .populate('masterItem', 'name')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address phone status')
+    .sort({ 'pendingPrice.requestedAt': 1 })
+    .limit(500)
+    .lean();
+
+  // Market for each item: other approved, active offers (current prices).
+  const itemIds = [...new Set(offers.map((o) => o.masterItem?._id?.toString()).filter(Boolean))];
+  const market = await Offer.aggregate([
+    { $match: { status: 'approved', active: true, masterItem: { $in: itemIds.map((id) => new mongoose.Types.ObjectId(id)) } } },
+    { $group: { _id: { item: '$masterItem', classType: '$classType' }, min: { $min: '$price' }, max: { $max: '$price' }, avg: { $avg: '$price' }, count: { $sum: 1 } } }
+  ]);
+  const marketKey = (item, cls) => `${item}:${cls}`;
+  const marketMap = new Map(market.map((m) => [marketKey(m._id.item.toString(), m._id.classType), m]));
+
+  res.json({
+    offers: offers.map((offer) => {
+      const m = offer.masterItem ? marketMap.get(marketKey(offer.masterItem._id.toString(), offer.classType)) : null;
+      return {
+        ...serializeOffer(offer, { includeSupplierPhone: true, includeSupplierStatus: true }),
+        market: m ? { min: m.min, max: m.max, avg: Math.round(m.avg * 100) / 100, count: m.count } : null
+      };
+    })
+  });
+}
+
+/** Admin approves or rejects a pending price change. */
+export async function decidePriceChange(req, res) {
+  ensureId(req.params.id, 'العرض مش موجود.');
+  const offer = await Offer.findById(req.params.id).populate('masterItem', 'name');
+  if (!offer) throw notFound('العرض مش موجود.');
+  if (!offer.pendingPrice || !offer.pendingPrice.price) throw conflict('مفيش تعديل سعر مستني على العرض ده.');
+
+  const itemName = offer.masterItem?.name || 'المنتج';
+  const from = offer.price;
+  const to = offer.pendingPrice.price;
+  const now = new Date();
+
+  if (req.body.decision === 'approve') {
+    // Apply only if the request is still the same one (no race with a newer request).
+    const updated = await Offer.findOneAndUpdate(
+      { _id: offer._id, 'pendingPrice.price': to, 'pendingPrice.requestedAt': offer.pendingPrice.requestedAt },
+      {
+        $set: { price: to, reviewedAt: now, reviewedBy: req.user._id },
+        $unset: { pendingPrice: 1 },
+        $push: { priceHistory: { $each: [{ from, to, approvedAt: now, approvedBy: req.user._id }], $slice: -20 } }
+      },
+      { new: true }
+    );
+    if (!updated) throw conflict('المورد غيّر الطلب. حدّث الصفحة وراجعه تاني.');
+    await notifyUser(
+      offer.supplier,
+      `✅ الإدارة وافقت على السعر الجديد لـ ${itemName} (فئة ${offer.classType}): ${formatEGP(to)} بدل ${formatEGP(from)}. الطلبات الجديدة بالسعر ده، والطلبات القديمة بسعرها.`,
+      '/supplier/offers'
+    );
+  } else {
+    await Offer.updateOne({ _id: offer._id }, { $unset: { pendingPrice: 1 } });
+    await notifyUser(
+      offer.supplier,
+      `السعر الجديد لـ ${itemName} (${formatEGP(to)}) اترفض${req.body.reason ? `: ${req.body.reason}` : '.'} العرض لسه شغال بسعره القديم ${formatEGP(from)}.`,
+      '/supplier/offers'
+    );
+  }
+  res.json({ ok: true });
 }
 
 export async function listOrders(req, res) {

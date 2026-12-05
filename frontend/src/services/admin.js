@@ -6,6 +6,8 @@ export const adminService = {
   resetLink: (id) => api.post(`/admin/users/${id}/reset-link`, {}),
   setUserStatus: (id, status) => api.patch(`/admin/users/${id}/status`, { status }).then((d) => d.user),
   offers: (filters = {}) => api.get('/admin/offers', filters).then((d) => d.offers),
+  priceChanges: () => api.get('/admin/price-changes').then((d) => d.offers),
+  decidePrice: (id, decision, reason) => api.patch(`/admin/offers/${id}/price-change`, { decision, reason }),
   setOfferStatus: (id, status) => api.patch(`/admin/offers/${id}/status`, { status }).then((d) => d.offer),
   orders: (filters = {}) => api.get('/admin/orders', filters).then((d) => d.orders),
   categories: () => api.get('/admin/categories').then((d) => d.categories),

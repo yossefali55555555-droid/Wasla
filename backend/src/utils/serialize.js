@@ -45,6 +45,18 @@ export function serializeOffer(offer, extra = {}) {
     unit: offer.unit,
     description: offer.description || '',
     status: offer.status,
+    pendingPrice:
+      offer.pendingPrice && offer.pendingPrice.price
+        ? {
+            price: offer.pendingPrice.price,
+            requestedAt: offer.pendingPrice.requestedAt || null,
+            note: offer.pendingPrice.note || ''
+          }
+        : null,
+    lastPriceChange:
+      offer.priceHistory && offer.priceHistory.length
+        ? (({ from, to, approvedAt }) => ({ from, to, approvedAt }))(offer.priceHistory[offer.priceHistory.length - 1])
+        : null,
     active: offer.active,
     supplier: supplier
       ? {

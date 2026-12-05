@@ -17,12 +17,34 @@ const offerSchema = new mongoose.Schema(
     status: { type: String, enum: OFFER_STATUSES, default: 'pending', index: true },
     active: { type: Boolean, default: true },
     reviewedAt: { type: Date },
-    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+
+    // A new price for an approved offer waits here for admin approval; until
+    // then the offer stays live at `price`. Orders always snapshot `price`.
+    pendingPrice: {
+      price: { type: Number, min: 0.01, max: 100000000 },
+      requestedAt: { type: Date },
+      note: { type: String, trim: true, maxlength: 200, default: '' }
+    },
+    // Approved price changes, newest last (kept short).
+    priceHistory: {
+      type: [
+        {
+          _id: false,
+          from: { type: Number, required: true },
+          to: { type: Number, required: true },
+          approvedAt: { type: Date, required: true },
+          approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+        }
+      ],
+      default: []
+    }
   },
   { timestamps: true }
 );
 
 offerSchema.index({ status: 1, active: 1, masterItem: 1, price: 1 });
 offerSchema.index({ supplier: 1, createdAt: -1 });
+offerSchema.index({ 'pendingPrice.requestedAt': 1 }, { sparse: true });
 
 export const Offer = mongoose.models.Offer || mongoose.model('Offer', offerSchema);

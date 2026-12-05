@@ -7,6 +7,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogService, offerService } from '../../services/offers.js';
 import { Loading, ErrorState, EmptyState, OfferStatus, Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
+import Modal from '../../components/common/Modal.jsx';
+import Icon from '../../components/common/Icon.jsx';
 import { formatMoney, formatDateTime } from '../../utils/format.js';
 
 const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', unitConfirmed: false };
@@ -34,6 +36,7 @@ export default function SupplierOffers() {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState(null);
+  const [priceFor, setPriceFor] = useState(null);
 
   // Dependent dropdown: load master items whenever the category changes.
   useEffect(() => {
@@ -129,6 +132,16 @@ export default function SupplierOffers() {
       offers.setData((list) => list.filter((o) => o.id !== toDelete.id));
       setToDelete(null);
       toast.success('العرض اتمسح.');
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const cancelPriceChange = async (offer) => {
+    try {
+      await offerService.cancelPrice(offer.id);
+      offers.setData((list) => list.map((o) => (o.id === offer.id ? { ...o, pendingPrice: null } : o)));
+      toast.success('اتلغى طلب تغيير السعر.');
     } catch (err) {
       toast.error(err.message);
     }
@@ -335,6 +348,14 @@ export default function SupplierOffers() {
                     <td>{offer.material}</td>
                     <td className="nowrap">
                       {formatMoney(offer.price)} / {offer.unit}
+                      {offer.pendingPrice ? (
+                        <div className="price-pending" data-testid="price-pending">
+                          <Icon name="clock" size={14} /> {formatMoney(offer.pendingPrice.price)} مستني موافقة الإدارة{' '}
+                          <button type="button" className="link-btn" onClick={() => cancelPriceChange(offer)}>
+                            إلغاء
+                          </button>
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       <OfferStatus status={offer.status} active={offer.active} />
@@ -342,6 +363,11 @@ export default function SupplierOffers() {
                     <td className="nowrap">{formatDateTime(offer.createdAt)}</td>
                     <td>
                       <div className="btn-group" style={{ flexWrap: 'nowrap' }}>
+                        {offer.status !== 'rejected' ? (
+                          <button type="button" className="btn btn-primary btn-sm" onClick={() => setPriceFor(offer)} data-testid="edit-price">
+                            عدّل السعر
+                          </button>
+                        ) : null}
                         {offer.status !== 'rejected' ? (
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => toggleActive(offer)}>
                             {offer.active ? 'وقّف' : 'شغّل'}
@@ -360,6 +386,17 @@ export default function SupplierOffers() {
         ) : null}
       </section>
 
+      {priceFor ? (
+        <PriceModal
+          offer={priceFor}
+          onClose={() => setPriceFor(null)}
+          onSaved={(updated) => {
+            offers.setData((list) => list.map((o) => (o.id === updated.id ? updated : o)));
+            setPriceFor(null);
+          }}
+        />
+      ) : null}
+
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="تمسح العرض؟"
@@ -375,5 +412,100 @@ export default function SupplierOffers() {
         ) : null}
       </ConfirmDialog>
     </div>
+  );
+}
+
+function PriceModal({ offer, onClose, onSaved }) {
+  const toast = useToast();
+  const [value, setValue] = useState(String(offer.pendingPrice?.price ?? offer.price));
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const next = Number(String(value).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,،٬]/g, ''));
+  const valid = Number.isFinite(next) && next > 0;
+  const change = valid ? Math.round(((next - offer.price) / offer.price) * 1000) / 10 : 0;
+  const needsApproval = offer.status === 'approved';
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!valid) {
+      setError('اكتب سعر صحيح أكبر من صفر.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const updated = await offerService.changePrice(offer.id, next, note.trim());
+      toast.success(
+        !needsApproval
+          ? 'السعر اتعدّل. العرض لسه مستني موافقة الإدارة.'
+          : next === offer.price
+            ? 'السعر زي ما هو.'
+            : 'اتبعت السعر الجديد للإدارة. العرض شغال بالسعر الحالي لحد الموافقة.'
+      );
+      onSaved(updated);
+    } catch (err) {
+      setError(err.fields?.price || err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      title={`سعر ${offer.itemName} (فئة ${offer.classType})`}
+      onClose={busy ? undefined : onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
+            رجوع
+          </button>
+          <button type="submit" form="price-form" className="btn btn-cta" disabled={busy || !valid} data-testid="price-submit">
+            {busy ? <Spinner small /> : null} {needsApproval ? 'ابعت للموافقة' : 'احفظ السعر'}
+          </button>
+        </>
+      }
+    >
+      <form id="price-form" className="form" onSubmit={submit} noValidate>
+        <p className="mb-0">
+          السعر الحالي: <strong>{formatMoney(offer.price)}</strong> / {offer.unit}
+        </p>
+        <div className="field">
+          <label htmlFor="new-price">السعر الجديد (جنيه / {offer.unit})</label>
+          <input
+            id="new-price"
+            className={`input ltr ${error ? 'invalid' : ''}`}
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError('');
+            }}
+            autoFocus
+            data-testid="new-price"
+          />
+          {valid && change !== 0 ? (
+            <span className={`field-hint ${change > 0 ? 'text-danger' : 'text-success'}`}>
+              {change > 0 ? 'زيادة' : 'تخفيض'} {Math.abs(change).toLocaleString('ar-EG')}٪ عن السعر الحالي
+            </span>
+          ) : null}
+          <FieldError message={error} />
+        </div>
+        {needsApproval ? (
+          <div className="field">
+            <label htmlFor="price-note">سبب التغيير (اختياري)</label>
+            <input id="price-note" className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلًا: زيادة سعر المصنع" />
+          </div>
+        ) : null}
+        <div className="alert alert-info mb-0">
+          <Icon name="info" size={18} />
+          <span>
+            {needsApproval
+              ? 'السعر الجديد بيظهر للمقاولين بعد موافقة الإدارة. لحد كده العرض شغال بالسعر الحالي، والطلبات اللي اتعملت قبل كده سعرها متثبت.'
+              : 'العرض لسه مستني موافقة الإدارة، فالسعر هيتعدّل على طول وهيتراجع مع العرض.'}
+          </span>
+        </div>
+      </form>
+    </Modal>
   );
 }

@@ -74,6 +74,58 @@ export async function deleteOffer(req, res) {
   res.json({ ok: true });
 }
 
+const pctChange = (from, to) => Math.round(((to - from) / from) * 1000) / 10;
+
+/**
+ * Supplier changes an offer's price.
+ * - pending offer: price updated directly (the whole offer is still under review).
+ * - approved offer: the new price waits for admin approval; the offer stays
+ *   live at its current price meanwhile.
+ * Existing orders keep their snapshotted price either way.
+ */
+export async function requestPriceChange(req, res) {
+  const offer = await findOwnOffer(req);
+  const newPrice = req.body.price;
+  if (offer.status === 'rejected') throw conflict('العرض ده مرفوض. ضيف عرض جديد بالسعر الجديد.');
+
+  const itemName = (await MasterItem.findById(offer.masterItem).select('name').lean())?.name || 'منتج';
+  const supplierName = req.user.company || req.user.name;
+
+  if (offer.status === 'pending') {
+    offer.price = newPrice;
+    await offer.save();
+  } else {
+    if (newPrice === offer.price) {
+      if (offer.pendingPrice?.price) {
+        offer.pendingPrice = undefined;
+        await offer.save();
+      }
+    } else {
+      offer.pendingPrice = { price: newPrice, requestedAt: new Date(), note: req.body.note || '' };
+      await offer.save();
+      const change = pctChange(offer.price, newPrice);
+      await notifyAdmins(
+        `💲 ${supplierName} طالب يغيّر سعر ${itemName} (فئة ${offer.classType}) من ${formatEGP(offer.price)} إلى ${formatEGP(newPrice)} (${change > 0 ? '+' : ''}${change}٪). راجعه من «العروض».`,
+        '/admin/offers?tab=prices'
+      );
+    }
+  }
+
+  const populated = await Offer.findById(offer._id)
+    .populate('masterItem', 'name')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address rating')
+    .lean();
+  res.json({ offer: serializeOffer(populated) });
+}
+
+/** Supplier withdraws a price change that is still waiting for approval. */
+export async function cancelPriceChange(req, res) {
+  const offer = await findOwnOffer(req);
+  await Offer.updateOne({ _id: offer._id }, { $unset: { pendingPrice: 1 } });
+  res.json({ ok: true });
+}
+
 export async function setOfferActive(req, res) {
   const offer = await findOwnOffer(req);
   if (offer.status === 'rejected') throw conflict('العرض ده مرفوض، مينفعش تفعّله.');

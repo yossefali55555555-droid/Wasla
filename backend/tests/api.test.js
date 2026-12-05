@@ -685,6 +685,60 @@ test('supplier rating: computed from delivery records and shown on offers', asyn
   assert.match(res.body.order.sealRef, /^[A-F0-9]{12}$/);
 });
 
+test('price changes: approved offers wait for admin approval; orders keep their snapshot', async () => {
+  const offer = await models.Offer.findById(ctx.offerId).lean();
+  const oldPrice = offer.price;
+
+  let res = await ctx.supplier2.patch(`/api/offers/${ctx.offerId}/price`, { price: 100 });
+  assert.equal(res.status, 403, 'only the owner can change the price');
+
+  res = await ctx.supplier.patch(`/api/offers/${ctx.offerId}/price`, { price: oldPrice + 500, note: 'زيادة المصنع' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.offer.price, oldPrice, 'still live at the old price');
+  assert.equal(res.body.offer.pendingPrice.price, oldPrice + 500);
+  assert.ok(await models.Notification.findOne({ user: ctx.admin2Id, message: /طالب يغيّر سعر/ }), 'admins notified');
+
+  res = await ctx.contractor.get('/api/offers');
+  const seen = res.body.offers.find((o) => o.id === ctx.offerId);
+  assert.equal(seen.price, oldPrice, 'contractors see the approved price only');
+
+  res = await ctx.admin.get('/api/admin/price-changes');
+  assert.equal(res.status, 200);
+  const row = res.body.offers.find((o) => o.id === ctx.offerId);
+  assert.ok(row && row.market, 'market comparison included');
+  res = await ctx.admin.get('/api/admin/stats');
+  assert.ok(res.body.stats.pendingPriceChanges >= 1);
+
+  res = await ctx.admin.patch(`/api/admin/offers/${ctx.offerId}/price-change`, { decision: 'reject', reason: 'أعلى من السوق' });
+  assert.equal(res.status, 200);
+  let stored = await models.Offer.findById(ctx.offerId).lean();
+  assert.equal(stored.price, oldPrice);
+  assert.equal(stored.pendingPrice?.price, undefined);
+  assert.ok(await models.Notification.findOne({ user: ctx.supplierId, message: /أعلى من السوق/ }));
+
+  res = await ctx.supplier.patch(`/api/offers/${ctx.offerId}/price`, { price: oldPrice - 100 });
+  res = await ctx.admin.patch(`/api/admin/offers/${ctx.offerId}/price-change`, { decision: 'approve' });
+  assert.equal(res.status, 200);
+  stored = await models.Offer.findById(ctx.offerId).lean();
+  assert.equal(stored.price, oldPrice - 100);
+  assert.equal(stored.priceHistory.at(-1).from, oldPrice);
+  assert.equal(stored.priceHistory.at(-1).to, oldPrice - 100);
+
+  res = await ctx.admin.patch(`/api/admin/offers/${ctx.offerId}/price-change`, { decision: 'approve' });
+  assert.equal(res.status, 409, 'nothing left to approve');
+
+  // Existing orders keep their price
+  const order = await models.Order.findById(ctx.orderId).lean();
+  assert.notEqual(order.unitPrice, oldPrice - 100);
+
+  // Withdraw a request
+  await ctx.supplier.patch(`/api/offers/${ctx.offerId}/price`, { price: oldPrice });
+  res = await ctx.supplier.del(`/api/offers/${ctx.offerId}/price`);
+  assert.equal(res.status, 200);
+  stored = await models.Offer.findById(ctx.offerId).lean();
+  assert.equal(stored.pendingPrice?.price, undefined);
+});
+
 test('supplier rejection flow and offer deletion', async () => {
   let res = await ctx.contractor.post('/api/orders', {
     offerId: ctx.offer2Id,

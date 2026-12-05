@@ -34,7 +34,9 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   pushSubscribeSchema,
-  pushUnsubscribeSchema
+  pushUnsubscribeSchema,
+  offerPriceSchema,
+  priceDecisionSchema
 } from '../validators/schemas.js';
 
 const router = Router();
@@ -70,6 +72,8 @@ router.get('/offers/mine', ...supplier, h(offers.listMyOffers));
 router.get('/supplier/summary', ...supplier, h(offers.supplierSummary));
 router.post('/offers', ...supplier, sensitiveLimiter, validate(offerCreateSchema), h(offers.createOffer));
 router.patch('/offers/:id/active', ...supplier, validate(offerActiveSchema), h(offers.setOfferActive));
+router.patch('/offers/:id/price', ...supplier, sensitiveLimiter, validate(offerPriceSchema), h(offers.requestPriceChange));
+router.delete('/offers/:id/price', ...supplier, h(offers.cancelPriceChange));
 router.delete('/offers/:id', ...supplier, h(offers.deleteOffer));
 
 // ── Orders ─────────────────────────────────────────────
@@ -101,6 +105,8 @@ router.get('/admin/users', ...adminOnly, validate(adminListQuerySchema, 'query')
 router.post('/admin/users/:id/reset-link', ...adminOnly, sensitiveLimiter, h(passwords.adminResetLink));
 router.patch('/admin/users/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setUserStatus));
 router.get('/admin/offers', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listOffers));
+router.get('/admin/price-changes', ...adminOnly, h(admin.listPriceChanges));
+router.patch('/admin/offers/:id/price-change', ...adminOnly, sensitiveLimiter, validate(priceDecisionSchema), h(admin.decidePriceChange));
 router.patch('/admin/offers/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setOfferStatus));
 router.get('/admin/orders/:id/seal', ...adminOnly, h(orders.verifyDeliverySeal));
 router.get('/admin/orders', ...adminOnly, validate(adminOrdersQuerySchema, 'query'), h(admin.listOrders));

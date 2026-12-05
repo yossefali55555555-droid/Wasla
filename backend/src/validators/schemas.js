@@ -129,6 +129,16 @@ export const offerCreateSchema = z.object({
   description: optionalText(1000, 'الوصف طويل زيادة.')
 });
 
+export const offerPriceSchema = z.object({
+  price,
+  note: optionalText(200, 'الملاحظة طويلة زيادة.')
+});
+
+export const priceDecisionSchema = z.object({
+  decision: z.enum(['approve', 'reject'], { errorMap: () => ({ message: 'القرار لازم يكون موافقة أو رفض.' }) }),
+  reason: optionalText(200, 'السبب طويل زيادة.')
+});
+
 export const offerActiveSchema = z.object({
   active: z.boolean({ required_error: 'حالة العرض مطلوبة.', invalid_type_error: 'حالة العرض مطلوبة.' })
 });
