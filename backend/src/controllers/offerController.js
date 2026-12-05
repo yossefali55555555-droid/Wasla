@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Offer, MasterItem, User, Order } from '../models/index.js';
 import { notifyAdmins } from '../services/notificationService.js';
+import { publicRating, MIN_COMPLETED } from '../services/supplierRating.js';
 import { buildPriceAnalysis } from '../services/priceAnalysis.js';
 import { serializeOffer } from '../utils/serialize.js';
 import { roundKm } from '../utils/geo.js';
@@ -51,7 +52,7 @@ export async function listMyOffers(req, res) {
   const offers = await Offer.find({ supplier: req.user._id })
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address')
+    .populate('supplier', 'name company address rating')
     .sort({ createdAt: -1 })
     .lean();
   res.json({ offers: offers.map((offer) => serializeOffer(offer)) });
@@ -129,7 +130,7 @@ export async function browseOffers(req, res) {
   const rawOffers = await Offer.find(filter)
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address status')
+    .populate('supplier', 'name company address status rating')
     .lean();
 
   let offers = rawOffers
@@ -143,7 +144,9 @@ export async function browseOffers(req, res) {
     nearest: (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || a.price - b.price,
     price_asc: (a, b) => a.price - b.price || a.itemName.localeCompare(b.itemName, 'ar'),
     price_desc: (a, b) => b.price - a.price || a.itemName.localeCompare(b.itemName, 'ar'),
-    newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+    // Rated suppliers first (best score), then unrated; cheapest breaks ties.
+    rating: (a, b) => (b.supplier.rating?.score ?? 0) - (a.supplier.rating?.score ?? 0) || a.price - b.price
   };
   offers.sort(sorters[sort] || sorters.price_asc);
 
@@ -182,5 +185,6 @@ export async function supplierSummary(req, res) {
     orders[row._id] = row.count;
     if (row._id === 'completed') completedValue = row.value;
   });
-  res.json({ offers, orders, completedValue });
+  const me = await User.findById(supplierId).select('rating').lean();
+  res.json({ offers, orders, completedValue, rating: publicRating(me?.rating), ratingMinimum: MIN_COMPLETED });
 }

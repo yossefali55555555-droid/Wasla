@@ -5,6 +5,7 @@ import { processDeliveryPhoto, processSignature } from '../services/imageService
 import { serializeOrder } from '../utils/serialize.js';
 import { toPoint, fromPoint, haversineKm, roundKm } from '../utils/geo.js';
 import { orderLines, orderTitle, linesText, shortageText } from '../services/orderItems.js';
+import { refreshSupplierRating } from '../services/supplierRating.js';
 import { generateDeliveryPin, samePin, computeSeal, verifySeal, SEAL_VERSION, FAR_FROM_SITE_KM } from '../services/deliverySeal.js';
 import { lineTotal, roundMoney, roundQuantity, formatEGP, formatQuantity } from '../utils/money.js';
 import { AppError, badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
@@ -191,6 +192,7 @@ export async function confirmOrder(req, res) {
     `/orders/${updated._id}`
   );
 
+  await refreshSupplierRating(updated.supplier._id || updated.supplier);
   res.json({ order: serializeOrder(updated, req.user) });
 }
 
@@ -212,6 +214,7 @@ export async function rejectOrder(req, res) {
     `/orders/${updated._id}`
   );
 
+  await refreshSupplierRating(updated.supplier._id || updated.supplier);
   res.json({ order: serializeOrder(updated, req.user) });
 }
 
@@ -438,6 +441,7 @@ export async function confirmDelivery(req, res) {
     );
   }
 
+  await refreshSupplierRating(updated.supplier._id || updated.supplier);
   res.json({ order: serializeOrder(updated, req.user) });
 }
 

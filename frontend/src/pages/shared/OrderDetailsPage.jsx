@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useToast } from '../../context/ToastContext.jsx';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -85,7 +85,14 @@ export default function OrderDetailsPage() {
             طلب رقم {order.id.slice(-6)}، {multi ? `${formatQty(order.items.length)} منتجات من مورد واحد` : `${order.categoryName}، فئة ${order.classType}`}
           </p>
         </div>
-        <OrderStatus status={order.status} />
+        <div className="row" style={{ alignItems: 'center', gap: '10px' }}>
+          {order.status === 'confirmed' || order.status === 'completed' ? (
+            <Link to={`/orders/${order.id}/invoice`} className="btn btn-outline btn-sm" data-testid="open-invoice">
+              <Icon name="receipt" size={16} /> {order.status === 'completed' ? 'الفاتورة PDF' : 'الفاتورة المبدئية'}
+            </Link>
+          ) : null}
+          <OrderStatus status={order.status} />
+        </div>
       </div>
 
       {/* Supplier actions on a pending order */}

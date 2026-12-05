@@ -183,6 +183,7 @@ export default function BrowseOffers() {
             <select id="f-sort" className="select" value={filters.sort} onChange={onSortChange} data-testid="sort-select">
               <option value="price_asc">الأرخص الأول</option>
               <option value="price_desc">الأغلى الأول</option>
+              <option value="rating">الأعلى تقييمًا</option>
               <option value="newest">الأحدث</option>
               <option value="nearest">الأقرب ليّا</option>
             </select>

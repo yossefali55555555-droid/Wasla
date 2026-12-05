@@ -18,6 +18,7 @@ import ContractorDashboard from './pages/contractor/ContractorDashboard.jsx';
 import BrowseOffers from './pages/contractor/BrowseOffers.jsx';
 import ContractorOrders from './pages/contractor/ContractorOrders.jsx';
 import CartPage from './pages/contractor/CartPage.jsx';
+import InvoicePage from './pages/shared/InvoicePage.jsx';
 
 import SupplierDashboard from './pages/supplier/SupplierDashboard.jsx';
 import SupplierOffers from './pages/supplier/SupplierOffers.jsx';
@@ -92,6 +93,7 @@ export default function App() {
 
                     <Route element={<ProtectedRoute />}>
                       <Route path="orders/:id" element={<OrderDetailsPage />} />
+                      <Route path="orders/:id/invoice" element={<InvoicePage />} />
                       <Route path="notifications" element={<NotificationsPage />} />
                     </Route>
 

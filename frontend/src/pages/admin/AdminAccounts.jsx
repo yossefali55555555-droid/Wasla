@@ -8,6 +8,7 @@ import { Loading, ErrorState, EmptyState, AccountStatus } from '../../components
 import { ROLE_LABELS, formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import SupplierRating from '../../components/offers/SupplierRating.jsx';
 
 function PendingAccountCard({ user, onDecide, busy }) {
   return (
@@ -193,7 +194,14 @@ export default function AdminAccounts() {
                 {all.data.map((user) => (
                   <tr key={user.id}>
                     <td className="bold">{user.name}</td>
-                    <td>{ROLE_LABELS[user.role]}</td>
+                    <td>
+                      {ROLE_LABELS[user.role]}
+                      {user.role === 'supplier' && user.status === 'approved' ? (
+                        <div>
+                          <SupplierRating rating={user.rating} compact />
+                        </div>
+                      ) : null}
+                    </td>
                     <td>{user.company || '—'}</td>
                     <td className="ltr">{user.email}</td>
                     <td className="ltr">{user.phone}</td>

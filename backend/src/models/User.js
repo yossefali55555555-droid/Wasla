@@ -46,6 +46,19 @@ const userSchema = new mongoose.Schema(
     // No default: documents without a location are skipped by the 2dsphere index.
     location: { type: pointSchema, default: undefined },
     address: { type: String, trim: true, maxlength: 300, default: '' },
+    // Suppliers only: automatic rating from delivery records (services/supplierRating.js).
+    rating: {
+      score: { type: Number, min: 1, max: 5 },
+      completedOrders: { type: Number, default: 0 },
+      shortageOrders: { type: Number, default: 0 },
+      decidedOrders: { type: Number, default: 0 },
+      fullDeliveryRate: { type: Number, min: 0, max: 1 },
+      fulfillmentRate: { type: Number, min: 0, max: 1 },
+      onTimeRate: { type: Number, min: 0, max: 1 },
+      acceptanceRate: { type: Number, min: 0, max: 1 },
+      medianResponseHours: { type: Number, min: 0 },
+      computedAt: { type: Date }
+    },
     // Bumped when the password is reset: every older session is signed out.
     sessionVersion: { type: Number, default: 0 },
     // Notifications by email (when email sending is set up). Users can turn it off.
@@ -76,6 +89,15 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     accountNumber: this.accountNumber,
     address: this.address,
     emailNotifications: this.emailNotifications !== false,
+    rating:
+      this.role === 'supplier' && this.rating && this.rating.computedAt
+        ? {
+            score: this.rating.score ?? null,
+            completedOrders: this.rating.completedOrders || 0,
+            fullDeliveryRate: this.rating.fullDeliveryRate ?? null,
+            onTimeRate: this.rating.onTimeRate ?? null
+          }
+        : undefined,
     location,
     createdAt: this.createdAt
   };

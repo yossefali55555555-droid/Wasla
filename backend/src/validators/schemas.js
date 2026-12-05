@@ -147,7 +147,7 @@ export const browseQuerySchema = z.object({
   maxPrice: optionalNumberParam,
   lat: optionalNumberParam.refine((v) => v === undefined || (v >= -90 && v <= 90), 'خط العرض مش صحيح.'),
   lng: optionalNumberParam.refine((v) => v === undefined || (v >= -180 && v <= 180), 'خط الطول مش صحيح.'),
-  sort: z.enum(['price_asc', 'price_desc', 'newest', 'nearest']).optional().default('price_asc')
+  sort: z.enum(['price_asc', 'price_desc', 'newest', 'nearest', 'rating']).optional().default('price_asc')
 });
 
 const quantity = z.coerce

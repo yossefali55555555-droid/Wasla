@@ -1,3 +1,4 @@
+import { publicRating } from '../services/supplierRating.js';
 import { orderLines } from '../services/orderItems.js';
 import { fromPoint } from './geo.js';
 
@@ -51,6 +52,7 @@ export function serializeOffer(offer, extra = {}) {
           name: supplier.name,
           company: supplier.company || '',
           address: supplier.address || '',
+          rating: publicRating(supplier.rating),
           phone: extra.includeSupplierPhone ? supplier.phone || '' : undefined,
           status: extra.includeSupplierStatus ? supplier.status : undefined
         }
@@ -132,6 +134,8 @@ export function serializeOrder(order, viewer) {
         }
       : null,
     sealed: Boolean(order.deliverySeal),
+    // Short reference printed on invoices (a prefix of the seal, reveals nothing).
+    sealRef: order.deliverySeal ? order.deliverySeal.slice(0, 12).toUpperCase() : null,
     finalInvoice: order.finalInvoice ?? null,
     hasShortage: Boolean(order.hasShortage),
     shortageQuantity: order.shortageQuantity || 0,

@@ -1,6 +1,7 @@
 import { PriceBadges } from '../common/Feedback.jsx';
 import { formatMoney, formatKm } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
+import SupplierRating from './SupplierRating.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 
@@ -41,6 +42,9 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
         <span>
           <Icon name="store" size={16} /> <span><strong>{offer.supplier.company || offer.supplier.name}</strong>
           {offer.supplier.company ? <span className="muted"> — {offer.supplier.name}</span> : null}</span>
+        </span>
+        <span>
+          <SupplierRating rating={offer.supplier.rating} />
         </span>
         <span><Icon name="clipboard" size={16} /> الخامة: {offer.material}</span>
         {offer.supplier.address ? <span><Icon name="pin" size={16} /> {offer.supplier.address}</span> : null}

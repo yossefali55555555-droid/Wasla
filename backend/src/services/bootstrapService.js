@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { env } from '../config/env.js';
 import { connectDB } from '../config/db.js';
 import { generateDeliveryPin } from './deliverySeal.js';
+import { backfillSupplierRatings } from './supplierRating.js';
 import { User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit, PushSubscription, AppSetting, PasswordReset } from '../models/index.js';
 import { SEED_CATALOG } from './seedData.js';
 
@@ -108,6 +109,7 @@ export function ensureBootstrapped() {
       await syncAllIndexes();
       await ensureAdmin();
       await backfillDeliveryPins();
+      await backfillSupplierRatings();
       const categoryCount = await Category.estimatedDocumentCount();
       if (categoryCount === 0) {
         await seedCatalog();

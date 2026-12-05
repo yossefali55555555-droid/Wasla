@@ -660,6 +660,31 @@ test('cart: one order with several lines from one supplier, delivered per line',
   assert.equal(res.body.valid, false, 'editing one line breaks the seal');
 });
 
+test('supplier rating: computed from delivery records and shown on offers', async () => {
+  const supplierUser = await models.User.findById(ctx.supplierId).lean();
+  assert.ok(supplierUser.rating && supplierUser.rating.computedAt, 'rating stored after deliveries');
+  assert.equal(supplierUser.rating.completedOrders, 2);
+  assert.equal(supplierUser.rating.fullDeliveryRate, 0, 'both deliveries had a shortage');
+  assert.equal(supplierUser.rating.score ?? null, null, 'no score before 3 completed orders');
+
+  let res = await ctx.supplier.get('/api/supplier/summary');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.rating.completedOrders, 2);
+  assert.equal(res.body.rating.score, null);
+  assert.equal(res.body.ratingMinimum, 3);
+
+  res = await ctx.contractor.get('/api/offers?sort=rating');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.sort, 'rating');
+  const mine = res.body.offers.find((o) => o.supplier.id === ctx.supplierId);
+  assert.ok(mine, JSON.stringify(res.body.offers.map((o) => o.supplier)));
+  assert.equal(mine.supplier.rating.completedOrders, 2);
+
+  // Completed orders carry a short seal reference for the invoice
+  res = await ctx.contractor.get(`/api/orders/${ctx.orderId}`);
+  assert.match(res.body.order.sealRef, /^[A-F0-9]{12}$/);
+});
+
 test('supplier rejection flow and offer deletion', async () => {
   let res = await ctx.contractor.post('/api/orders', {
     offerId: ctx.offer2Id,
