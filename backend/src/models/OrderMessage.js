@@ -20,16 +20,28 @@ const orderMessageSchema = new mongoose.Schema(
 orderMessageSchema.index({ order: 1, createdAt: 1 });
 orderMessageSchema.index({ order: 1, readBy: 1 });
 
-// Immutable: block updates and deletes through the model.
-const immutable = function blockChange(next) {
-  next(new Error('Order messages cannot be changed.'));
-};
-orderMessageSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete', 'replaceOne'], function guard(next) {
-  // Only marking as read is allowed.
-  const update = this.getUpdate ? this.getUpdate() : null;
-  const keys = update ? Object.keys(update) : [];
-  if (keys.length && keys.every((k) => k === '$addToSet' && Object.keys(update[k]).every((f) => f === 'readBy'))) return next();
-  return immutable(next);
-});
+// Immutable: block updates and deletes through the model. The only change
+// allowed is adding a reader to `readBy` (read receipts).
+const READ_ONLY_OPS = new Set(['$addToSet']);
+function onlyMarksRead(update) {
+  if (!update || typeof update !== 'object') return false;
+  const ops = Object.entries(update).filter(([, fields]) => fields && Object.keys(fields).length);
+  if (!ops.length) return false;
+  return ops.every(([op, fields]) => {
+    const keys = Object.keys(fields);
+    if (op === '$setOnInsert') return keys.every((k) => k === 'createdAt'); // added by timestamps
+    return READ_ONLY_OPS.has(op) && keys.every((k) => k === 'readBy');
+  });
+}
+
+orderMessageSchema.pre(
+  ['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete', 'replaceOne'],
+  { document: false, query: true },
+  function guard(next) {
+    const isUpdate = ['updateOne', 'updateMany', 'findOneAndUpdate'].includes(this.op);
+    if (isUpdate && onlyMarksRead(this.getUpdate())) return next();
+    return next(new Error('Order messages cannot be changed.'));
+  }
+);
 
 export const OrderMessage = mongoose.models.OrderMessage || mongoose.model('OrderMessage', orderMessageSchema);

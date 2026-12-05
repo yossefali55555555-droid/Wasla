@@ -40,7 +40,11 @@ export async function listMessages(req, res) {
     .limit(MAX_THREAD)
     .populate('sender', 'name company')
     .lean();
-  await OrderMessage.updateMany({ order: order._id, sender: { $ne: me }, readBy: { $ne: me } }, { $addToSet: { readBy: me } });
+  await OrderMessage.updateMany(
+    { order: order._id, sender: { $ne: me }, readBy: { $ne: me } },
+    { $addToSet: { readBy: me } },
+    { timestamps: false }
+  );
   res.set('Cache-Control', 'no-store');
   res.json({ messages: messages.map((m) => serializeMessage(m, me.toString())) });
 }
