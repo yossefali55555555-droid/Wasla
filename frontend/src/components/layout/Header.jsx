@@ -13,26 +13,27 @@ const BASE = import.meta.env.BASE_URL;
 
 const NAV_BY_ROLE = {
   contractor: [
-    { to: '/contractor', label: 'الرئيسية', end: true },
-    { to: '/contractor/browse', label: 'تصفح العروض' },
-    { to: '/contractor/orders', label: 'طلباتي' },
-    { to: '/contractor/reports', label: 'التقارير' },
-    { to: '/profile', label: 'حسابي' }
+    { to: '/contractor', label: 'الرئيسية', icon: 'home', end: true },
+    { to: '/contractor/browse', label: 'تصفح العروض', icon: 'search' },
+    { to: '/contractor/orders', label: 'طلباتي', icon: 'receipt' },
+    { to: '/contractor/reports', label: 'التقارير', icon: 'chart' },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
   supplier: [
-    { to: '/supplier', label: 'الرئيسية', end: true },
-    { to: '/supplier/offers', label: 'عروضي' },
-    { to: '/supplier/prices', label: 'الأسعار' },
-    { to: '/supplier/orders', label: 'الطلبات' },
-    { to: '/supplier/reports', label: 'التقارير' },
-    { to: '/profile', label: 'حسابي' }
+    { to: '/supplier', label: 'الرئيسية', icon: 'home', end: true },
+    { to: '/supplier/orders', label: 'الطلبات', icon: 'inbox' },
+    { to: '/supplier/offers', label: 'عروضي', icon: 'tag' },
+    { to: '/supplier/prices', label: 'الأسعار', icon: 'banknote' },
+    { to: '/supplier/reports', label: 'التقارير', icon: 'chart' },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
   admin: [
-    { to: '/admin', label: 'لوحة التحكم', end: true },
-    { to: '/admin/accounts', label: 'الحسابات' },
-    { to: '/admin/offers', label: 'العروض' },
-    { to: '/admin/orders', label: 'الطلبات' },
-    { to: '/admin/catalog', label: 'الكتالوج' }
+    { to: '/admin', label: 'لوحة التحكم', icon: 'home', end: true },
+    { to: '/admin/accounts', label: 'الحسابات', icon: 'users' },
+    { to: '/admin/offers', label: 'العروض', icon: 'tag' },
+    { to: '/admin/orders', label: 'الطلبات', icon: 'receipt' },
+    { to: '/admin/catalog', label: 'الكتالوج', icon: 'layers' },
+    { to: '/admin/reports', label: 'التقارير', icon: 'chart' }
   ]
 };
 
@@ -74,7 +75,7 @@ export default function Header() {
         <nav className="main-nav" aria-label="القائمة الرئيسية">
           {links.map((link) => (
             <NavLink key={link.to} to={link.to} end={link.end}>
-              {link.label}
+              <Icon name={link.icon} size={17} /> {link.label}
             </NavLink>
           ))}
         </nav>
@@ -150,10 +151,14 @@ export default function Header() {
           </span>
           {links.map((link) => (
             <NavLink key={link.to} to={link.to} end={link.end}>
-              {link.label}
+              <Icon name={link.icon} size={20} /> {link.label}
             </NavLink>
           ))}
-          {approved ? <NavLink to="/notifications">الإشعارات</NavLink> : null}
+          {approved ? (
+            <NavLink to="/notifications">
+              <Icon name="bell" size={20} /> الإشعارات
+            </NavLink>
+          ) : null}
           <button type="button" className="link-like" onClick={handleLogout}>
             <Icon name="logout" size={18} />
             تسجيل الخروج

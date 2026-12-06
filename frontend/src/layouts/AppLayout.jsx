@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Header from '../components/layout/Header.jsx';
+import BottomNav from '../components/layout/BottomNav.jsx';
 import Footer from '../components/layout/Footer.jsx';
 import AssistantWidget from '../components/assistant/AssistantWidget.jsx';
 import { PushPrompt } from '../components/common/PushNotifications.jsx';
@@ -27,6 +28,7 @@ export default function AppLayout() {
       </main>
       <Footer />
       {showAssistant ? <AssistantWidget key={user.id} /> : null}
+      <BottomNav />
     </div>
   );
 }

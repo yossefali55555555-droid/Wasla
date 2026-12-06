@@ -9,6 +9,15 @@ import { Loading, ErrorState, EmptyState, OfferStatus, Spinner, FieldError } fro
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import Icon from '../../components/common/Icon.jsx';
+import { useUrlParam } from '../../hooks/useUrlParam.js';
+
+const OFFER_FILTERS = [
+  { value: '', label: 'الكل', test: () => true },
+  { value: 'approved', label: 'شغالة', test: (o) => o.status === 'approved' && o.active },
+  { value: 'pending', label: 'مستنية الموافقة', test: (o) => o.status === 'pending' || Boolean(o.pendingPrice) },
+  { value: 'paused', label: 'موقوفة', test: (o) => o.status === 'approved' && !o.active },
+  { value: 'rejected', label: 'مرفوضة', test: (o) => o.status === 'rejected' }
+];
 import { formatMoney, formatDateTime } from '../../utils/format.js';
 
 const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', unitConfirmed: false };
@@ -25,6 +34,11 @@ export default function SupplierOffers() {
   const categories = useAsync(() => catalogService.categories(), []);
   const offers = useAsync(() => offerService.mine(), []);
   const [searchParams] = useSearchParams();
+  const [offerFilter, setOfferFilter] = useUrlParam('status', '', ['approved', 'pending', 'rejected', 'paused']);
+  // Opened from the dashboard (?status=…): go straight to the list.
+  useEffect(() => {
+    if (offerFilter && offers.data) document.getElementById('my-offers')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [Boolean(offers.data)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Links from the assistant (?category=&item=) preselect the product.
   const [form, setForm] = useState(() => ({
     ...EMPTY_FORM,
@@ -148,6 +162,8 @@ export default function SupplierOffers() {
   };
 
   const noLocation = !user.location;
+  const filterDef = OFFER_FILTERS.find((f) => f.value === offerFilter) || OFFER_FILTERS[0];
+  const shownOffers = (offers.data || []).filter(filterDef.test);
 
   return (
     <div className="container">
@@ -310,7 +326,7 @@ export default function SupplierOffers() {
         </aside>
       </div>
 
-      <section className="section">
+      <section className="section" id="my-offers">
         <div className="section-title">
           <h2>كل عروضي</h2>
           <Link to="/supplier/prices" className="btn btn-outline btn-sm">
@@ -326,7 +342,28 @@ export default function SupplierOffers() {
           </EmptyState>
         ) : null}
         {offers.data && offers.data.length > 0 ? (
-          <div className="table-wrap">
+          <div className="tabs mb-3" role="tablist" aria-label="فلتر العروض">
+            {OFFER_FILTERS.map((f) => (
+              <button
+                key={f.value || 'all'}
+                type="button"
+                role="tab"
+                aria-selected={offerFilter === f.value}
+                className={offerFilter === f.value ? 'active' : ''}
+                onClick={() => setOfferFilter(f.value)}
+              >
+                {f.label} ({offers.data.filter(f.test).length.toLocaleString('ar-EG')})
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {offers.data && offers.data.length > 0 && shownOffers.length === 0 ? (
+          <EmptyState icon="tag" title="مفيش عروض هنا">
+            مفيش عروض بالحالة دي.
+          </EmptyState>
+        ) : null}
+        {offers.data && shownOffers.length > 0 ? (
+          <div className="table-wrap" id="offers-table">
             <table className="table" data-testid="my-offers-table">
               <thead>
                 <tr>
@@ -341,7 +378,7 @@ export default function SupplierOffers() {
                 </tr>
               </thead>
               <tbody>
-                {offers.data.map((offer) => (
+                {shownOffers.map((offer) => (
                   <tr key={offer.id}>
                     <td className="bold">{offer.itemName}</td>
                     <td>

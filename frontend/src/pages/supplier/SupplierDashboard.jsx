@@ -8,6 +8,7 @@ import { Loading, ErrorState, EmptyState } from '../../components/common/Feedbac
 import OrderCard from '../../components/orders/OrderCard.jsx';
 import { formatMoney, formatQty } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
+import StatLink from '../../components/common/StatLink.jsx';
 import { ratingPercent } from '../../components/offers/SupplierRating.jsx';
 
 export default function SupplierDashboard() {
@@ -40,36 +41,12 @@ export default function SupplierDashboard() {
       {summary.error ? <ErrorState error={summary.error} onRetry={summary.reload} /> : null}
       {summary.data ? (
         <div className="stats-grid">
-          <div className="card stat-card accent-gold">
-            <span className="stat-card__icon"><Icon name="inbox" /></span>
-            <span className="stat-card__label">طلبات مستنية ردّك</span>
-            <span className="stat-card__value">{summary.data.orders.pending}</span>
-          </div>
-          <div className="card stat-card accent-sky">
-            <span className="stat-card__icon"><Icon name="truck" /></span>
-            <span className="stat-card__label">طلبات في الطريق</span>
-            <span className="stat-card__value">{summary.data.orders.confirmed}</span>
-          </div>
-          <div className="card stat-card accent-success">
-            <span className="stat-card__icon"><Icon name="banknote" /></span>
-            <span className="stat-card__label">قيمة الطلبات المستلمة</span>
-            <span className="stat-card__value">{formatMoney(summary.data.completedValue)}</span>
-          </div>
-          <div className="card stat-card accent-blue">
-            <span className="stat-card__icon"><Icon name="checkCircle" /></span>
-            <span className="stat-card__label">عروض معتمدة</span>
-            <span className="stat-card__value">{summary.data.offers.approved}</span>
-          </div>
-          <div className="card stat-card accent-gold">
-            <span className="stat-card__icon"><Icon name="clock" /></span>
-            <span className="stat-card__label">عروض مستنية الموافقة</span>
-            <span className="stat-card__value">{summary.data.offers.pending}</span>
-          </div>
-          <div className="card stat-card accent-danger">
-            <span className="stat-card__icon"><Icon name="box" /></span>
-            <span className="stat-card__label">طلبات اتسلمت</span>
-            <span className="stat-card__value">{summary.data.orders.completed}</span>
-          </div>
+          <StatLink to="/supplier/orders?status=pending" icon="inbox" label="طلبات مستنية ردّك" value={summary.data.orders.pending} accent="gold" hint="رد عليها" />
+          <StatLink to="/supplier/orders?status=confirmed" icon="truck" label="طلبات في الطريق" value={summary.data.orders.confirmed} accent="sky" hint="تابعها" />
+          <StatLink to="/supplier/orders?status=completed" icon="box" label="طلبات اتسلمت" value={summary.data.orders.completed} accent="success" hint="شوفها" />
+          <StatLink to="/supplier/reports" icon="banknote" label="قيمة اللي اتسلم" value={formatMoney(summary.data.completedValue)} accent="success" hint="تقرير المبيعات" />
+          <StatLink to="/supplier/offers?status=approved" icon="checkCircle" label="عروض شغالة" value={summary.data.offers.approved} accent="blue" hint="عروضي" />
+          <StatLink to="/supplier/offers?status=pending" icon="clock" label="عروض مستنية الموافقة" value={summary.data.offers.pending} accent="gold" hint="عروضي" />
         </div>
       ) : null}
 
@@ -78,12 +55,22 @@ export default function SupplierDashboard() {
       <section className="section">
         <div className="section-title">
           <h2>طلبات جديدة مستنية ردّك</h2>
-          <Link to="/supplier/orders">كل الطلبات</Link>
+          <Link to="/supplier/orders" className="see-all">
+            كل الطلبات <Icon name="chevronLeft" size={16} />
+          </Link>
         </div>
         {pending.loading && !pending.data ? <Loading /> : null}
         {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
         {pending.data && pending.data.length === 0 ? (
-          <EmptyState icon="inbox" title="مفيش طلبات جديدة">
+          <EmptyState
+            icon="inbox"
+            title="مفيش طلبات جديدة"
+            action={
+              <Link to="/supplier/offers" className="btn btn-outline">
+                راجع عروضك
+              </Link>
+            }
+          >
             أول ما مقاول يطلب من عروضك هيظهر الطلب هنا وهيوصلك إشعار.
           </EmptyState>
         ) : null}

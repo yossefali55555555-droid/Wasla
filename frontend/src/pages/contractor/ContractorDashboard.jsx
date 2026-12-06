@@ -7,6 +7,7 @@ import { Loading, ErrorState, EmptyState } from '../../components/common/Feedbac
 import OrderCard from '../../components/orders/OrderCard.jsx';
 import { formatMoney } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
+import StatLink from '../../components/common/StatLink.jsx';
 
 export default function ContractorDashboard() {
   useDocumentTitle('لوحة المقاول');
@@ -26,42 +27,55 @@ export default function ContractorDashboard() {
         </Link>
       </div>
 
+      <nav className="quick-actions" aria-label="اختصارات">
+        <Link to="/contractor/browse" className="quick-action">
+          <Icon name="search" size={26} />
+          <span>دوّر على منتج</span>
+        </Link>
+        <Link to="/contractor/cart" className="quick-action">
+          <Icon name="cart" size={26} />
+          <span>السلة</span>
+        </Link>
+        <Link to="/contractor/orders" className="quick-action">
+          <Icon name="receipt" size={26} />
+          <span>طلباتي</span>
+        </Link>
+        <Link to="/contractor/reports" className="quick-action">
+          <Icon name="chart" size={26} />
+          <span>صرفت كام</span>
+        </Link>
+      </nav>
+
       {summary.loading && !summary.data ? <Loading /> : null}
       {summary.error ? <ErrorState error={summary.error} onRetry={summary.reload} /> : null}
       {summary.data ? (
         <div className="stats-grid">
-          <div className="card stat-card accent-gold">
-            <span className="stat-card__icon"><Icon name="clock" /></span>
-            <span className="stat-card__label">مستنية تأكيد المورد</span>
-            <span className="stat-card__value">{summary.data.orders.pending}</span>
-          </div>
-          <div className="card stat-card accent-sky">
-            <span className="stat-card__icon"><Icon name="truck" /></span>
-            <span className="stat-card__label">في الطريق</span>
-            <span className="stat-card__value">{summary.data.orders.confirmed}</span>
-          </div>
-          <div className="card stat-card accent-success">
-            <span className="stat-card__icon"><Icon name="box" /></span>
-            <span className="stat-card__label">اتسلمت</span>
-            <span className="stat-card__value">{summary.data.orders.completed}</span>
-          </div>
-          <div className="card stat-card accent-blue">
-            <span className="stat-card__icon"><Icon name="banknote" /></span>
-            <span className="stat-card__label">إجمالي المدفوع (حسب المستلم)</span>
-            <span className="stat-card__value">{formatMoney(summary.data.completedValue)}</span>
-          </div>
+          <StatLink to="/contractor/orders?status=pending" icon="clock" label="مستنية تأكيد المورد" value={summary.data.orders.pending} accent="gold" hint="شوفها" />
+          <StatLink to="/contractor/orders?status=confirmed" icon="truck" label="في الطريق ليك" value={summary.data.orders.confirmed} accent="sky" hint="تابعها" />
+          <StatLink to="/contractor/orders?status=completed" icon="box" label="اتسلمت" value={summary.data.orders.completed} accent="success" hint="شوفها" />
+          <StatLink to="/contractor/reports" icon="banknote" label="اللي اتصرف (على المستلم)" value={formatMoney(summary.data.completedValue)} accent="blue" hint="تقرير المشاريع" />
         </div>
       ) : null}
 
       <section className="section">
         <div className="section-title">
           <h2>طلبات في الطريق ليك</h2>
-          <Link to="/contractor/orders">كل طلباتي</Link>
+          <Link to="/contractor/orders" className="see-all">
+            كل طلباتي <Icon name="chevronLeft" size={16} />
+          </Link>
         </div>
         {active.loading && !active.data ? <Loading /> : null}
         {active.error ? <ErrorState error={active.error} onRetry={active.reload} /> : null}
         {active.data && active.data.length === 0 ? (
-          <EmptyState icon="truck" title="مفيش طلبات في الطريق">
+          <EmptyState
+            icon="truck"
+            title="مفيش طلبات في الطريق"
+            action={
+              <Link to="/contractor/browse" className="btn btn-cta">
+                <Icon name="search" size={18} /> اطلب مواد
+              </Link>
+            }
+          >
             لما مورد يأكد طلب ليك هيظهر هنا، ومنه تأكد الاستلام لما السواق يوصل.
           </EmptyState>
         ) : null}

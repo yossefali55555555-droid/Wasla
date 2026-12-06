@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { adminService } from '../../services/admin.js';
@@ -7,8 +7,9 @@ import { Loading, ErrorState, EmptyState, OrderStatus } from '../../components/c
 import { formatMoney, formatQty, formatDateTime, linesText } from '../../utils/format.js';
 
 export default function AdminOrders() {
+  const navigate = useNavigate();
   useDocumentTitle('كل الطلبات');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useUrlParam('status', '', ['pending', 'confirmed', 'completed', 'rejected']);
   const { data, error, loading, reload } = useAsync(() => adminService.orders({ status }), [status]);
 
   return (
@@ -50,7 +51,7 @@ export default function AdminOrders() {
             </thead>
             <tbody>
               {data.map((order) => (
-                <tr key={order.id}>
+                <tr key={order.id} className="row-link" onClick={(e) => !e.target.closest('a,button') && navigate(`/orders/${order.id}`)}>
                   <td className="ltr">{order.id.slice(-6)}</td>
                   <td className="bold">{order.itemName}</td>
                   <td>{order.contractor.company || order.contractor.name}</td>

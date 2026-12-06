@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
+import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
 import { Loading, ErrorState, EmptyState } from '../../components/common/Feedback.jsx';
@@ -17,7 +17,7 @@ const FILTERS = [
 
 export default function ContractorOrders() {
   useDocumentTitle('طلباتي');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useUrlParam('status', '', ['pending', 'confirmed', 'completed', 'rejected']);
   const { data, error, loading, reload } = useAsync(() => orderService.list(status), [status]);
 
   return (

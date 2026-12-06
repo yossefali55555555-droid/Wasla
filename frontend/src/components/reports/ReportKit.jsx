@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import { Spinner } from '../common/Feedback.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -149,7 +150,8 @@ export function Bars({ rows, valueKey, labelOf, money = true, secondKey, secondL
 }
 
 /** Table with right-aligned figures. columns: [{ header, key | value(row), type }] */
-export function ReportTable({ columns, rows, empty = 'مفيش بيانات في الفترة دي.', testId }) {
+export function ReportTable({ columns, rows, empty = 'مفيش بيانات في الفترة دي.', testId, rowLink }) {
+  const navigate = useNavigate();
   if (!rows.length) return <p className="muted mb-0">{empty}</p>;
   const show = (c, row) => {
     const v = typeof c.value === 'function' ? c.value(row) : row[c.key];
@@ -173,7 +175,11 @@ export function ReportTable({ columns, rows, empty = 'مفيش بيانات في
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={row.id || row.siteId || row.name || row.itemName || row.month || i}>
+            <tr
+              key={row.id || row.siteId || row.name || row.itemName || row.month || i}
+              className={rowLink ? 'row-link' : undefined}
+              onClick={rowLink ? () => navigate(rowLink(row)) : undefined}
+            >
               {columns.map((c) => (
                 <td key={c.header} className={c.type && c.type !== 'text' ? 'num' : ''}>
                   {show(c, row)}

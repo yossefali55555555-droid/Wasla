@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
+import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
@@ -86,8 +87,16 @@ export default function AdminAccounts() {
   const toast = useToast();
   const { refreshStats } = useOutletContext();
   const pending = useAsync(() => adminService.users({ status: 'pending' }), []);
-  const [roleFilter, setRoleFilter] = useState('');
-  const all = useAsync(() => adminService.users({ role: roleFilter }), [roleFilter]);
+  const [roleFilter, setRoleFilter] = useUrlParam('role', '', ['contractor', 'supplier', 'admin']);
+  const [statusFilter, setStatusFilter] = useUrlParam('status', '', ['pending', 'approved', 'rejected']);
+  const all = useAsync(() => adminService.users({ role: roleFilter, status: statusFilter }), [roleFilter, statusFilter]);
+
+  // Dashboard links (?role=…) jump straight to the full list.
+  useEffect(() => {
+    if ((roleFilter || statusFilter === 'approved' || statusFilter === 'rejected') && all.data) {
+      document.getElementById('all-users')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [Boolean(all.data)]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busyId, setBusyId] = useState(null);
   const [resetFor, setResetFor] = useState(null); // { user, url, expiresAt }
 
@@ -162,15 +171,23 @@ export default function AdminAccounts() {
         ) : null}
       </section>
 
-      <section>
+      <section id="all-users">
         <div className="section-title">
           <h2>كل المستخدمين</h2>
-          <select className="select" style={{ width: 'auto' }} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="فلتر النوع">
-            <option value="">الكل</option>
-            <option value="contractor">مقاولين</option>
-            <option value="supplier">موردين</option>
-            <option value="admin">أدمن</option>
-          </select>
+          <div className="filter-row">
+            <select className="select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="النوع">
+              <option value="">كل الأنواع</option>
+              <option value="contractor">مقاولين</option>
+              <option value="supplier">موردين</option>
+              <option value="admin">أدمن</option>
+            </select>
+            <select className="select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="الحالة">
+              <option value="">كل الحالات</option>
+              <option value="approved">مفعّل</option>
+              <option value="pending">مستني المراجعة</option>
+              <option value="rejected">مرفوض</option>
+            </select>
+          </div>
         </div>
         {all.loading && !all.data ? <Loading /> : null}
         {all.error ? <ErrorState error={all.error} onRetry={all.reload} /> : null}

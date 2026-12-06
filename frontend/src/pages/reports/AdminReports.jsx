@@ -115,7 +115,7 @@ export default function AdminReports() {
 
           <section className="card">
             <h2>الطلبات</h2>
-            <ReportTable columns={ORDERS} rows={d.orders.slice(0, 50)} />
+            <ReportTable columns={ORDERS} rows={d.orders.slice(0, 50)} rowLink={(row) => `/orders/${row.id}`} />
             {d.orders.length > 50 ? <p className="xsmall muted mt-3 mb-0">بيظهر آخر ٥٠ طلب. ملف الـ Excel فيه كل الطلبات ({d.orders.length.toLocaleString('ar-EG')}).</p> : null}
           </section>
         </>

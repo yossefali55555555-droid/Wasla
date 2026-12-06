@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
+import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
@@ -13,11 +14,18 @@ export default function AdminOffers() {
   const toast = useToast();
   const { refreshStats } = useOutletContext();
   const pending = useAsync(() => adminService.offers({ status: 'pending' }), []);
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useUrlParam('status', '', ['pending', 'approved', 'rejected']);
   const all = useAsync(() => adminService.offers({ status: statusFilter }), [statusFilter]);
   const [busyId, setBusyId] = useState(null);
   const prices = useAsync(() => adminService.priceChanges(), []);
   const [reasons, setReasons] = useState({});
+
+  // Links like /admin/offers#prices or ?status=… open the right part of the page.
+  useEffect(() => {
+    if (!prices.data) return;
+    const target = window.location.hash === '#prices' ? 'prices' : statusFilter ? 'all-offers' : null;
+    if (target) document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [prices.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const decidePrice = async (offer, decision) => {
     setBusyId(offer.id);
@@ -179,7 +187,7 @@ export default function AdminOffers() {
         ) : null}
       </section>
 
-      <section>
+      <section id="all-offers">
         <div className="section-title">
           <h2>كل العروض</h2>
           <select className="select" style={{ width: 'auto' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="فلتر الحالة">
