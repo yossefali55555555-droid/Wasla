@@ -28,7 +28,7 @@ const NAV_BY_ROLE = {
     { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
   admin: [
-    { to: '/admin', label: 'لوحة التحكم', icon: 'home', end: true },
+    { to: '/admin', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/admin/accounts', label: 'الحسابات', icon: 'users' },
     { to: '/admin/offers', label: 'العروض', icon: 'tag' },
     { to: '/admin/orders', label: 'الطلبات', icon: 'receipt' },
