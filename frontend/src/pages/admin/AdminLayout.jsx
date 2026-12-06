@@ -9,6 +9,7 @@ const TABS = [
   { to: '/admin/orders', label: 'الطلبات' },
   { to: '/admin/shortages', label: 'العجز', countKey: 'shortageOrders' },
   { to: '/admin/reports', label: 'التقارير' },
+  { to: '/admin/boq', label: 'جرّب المقايسة' },
   { to: '/admin/catalog', label: 'الكتالوج' }
 ];
 

@@ -71,6 +71,8 @@ const userSchema = new mongoose.Schema(
       default: [],
       validate: [(v) => v.length <= 20, 'أقصى عدد مواقع ٢٠.']
     },
+    // Demo accounts created from the admin panel (removable in one click).
+    isDemo: { type: Boolean, default: false, index: true },
     // Bumped when the password is reset: every older session is signed out.
     sessionVersion: { type: Number, default: 0 },
     // Notifications by email (when email sending is set up). Users can turn it off.
@@ -101,6 +103,7 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     accountNumber: this.accountNumber,
     address: this.address,
     emailNotifications: this.emailNotifications !== false,
+    isDemo: Boolean(this.isDemo),
     sites:
       this.role === 'contractor'
         ? (this.sites || []).map((site) => ({

@@ -8,11 +8,11 @@ import { env } from '../config/env.js';
 import { AppError, notFound } from '../utils/AppError.js';
 
 const EMAIL_LINK_TTL_MS = 60 * 60 * 1000; // 1 hour
-const ADMIN_LINK_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (sent by hand, e.g. WhatsApp)
+export const ADMIN_LINK_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (sent by hand, e.g. WhatsApp)
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
-async function createResetLink(userId, createdBy, ttlMs) {
+export async function createResetLink(userId, createdBy, ttlMs) {
   const token = crypto.randomBytes(32).toString('base64url'); // 43 chars
   await PasswordReset.create({ user: userId, tokenHash: hashToken(token), createdBy, expiresAt: new Date(Date.now() + ttlMs) });
   return { token, url: `${env.APP_URL}/reset-password?token=${token}`, expiresAt: new Date(Date.now() + ttlMs) };

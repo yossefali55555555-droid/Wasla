@@ -18,6 +18,7 @@ import ContractorDashboard from './pages/contractor/ContractorDashboard.jsx';
 import BrowseOffers from './pages/contractor/BrowseOffers.jsx';
 import ContractorOrders from './pages/contractor/ContractorOrders.jsx';
 import CartPage from './pages/contractor/CartPage.jsx';
+import BoqPage from './pages/contractor/BoqPage.jsx';
 import InvoicePage from './pages/shared/InvoicePage.jsx';
 
 import SupplierDashboard from './pages/supplier/SupplierDashboard.jsx';
@@ -72,6 +73,7 @@ export default function App() {
                       <Route path="contractor/browse" element={<BrowseOffers />} />
                       <Route path="contractor/orders" element={<ContractorOrders />} />
                       <Route path="contractor/cart" element={<CartPage />} />
+                      <Route path="contractor/boq" element={<BoqPage />} />
                       <Route path="contractor/reports" element={<ContractorReports />} />
                     </Route>
 
@@ -95,6 +97,7 @@ export default function App() {
                         <Route path="orders" element={<AdminOrders />} />
                         <Route path="shortages" element={<AdminShortages />} />
                         <Route path="reports" element={<AdminReports />} />
+                        <Route path="boq" element={<BoqPage />} />
                         <Route path="catalog" element={<AdminCatalog />} />
                       </Route>
                     </Route>

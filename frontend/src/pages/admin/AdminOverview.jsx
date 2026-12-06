@@ -4,10 +4,11 @@ import { Loading, ErrorState } from '../../components/common/Feedback.jsx';
 import { formatMoney } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import StatLink from '../../components/common/StatLink.jsx';
+import DemoDataCard from '../../components/admin/DemoDataCard.jsx';
 
 export default function AdminOverview() {
   useDocumentTitle('لوحة الإدارة');
-  const { stats } = useOutletContext();
+  const { stats, refreshStats } = useOutletContext();
 
   if (stats.loading && !stats.data) return <Loading />;
   if (stats.error) return <ErrorState error={stats.error} onRetry={stats.reload} />;
@@ -60,6 +61,8 @@ export default function AdminOverview() {
         />
         <StatLink to="/admin/shortages" icon="alert" label="طلبات اتسلمت بعجز" value={s.shortageOrders} accent="danger" hint="التفاصيل" valueTestId="shortage-count" />
       </div>
+
+      <DemoDataCard onChanged={refreshStats} />
     </div>
   );
 }

@@ -15,6 +15,7 @@ const NAV_BY_ROLE = {
   contractor: [
     { to: '/contractor', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/contractor/browse', label: 'تصفح العروض', icon: 'search' },
+    { to: '/contractor/boq', label: 'المقايسة', icon: 'clipboard' },
     { to: '/contractor/orders', label: 'طلباتي', icon: 'receipt' },
     { to: '/contractor/reports', label: 'التقارير', icon: 'chart' },
     { to: '/profile', label: 'حسابي', icon: 'user' }

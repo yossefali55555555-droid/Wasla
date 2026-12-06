@@ -32,9 +32,9 @@ export default function ContractorDashboard() {
           <Icon name="search" size={26} />
           <span>دوّر على منتج</span>
         </Link>
-        <Link to="/contractor/cart" className="quick-action">
-          <Icon name="cart" size={26} />
-          <span>السلة</span>
+        <Link to="/contractor/boq" className="quick-action">
+          <Icon name="clipboard" size={26} />
+          <span>ارفع مقايسة</span>
         </Link>
         <Link to="/contractor/orders" className="quick-action">
           <Icon name="receipt" size={26} />

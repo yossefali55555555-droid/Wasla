@@ -2094,3 +2094,31 @@ textarea {
   .install-btn__text { display: none; }
 }
 .install-btn, .install-btn__text, .header-user strong, .header-user span { white-space: nowrap; }
+
+/* ── BOQ (المقايسة) ── */
+.boq-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 0; margin: 0 0 var(--space-4); font-weight: 700; color: var(--color-text-muted, #667085); }
+.boq-steps li { display: inline-flex; align-items: center; gap: 8px; }
+.boq-steps li span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid currentColor; font-size: 14px; }
+.boq-steps li.current { color: var(--color-primary, #00549c); }
+.boq-steps li.done { color: var(--color-success); }
+[data-theme='dark'] .boq-steps li.current { color: var(--color-accent, #7cc4ff); }
+.boq-input h2 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-lg); }
+.boq-or { border: 0; border-top: 1px dashed var(--color-border); margin: var(--space-4) 0; }
+.boq-counts { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.conf { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.conf.ok { color: var(--color-success); }
+.conf.check { color: var(--color-warning, #b54708); }
+.conf.none { color: var(--color-danger); }
+.boq-table select { min-width: 220px; }
+.conf-row.none td { background: color-mix(in srgb, var(--color-danger) 6%, transparent); }
+.conf-row.check td { background: color-mix(in srgb, var(--brand-gold) 8%, transparent); }
+.boq-qty { display: flex; align-items: center; gap: 6px; }
+.boq-qty .input { width: 7em; }
+.boq-options { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; margin-top: var(--space-4); }
+.boq-options .select { min-width: 180px; }
+.boq-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-3); }
+.boq-plan { display: grid; gap: 4px; text-align: start; cursor: pointer; font: inherit; color: inherit; border: 2px solid var(--color-border); }
+.boq-plan.selected { border-color: var(--color-primary, #00549c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary, #00549c) 18%, transparent); }
+.boq-plan__title { font-weight: 800; font-size: var(--fs-lg); }
+.boq-plan__total { font-weight: 800; font-size: clamp(22px, 3vw, 28px); color: var(--color-primary, #00549c); font-variant-numeric: tabular-nums; }
+[data-theme='dark'] .boq-plan__total { color: var(--color-accent, #7cc4ff); }

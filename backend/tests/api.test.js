@@ -993,6 +993,60 @@ test('order messages: parties and admins only, photo allowed, immutable, unread 
   assert.equal(await models.OrderMessage.countDocuments({ order: orderId }), 4);
 });
 
+test('demo data and BOQ: match lines, three plans, admin-only demo tools', async () => {
+  let res = await ctx.contractor.post('/api/admin/demo', {});
+  assert.equal(res.status, 403, 'admin only');
+  res = await ctx.admin.post('/api/admin/demo', {});
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.ok(res.body.createdOffers > 5);
+  assert.equal(res.body.accounts.length, 3);
+  assert.ok(res.body.accounts.every((a) => /reset-password\?token=/.test(a.setPasswordUrl)), 'set-password links, no passwords');
+  const demoSupplierIds = res.body.accounts.filter((a) => a.role === 'supplier').map((a) => a.id);
+  res = await ctx.admin.post('/api/admin/demo', {});
+  assert.equal(res.body.createdOffers, 0, 'running it again adds nothing');
+
+  res = await ctx.supplier.post('/api/boq/match', { lines: [{ name: 'x', quantity: 1 }] });
+  assert.equal(res.status, 403, 'suppliers cannot use the BOQ');
+  res = await ctx.contractor.post('/api/boq/match', {
+    lines: [
+      { name: 'حديد تسليح ١٦ مم', quantity: 20, unit: 'طن' },
+      { name: 'سيراميك ارضيات', quantity: 120, unit: 'م2' },
+      { name: 'حاجة مش في الكتالوج خالص', quantity: 3 }
+    ]
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const [steel, tiles, unknownLine] = res.body.lines;
+  assert.equal(steel.confidence, 'high');
+  assert.match(steel.match.name, /16/);
+  assert.equal(tiles.confidence, 'high');
+  assert.equal(unknownLine.confidence, 'none');
+
+  res = await ctx.contractor.post('/api/boq/price', {
+    lines: [
+      { masterItemId: steel.match.id, quantity: 20, text: steel.text },
+      { masterItemId: tiles.match.id, quantity: 120, text: tiles.text }
+    ],
+    location: { lat: 30.0074, lng: 31.4913 }
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const ids = res.body.plans.map((p) => p.id);
+  assert.deepEqual(ids, ['cheapest', 'fewest', 'nearest']);
+  const cheapest = res.body.plans[0];
+  const fewest = res.body.plans[1];
+  assert.ok(cheapest.total <= fewest.total, 'cheapest is never more expensive');
+  assert.ok(fewest.supplierCount <= cheapest.supplierCount, 'fewest uses no more suppliers');
+  cheapest.lines.forEach((l) => assert.equal(l.total, Math.round(l.unitPrice * l.quantity * 100) / 100));
+
+  res = await ctx.admin.post('/api/boq/price', { lines: [{ masterItemId: steel.match.id, quantity: 1 }] });
+  assert.equal(res.status, 200, 'admins can try it');
+
+  res = await ctx.admin.del('/api/admin/demo');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.users, 3);
+  assert.equal(await models.Offer.countDocuments({ supplier: { $in: demoSupplierIds } }), 0);
+  assert.equal(await models.User.countDocuments({ isDemo: true }), 0);
+});
+
 test('forgot password: same answer for any email; admin link resets once and signs out old sessions', async () => {
   const guest = await createClient(app);
   let res = await guest.post('/api/auth/forgot-password', { email: 'nobody@wasla.test' });

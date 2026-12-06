@@ -9,6 +9,8 @@ import * as passwords from '../controllers/passwordController.js';
 import * as push from '../controllers/pushController.js';
 import * as reports from '../controllers/reportController.js';
 import * as messages from '../controllers/messageController.js';
+import * as boq from '../controllers/boqController.js';
+import * as demo from '../controllers/demoController.js';
 import * as catalog from '../controllers/catalogController.js';
 import * as offers from '../controllers/offerController.js';
 import * as orders from '../controllers/orderController.js';
@@ -42,7 +44,9 @@ import {
   bulkPriceSchema,
   cancelOrderSchema,
   siteSchema,
-  reportQuerySchema
+  reportQuerySchema,
+  boqMatchSchema,
+  boqPriceSchema
 } from '../validators/schemas.js';
 
 const router = Router();
@@ -79,6 +83,9 @@ router.get('/catalog/items', ...approved, h(catalog.listMasterItems));
 router.get('/offers', ...contractor, validate(browseQuerySchema, 'query'), h(offers.browseOffers));
 router.get('/offers/mine', ...supplier, h(offers.listMyOffers));
 router.get('/supplier/summary', ...supplier, h(offers.supplierSummary));
+// Bill of quantities (contractors; admins can try it too)
+router.post('/boq/match', requireAuth, requireApproved, requireRole('contractor', 'admin'), assistantLimiter, validate(boqMatchSchema), h(boq.match));
+router.post('/boq/price', requireAuth, requireApproved, requireRole('contractor', 'admin'), assistantLimiter, validate(boqPriceSchema), h(boq.price));
 router.get('/reports/contractor', ...contractor, validate(reportQuerySchema, 'query'), h(reports.contractor));
 router.get('/reports/supplier', ...supplier, validate(reportQuerySchema, 'query'), h(reports.supplier));
 router.get('/reports/admin', ...adminOnly, validate(reportQuerySchema, 'query'), h(reports.admin));
@@ -122,6 +129,9 @@ router.get('/admin/users', ...adminOnly, validate(adminListQuerySchema, 'query')
 router.post('/admin/users/:id/reset-link', ...adminOnly, sensitiveLimiter, h(passwords.adminResetLink));
 router.patch('/admin/users/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setUserStatus));
 router.get('/admin/offers', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listOffers));
+router.get('/admin/demo', ...adminOnly, h(demo.status));
+router.post('/admin/demo', ...adminOnly, sensitiveLimiter, h(demo.create));
+router.delete('/admin/demo', ...adminOnly, sensitiveLimiter, h(demo.remove));
 router.get('/admin/price-changes', ...adminOnly, h(admin.listPriceChanges));
 router.patch('/admin/offers/:id/price-change', ...adminOnly, sensitiveLimiter, validate(priceDecisionSchema), h(admin.decidePriceChange));
 router.patch('/admin/offers/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setOfferStatus));

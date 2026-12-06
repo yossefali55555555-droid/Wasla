@@ -333,3 +333,32 @@ const day = z
 export const reportQuerySchema = z
   .object({ from: day.optional(), to: day.optional() })
   .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'بداية الفترة لازم تكون قبل نهايتها.', path: ['to'] });
+
+const boqQty = z.coerce
+  .number({ invalid_type_error: 'الكمية لازم تكون رقم.' })
+  .positive('الكمية لازم تكون أكبر من صفر.')
+  .max(1000000, 'الكمية كبيرة زيادة.')
+  .transform((v) => Math.round(v * 1000) / 1000);
+
+export const boqMatchSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1, 'اسم البند فاضي.').max(200, 'اسم البند طويل زيادة.'),
+        quantity: boqQty,
+        unit: z.string().trim().max(30).optional(),
+        note: z.string().trim().max(200).optional()
+      })
+    )
+    .min(1, 'المقايسة فاضية.')
+    .max(300, 'أقصى ٣٠٠ بند في المقايسة الواحدة.')
+});
+
+export const boqPriceSchema = z.object({
+  lines: z
+    .array(z.object({ masterItemId: objectId('البند مش صحيح.'), quantity: boqQty, text: z.string().trim().max(200).optional() }))
+    .min(1, 'مفيش بنود متطابقة.')
+    .max(300),
+  location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
+  classType: z.enum(['A', 'B', 'C']).optional()
+});
