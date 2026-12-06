@@ -2093,3 +2093,4 @@ textarea {
   .header-user.desktop-only { display: none; }
   .install-btn__text { display: none; }
 }
+.install-btn, .install-btn__text, .header-user strong, .header-user span { white-space: nowrap; }
