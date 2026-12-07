@@ -36,6 +36,7 @@ import {
   statusDecisionSchema,
   categorySchema,
   masterItemSchema,
+  masterItemUpdateSchema,
   adminDriverSchema,
   adminListQuerySchema,
   adminOrdersQuerySchema,
@@ -175,6 +176,7 @@ router.post('/admin/categories', ...adminOnly, sensitiveLimiter, validate(catego
 router.delete('/admin/categories/:id', ...adminOnly, sensitiveLimiter, h(admin.deleteCategory));
 router.get('/admin/master-items', ...adminOnly, h(admin.listMasterItems));
 router.post('/admin/master-items', ...adminOnly, sensitiveLimiter, validate(masterItemSchema), h(admin.createMasterItem));
+router.patch('/admin/master-items/:id', ...adminOnly, sensitiveLimiter, validate(masterItemUpdateSchema), h(admin.updateMasterItem));
 router.get('/admin/master-items/:id/impact', ...adminOnly, h(admin.masterItemImpact));
 router.delete('/admin/master-items/:id', ...adminOnly, sensitiveLimiter, h(admin.deleteMasterItem));
 

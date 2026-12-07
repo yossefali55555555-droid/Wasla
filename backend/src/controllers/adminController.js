@@ -436,6 +436,45 @@ export async function createMasterItem(req, res) {
   });
 }
 
+/**
+ * Rename a catalog item or fix its unit. Offers carry their own copy of the
+ * unit, so they follow the new unit; their prices are left as they are.
+ * Orders keep their snapshot and never change.
+ */
+export async function updateMasterItem(req, res) {
+  ensureId(req.params.id, 'المنتج مش موجود.');
+  const item = await MasterItem.findById(req.params.id);
+  if (!item) throw notFound('المنتج مش موجود.');
+  const name = req.body.name ?? item.name;
+  const defaultUnit = req.body.defaultUnit ?? item.defaultUnit;
+  if (name !== item.name && (await MasterItem.exists({ _id: { $ne: item._id }, category: item.category, name }))) {
+    throw conflict('فيه منتج بنفس الاسم في القسم ده.');
+  }
+  const unitChanged = defaultUnit !== item.defaultUnit;
+  item.name = name;
+  item.defaultUnit = defaultUnit;
+  await item.save();
+  let updatedOffers = 0;
+  if (unitChanged) {
+    const result = await Offer.updateMany({ masterItem: item._id }, { $set: { unit: defaultUnit } });
+    updatedOffers = result.modifiedCount || 0;
+  }
+  const category = await Category.findById(item.category).lean();
+  const offerCount = await Offer.countDocuments({ masterItem: item._id });
+  res.json({
+    item: {
+      id: item._id.toString(),
+      name: item.name,
+      defaultUnit: item.defaultUnit,
+      categoryId: item.category.toString(),
+      categoryName: category?.name || '',
+      categoryIcon: category?.icon || '',
+      offerCount
+    },
+    updatedOffers
+  });
+}
+
 /** What a delete would affect — shown in the confirmation warning before deleting. */
 export async function masterItemImpact(req, res) {
   ensureId(req.params.id, 'المنتج مش موجود.');

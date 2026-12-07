@@ -18,6 +18,7 @@ export const adminService = {
   deleteCategory: (id) => api.delete(`/admin/categories/${id}`),
   masterItems: (category) => api.get('/admin/master-items', { category }).then((d) => d.items),
   createMasterItem: (payload) => api.post('/admin/master-items', payload).then((d) => d.item),
+  updateMasterItem: (id, payload) => api.patch(`/admin/master-items/${id}`, payload),
   masterItemImpact: (id) => api.get(`/admin/master-items/${id}/impact`).then((d) => d.impact),
   deleteMasterItem: (id) => api.delete(`/admin/master-items/${id}`)
 };

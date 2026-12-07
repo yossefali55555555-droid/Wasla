@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
+import Modal from '../../components/common/Modal.jsx';
 import Icon from '../../components/common/Icon.jsx';
 
 export default function AdminCatalog() {
@@ -24,6 +25,9 @@ export default function AdminCatalog() {
 
   const [deleteCategory, setDeleteCategory] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
+  const [editItem, setEditItem] = useState(null); // { id, name, defaultUnit, original }
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState('');
   const [impact, setImpact] = useState(null);
   const [impactLoading, setImpactLoading] = useState(false);
 
@@ -71,6 +75,31 @@ export default function AdminCatalog() {
       toast.error(err.message);
     } finally {
       setItemBusy(false);
+    }
+  };
+
+  const saveEdit = async (event) => {
+    event.preventDefault();
+    const { original } = editItem;
+    const name = editItem.name.trim();
+    const defaultUnit = editItem.defaultUnit.trim();
+    if (name.length < 2) return setEditError('اسم المنتج لازم يكون حرفين على الأقل.');
+    if (!defaultUnit) return setEditError('اكتب وحدة القياس.');
+    const payload = {};
+    if (name !== original.name) payload.name = name;
+    if (defaultUnit !== original.defaultUnit) payload.defaultUnit = defaultUnit;
+    if (!Object.keys(payload).length) return setEditItem(null);
+    setEditBusy(true);
+    setEditError('');
+    try {
+      const { item, updatedOffers } = await adminService.updateMasterItem(original.id, payload);
+      items.setData((list) => (list || []).map((x) => (x.id === item.id ? item : x)));
+      setEditItem(null);
+      toast.success(updatedOffers ? `اتعدّل المنتج، و${updatedOffers.toLocaleString('ar-EG')} عرض بقوا بالوحدة الجديدة.` : 'اتعدّل المنتج.');
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -282,9 +311,21 @@ export default function AdminCatalog() {
                     <td>{item.defaultUnit}</td>
                     <td>{item.offerCount}</td>
                     <td>
-                      <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => askDeleteItem(item)}>
-                        امسح
-                      </button>
+                      <div className="btn-group">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => {
+                            setEditError('');
+                            setEditItem({ name: item.name, defaultUnit: item.defaultUnit, original: item });
+                          }}
+                        >
+                          عدّل
+                        </button>
+                        <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => askDeleteItem(item)}>
+                          امسح
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -293,6 +334,41 @@ export default function AdminCatalog() {
           </div>
         ) : null}
       </section>
+
+      <Modal
+        open={Boolean(editItem)}
+        title="تعديل منتج"
+        onClose={() => !editBusy && setEditItem(null)}
+        footer={
+          <>
+            <button type="submit" form="edit-item-form" className="btn btn-primary" disabled={editBusy}>
+              {editBusy ? <Spinner small /> : null} احفظ
+            </button>
+            <button type="button" className="btn btn-outline" onClick={() => setEditItem(null)} disabled={editBusy}>
+              إلغاء
+            </button>
+          </>
+        }
+      >
+        {editItem ? (
+          <form id="edit-item-form" className="stack" onSubmit={saveEdit} noValidate>
+            <div className="field mb-0">
+              <label htmlFor="edit-item-name">اسم المنتج</label>
+              <input id="edit-item-name" className="input" value={editItem.name} onChange={(e) => setEditItem((x) => ({ ...x, name: e.target.value }))} />
+            </div>
+            <div className="field mb-0">
+              <label htmlFor="edit-item-unit">وحدة القياس</label>
+              <input id="edit-item-unit" className="input" value={editItem.defaultUnit} onChange={(e) => setEditItem((x) => ({ ...x, defaultUnit: e.target.value }))} />
+            </div>
+            {editItem.original.offerCount > 0 && editItem.defaultUnit.trim() !== editItem.original.defaultUnit ? (
+              <div className="alert alert-warning mb-0">
+                فيه {editItem.original.offerCount.toLocaleString('ar-EG')} عرض على المنتج ده. وحدتهم هتبقى «{editItem.defaultUnit.trim() || '—'}» بدل «{editItem.original.defaultUnit}»، بس أسعارهم مش هتتغير، فاتأكد إنها لسه صح للوحدة الجديدة. الطلبات القديمة مش هتتأثر.
+              </div>
+            ) : null}
+            <FieldError message={editError} />
+          </form>
+        ) : null}
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteItem)}

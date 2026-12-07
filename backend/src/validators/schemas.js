@@ -375,6 +375,13 @@ export const masterItemSchema = z.object({
   defaultUnit: trimmed(1, 30, 'وحدة القياس مطلوبة.', 'وحدة القياس طويلة زيادة.')
 });
 
+export const masterItemUpdateSchema = z
+  .object({
+    name: trimmed(2, 120, 'اسم المنتج لازم يكون حرفين على الأقل.', 'اسم المنتج طويل زيادة.').optional(),
+    defaultUnit: trimmed(1, 30, 'وحدة القياس مطلوبة.', 'وحدة القياس طويلة زيادة.').optional()
+  })
+  .refine((v) => v.name !== undefined || v.defaultUnit !== undefined, { message: 'مفيش حاجة تتعدل.' });
+
 export const adminListQuerySchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
   role: z.enum(['contractor', 'supplier', 'admin', 'driver']).optional().or(z.literal('').transform(() => undefined)),
