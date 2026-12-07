@@ -49,9 +49,14 @@ export default function PublicPrices() {
             {updated ? <span className="nowrap"> آخر تحديث {updated}.</span> : null}
           </p>
         </div>
-        <a className="btn btn-outline" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
-          <Icon name="send" size={18} /> ابعتها على واتساب
-        </a>
+        <div className="btn-group">
+          <Link to="/calculator" className="btn btn-outline">
+            <Icon name="clipboard" size={18} /> احسب كمياتك
+          </Link>
+          <a className="btn btn-outline" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
+            <Icon name="send" size={18} /> ابعتها على واتساب
+          </a>
+        </div>
       </header>
 
       <div className="field mb-0">

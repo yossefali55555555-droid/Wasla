@@ -32,6 +32,7 @@ import AdminAccounts from './pages/admin/AdminAccounts.jsx';
 import AdminAccountDetails from './pages/admin/AdminAccountDetails.jsx';
 import DriverHome from './pages/driver/DriverHome.jsx';
 import PublicPrices from './pages/PublicPrices.jsx';
+import QuantityCalculator from './pages/QuantityCalculator.jsx';
 import DriverOrderPage from './pages/driver/DriverOrderPage.jsx';
 import AdminOfferDetails from './pages/admin/AdminOfferDetails.jsx';
 import AdminOffers from './pages/admin/AdminOffers.jsx';
@@ -63,6 +64,7 @@ export default function App() {
                   <Route element={<AppLayout />}>
                     <Route index element={<Home />} />
                     <Route path="prices" element={<PublicPrices />} />
+                    <Route path="calculator" element={<QuantityCalculator />} />
 
                     <Route element={<GuestRoute />}>
                       <Route path="login" element={<Login />} />

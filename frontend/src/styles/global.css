@@ -2308,3 +2308,29 @@ td.ltr, th.ltr { display: table-cell; }
 .table td.cell-contact { min-width: 170px; }
 .table td.cell-proof { min-width: 170px; }
 .proof-thumbs { display: flex; gap: .4rem; align-items: center; margin-top: .3rem; }
+
+/* Quantity calculator */
+.calc-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .calc-layout { grid-template-columns: minmax(0, 1fr); } }
+.calc-form, .calc-result { display: grid; gap: .9rem; }
+.calc-form .field, .calc-result h2 { margin: 0; }
+.calc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; align-items: start; }
+.calc-seg { display: flex; flex-wrap: wrap; align-self: stretch; }
+.calc-seg button { flex: 1 1 0; padding-inline: .8rem; white-space: nowrap; }
+.calc-cost__range { font-weight: 800; font-size: 1.1rem; }
+.calc-assumptions { padding-block: .4rem; }
+.calc-check { display: flex; gap: .55rem; align-items: center; min-height: var(--touch-min); font-weight: 700; cursor: pointer; }
+.calc-check input { width: 20px; height: 20px; accent-color: var(--color-primary); }
+.calc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .6rem; }
+.calc-tiles .stat-tile__value small { font-size: .8rem; font-weight: 600; color: var(--color-text-muted); }
+.calc-tile--quiet { background: transparent; border-style: dashed; }
+.calc-tile--quiet .stat-tile__value { font-size: 1.1rem; color: var(--color-text-muted); }
+.calc-cost { display: grid; gap: .2rem; justify-items: start; margin: 0; padding: .7rem .9rem; border-radius: var(--radius-md); background: var(--color-bg); border-inline-start: 4px solid var(--brand-gold); }
+.calc-assumptions summary { cursor: pointer; font-weight: 700; min-height: var(--touch-min); display: flex; align-items: center; }
+.calc-assumptions ul { margin: .5rem 0; padding-inline-start: 1.2rem; display: grid; gap: .35rem; }
+.calc-handoff { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.calc-handoff span { flex: 1 1 200px; }
+.prices-hero > div:first-child { flex: 1 1 260px; min-width: 0; }
+.prices-hero .btn-group { flex-wrap: wrap; }
+@media (max-width: 420px) { .prices-hero .nowrap { white-space: normal; } }
+.calc-cost a, .site-footer p > a { display: inline-block; padding-block: .6rem; }

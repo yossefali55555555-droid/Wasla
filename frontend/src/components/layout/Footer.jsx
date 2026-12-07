@@ -13,6 +13,8 @@ export default function Footer() {
         <p className="mb-0">وصلة — بنوصّل المقاول بالمورد، من المخزن للموقع.</p>
         <p className="mb-0">
           <Link to="/prices">أسعار مواد البناء النهارده</Link>
+          <span aria-hidden="true"> | </span>
+          <Link to="/calculator">حاسبة الكميات</Link>
         </p>
         <p className="mb-0 xsmall">© {new Date().getFullYear()} وصلة. كل الحقوق محفوظة.</p>
       </div>

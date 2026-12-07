@@ -139,6 +139,9 @@ export default function Header() {
               <Link to="/prices" className="icon-btn desktop-only">
                 أسعار اليوم
               </Link>
+              <Link to="/calculator" className="icon-btn desktop-only">
+                حاسبة الكميات
+              </Link>
               <Link to="/login" className="icon-btn">
                 دخول
               </Link>

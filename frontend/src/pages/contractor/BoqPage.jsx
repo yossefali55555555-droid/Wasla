@@ -14,6 +14,7 @@ import { downloadBlob } from '../../utils/pdf.js';
 import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils/xlsxRead.js';
 import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
 import Money from '../../components/common/Money.jsx';
+import { takeHandoff } from '../../utils/quantityCalc.js';
 
 const DRAFT_KEY = (user) => `wasla-boq-${user.id}`;
 const CONF = {
@@ -135,6 +136,16 @@ export default function BoqPage() {
   };
 
   const onPaste = () => runMatch(parsePasted(pasted));
+
+  // Quantities sent from the public calculator replace any saved draft.
+  useEffect(() => {
+    const fromCalc = takeHandoff();
+    if (fromCalc) {
+      toast.info('جبنا الكميات من حاسبة الكميات. راجع المنتجات واختار الفئة.');
+      runMatch(fromCalc);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const update = (index, patch) => setLines((list) => list.map((l, i) => (i === index ? { ...l, ...patch } : l)));
   const remove = (index) => setLines((list) => list.filter((_, i) => i !== index));
