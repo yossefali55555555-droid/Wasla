@@ -29,6 +29,8 @@ import SupplierOrders from './pages/supplier/SupplierOrders.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminOverview from './pages/admin/AdminOverview.jsx';
 import AdminAccounts from './pages/admin/AdminAccounts.jsx';
+import AdminAccountDetails from './pages/admin/AdminAccountDetails.jsx';
+import AdminOfferDetails from './pages/admin/AdminOfferDetails.jsx';
 import AdminOffers from './pages/admin/AdminOffers.jsx';
 import AdminOrders from './pages/admin/AdminOrders.jsx';
 import AdminShortages from './pages/admin/AdminShortages.jsx';
@@ -93,7 +95,9 @@ export default function App() {
                       <Route path="admin" element={<AdminLayout />}>
                         <Route index element={<AdminOverview />} />
                         <Route path="accounts" element={<AdminAccounts />} />
+                        <Route path="accounts/:id" element={<AdminAccountDetails />} />
                         <Route path="offers" element={<AdminOffers />} />
+                        <Route path="offers/:id" element={<AdminOfferDetails />} />
                         <Route path="orders" element={<AdminOrders />} />
                         <Route path="shortages" element={<AdminShortages />} />
                         <Route path="reports" element={<AdminReports />} />

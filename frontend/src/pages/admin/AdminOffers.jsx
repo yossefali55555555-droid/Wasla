@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -143,7 +143,9 @@ export default function AdminOffers() {
                 <dl className="kv">
                   <div>
                     <dt>المورد</dt>
-                    <dd>{offer.supplier.company || offer.supplier.name}</dd>
+                    <dd>
+                      <Link to={`/admin/accounts/${offer.supplier.id}`}>{offer.supplier.company || offer.supplier.name}</Link>
+                    </dd>
                   </div>
                   <div>
                     <dt>السعر</dt>
@@ -219,9 +221,13 @@ export default function AdminOffers() {
               <tbody>
                 {all.data.map((offer) => (
                   <tr key={offer.id}>
-                    <td className="bold">{offer.itemName}</td>
+                    <td className="bold">
+                      <Link to={`/admin/offers/${offer.id}`}>{offer.itemName}</Link>
+                    </td>
                     <td>{offer.categoryName}</td>
-                    <td>{offer.supplier.company || offer.supplier.name}</td>
+                    <td>
+                      <Link to={`/admin/accounts/${offer.supplier.id}`}>{offer.supplier.company || offer.supplier.name}</Link>
+                    </td>
                     <td>{offer.classType}</td>
                     <td>{offer.material}</td>
                     <td className="nowrap">

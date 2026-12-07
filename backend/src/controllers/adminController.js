@@ -48,13 +48,139 @@ export async function stats(req, res) {
   });
 }
 
+// ── Accounts by department ───────────────────────────────────
+// Nobody picks a "department" when registering. A supplier belongs to a
+// department when it has offers there (not rejected); a contractor when it
+// ordered products from it. So the lists always reflect real activity.
+
+async function supplierIdsIn(categoryId) {
+  return Offer.distinct('supplier', { category: categoryId, status: { $ne: 'rejected' } });
+}
+
+async function contractorIdsIn(categoryName) {
+  return Order.distinct('contractor', { $or: [{ 'items.categoryName': categoryName }, { categoryName }] });
+}
+
 export async function listUsers(req, res) {
   const q = req.validatedQuery || {};
   const filter = {};
   if (q.status) filter.status = q.status;
   if (q.role) filter.role = q.role;
+  if (q.category) {
+    const category = await Category.findById(q.category).lean();
+    if (!category) throw notFound('القسم مش موجود.');
+    const [suppliers, contractors] = await Promise.all([
+      q.role === 'contractor' ? [] : supplierIdsIn(category._id),
+      q.role === 'supplier' ? [] : contractorIdsIn(category.name)
+    ]);
+    filter._id = { $in: [...suppliers, ...contractors] };
+  }
   const users = await User.find(filter).sort({ createdAt: -1 }).limit(1000);
   res.json({ users: users.map((user) => user.toPublicJSON()) });
+}
+
+/** Departments with how many suppliers / contractors work in each. */
+export async function userCategories(req, res) {
+  const [categories, supplierRows, contractorRows] = await Promise.all([
+    Category.find().sort({ name: 1 }).lean(),
+    Offer.aggregate([
+      { $match: { status: { $ne: 'rejected' } } },
+      { $group: { _id: { c: '$category', s: '$supplier' } } },
+      { $group: { _id: '$_id.c', count: { $sum: 1 } } }
+    ]),
+    Order.aggregate([
+      { $unwind: '$items' },
+      { $group: { _id: { c: '$items.categoryName', u: '$contractor' } } },
+      { $group: { _id: '$_id.c', count: { $sum: 1 } } }
+    ])
+  ]);
+  const suppliers = new Map(supplierRows.map((r) => [String(r._id), r.count]));
+  const contractors = new Map(contractorRows.map((r) => [r._id, r.count]));
+  res.json({
+    categories: categories.map((c) => ({
+      id: c._id.toString(),
+      name: c.name,
+      icon: c.icon,
+      suppliers: suppliers.get(c._id.toString()) || 0,
+      contractors: contractors.get(c.name) || 0
+    }))
+  });
+}
+
+/** One account with everything it did: departments, offers, orders. */
+export async function userOverview(req, res) {
+  ensureId(req.params.id, 'الحساب مش موجود.');
+  const user = await User.findById(req.params.id);
+  if (!user) throw notFound('الحساب مش موجود.');
+  const side = user.role === 'supplier' ? 'supplier' : 'contractor';
+  const [offers, orders] = await Promise.all([
+    user.role === 'supplier'
+      ? Offer.find({ supplier: user._id })
+          .populate('masterItem', 'name')
+          .populate('category', 'name icon')
+          .sort({ createdAt: -1 })
+          .limit(1000)
+          .lean()
+      : [],
+    user.role === 'admin' ? [] : Order.find({ [side]: user._id }).populate(ORDER_POPULATE).sort({ createdAt: -1 }).limit(1000)
+  ]);
+
+  const serializedOrders = orders.map((o) => serializeOrder(o, req.user));
+  const departments = new Map();
+  const bump = (name, icon, key) => {
+    if (!name) return;
+    const d = departments.get(name) || { name, icon: icon || '', offers: 0, orders: 0 };
+    d[key] += 1;
+    if (icon && !d.icon) d.icon = icon;
+    departments.set(name, d);
+  };
+  offers.forEach((o) => {
+    if (o.status !== 'rejected') bump(o.category?.name, o.category?.icon, 'offers');
+  });
+  serializedOrders.forEach((o) => {
+    new Set((o.items || []).map((l) => l.categoryName).filter(Boolean)).forEach((name) => bump(name, '', 'orders'));
+  });
+
+  const sumBy = (list, key) => list.reduce((acc, x) => ((acc[x[key]] = (acc[x[key]] || 0) + 1), acc), {});
+  const delivered = serializedOrders.filter((o) => o.status === 'completed').reduce((sum, o) => sum + (o.finalInvoice || 0), 0);
+  res.json({
+    user: user.toPublicJSON(),
+    departments: [...departments.values()].sort((a, b) => b.offers + b.orders - (a.offers + a.orders)),
+    stats: {
+      offers: offers.length,
+      offersByStatus: sumBy(offers, 'status'),
+      orders: serializedOrders.length,
+      ordersByStatus: sumBy(serializedOrders, 'status'),
+      delivered: Math.round(delivered * 100) / 100
+    },
+    offers: offers.map((offer) => serializeOffer(offer, { includeSupplierPhone: true, includeSupplierStatus: true })),
+    orders: serializedOrders
+  });
+}
+
+/** One offer: details, full price history and the orders placed on it. */
+export async function offerDetails(req, res) {
+  ensureId(req.params.id, 'العرض مش موجود.');
+  const offer = await Offer.findById(req.params.id)
+    .populate('masterItem', 'name defaultUnit')
+    .populate('category', 'name icon')
+    .populate('supplier', 'name company address phone status rating')
+    .lean();
+  if (!offer) throw notFound('العرض مش موجود.');
+  const orders = await Order.find({ $or: [{ 'items.offer': offer._id }, { offer: offer._id }] })
+    .populate(ORDER_POPULATE)
+    .sort({ createdAt: -1 })
+    .limit(300);
+  res.json({
+    offer: {
+      ...serializeOffer(offer, { includeSupplierPhone: true, includeSupplierStatus: true }),
+      createdAt: offer.createdAt,
+      updatedAt: offer.updatedAt,
+      reviewedAt: offer.reviewedAt || null,
+      priceHistory: (offer.priceHistory || []).map(({ from, to, requestedAt, approvedAt, note }) => ({ from, to, requestedAt: requestedAt || null, approvedAt: approvedAt || null, note: note || '' }))
+    },
+    orders: orders.map((o) => serializeOrder(o, req.user))
+  });
 }
 
 export async function setUserStatus(req, res) {

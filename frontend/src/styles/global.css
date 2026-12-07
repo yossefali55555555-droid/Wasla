@@ -2139,3 +2139,64 @@ textarea {
 .purge-body ul { padding-inline-start: 1.2rem; line-height: 1.9; }
 .purge-phrase { color: var(--color-danger); user-select: all; }
 @media (max-width: 640px) { .danger-actions .btn { width: 100%; } }
+
+/* ── Admin: accounts by department, account and offer pages ── */
+.chip-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin: .25rem 0 1rem; }
+.chip-tab {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .45rem 1rem;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-surface);
+  color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer;
+}
+.chip-tab:hover { border-color: var(--color-primary); }
+.chip-tab.is-active { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-brand); }
+.chip-tab__count { font-size: .8em; padding: 0 .45rem; border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-primary); }
+.chip-tab.is-active .chip-tab__count { background: rgba(255,255,255,.22); color: inherit; }
+.chip-tabs--sm .chip-tab { min-height: 40px; padding: .35rem .85rem; font-size: .95rem; }
+
+.dept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+.dept-grid--compact { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.dept-chip {
+  display: grid; justify-items: start; gap: .15rem; padding: .7rem .85rem; text-align: start;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface);
+  color: var(--color-text); font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s;
+}
+.dept-chip:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
+.dept-chip.is-active { border-color: var(--color-primary); box-shadow: inset 0 0 0 2px var(--color-primary); background: var(--color-primary-soft); }
+.dept-chip.is-empty:not(.is-active) { opacity: .55; }
+.dept-chip__icon { font-size: 1.4rem; line-height: 1; color: var(--color-primary); }
+.dept-chip__name { font-weight: 700; color: var(--color-heading); }
+.dept-chip__count { font-size: .82rem; color: var(--color-text-muted); }
+
+.account-head { display: flex; gap: 1.25rem; justify-content: space-between; flex-wrap: wrap; }
+.account-head__main { display: flex; gap: 1rem; align-items: flex-start; }
+.account-head__main h1 { font-size: 1.5rem; }
+.account-head__avatar {
+  display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: 50%;
+  background: var(--color-primary-soft); color: var(--color-primary);
+}
+.account-head__kv { min-width: min(100%, 320px); }
+
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; }
+.stat-tile {
+  display: grid; gap: .2rem; padding: .9rem 1rem; text-align: start; font: inherit; color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface);
+}
+button.stat-tile { cursor: pointer; }
+button.stat-tile:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
+.stat-tile__value { font-size: 1.35rem; font-weight: 800; color: var(--color-heading); }
+.stat-tile__label { font-size: .9rem; color: var(--color-text-muted); }
+
+.seg-tabs { display: inline-flex; gap: .25rem; padding: .25rem; margin-bottom: .75rem; border-radius: var(--radius-md); background: var(--color-bg); border: 1px solid var(--color-border); }
+.seg-tabs button {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .4rem 1rem;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.seg-tabs button.is-active { background: var(--color-surface); color: var(--color-primary); box-shadow: var(--shadow-sm); }
+.h3 { font-size: 1.15rem; margin-bottom: .6rem; }
+.price-timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.price-timeline li { display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap; padding: .55rem .8rem; border-radius: var(--radius-sm); background: var(--color-bg); }
+@media (max-width: 640px) {
+  .dept-grid { grid-template-columns: repeat(2, 1fr); }
+  .seg-tabs { display: flex; }
+  .seg-tabs button { flex: 1; justify-content: center; }
+}

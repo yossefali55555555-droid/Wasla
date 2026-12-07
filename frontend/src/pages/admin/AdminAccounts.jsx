@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -85,15 +85,24 @@ function PendingAccountCard({ user, onDecide, busy }) {
 export default function AdminAccounts() {
   useDocumentTitle('مراجعة الحسابات');
   const toast = useToast();
+  const navigate = useNavigate();
   const { refreshStats } = useOutletContext();
   const pending = useAsync(() => adminService.users({ status: 'pending' }), []);
   const [roleFilter, setRoleFilter] = useUrlParam('role', '', ['contractor', 'supplier', 'admin']);
   const [statusFilter, setStatusFilter] = useUrlParam('status', '', ['pending', 'approved', 'rejected']);
-  const all = useAsync(() => adminService.users({ role: roleFilter, status: statusFilter }), [roleFilter, statusFilter]);
+  const [categoryFilter, setCategoryFilter] = useUrlParam('category', '');
+  const departments = useAsync(() => adminService.userCategories(), []);
+  const all = useAsync(
+    () => adminService.users({ role: roleFilter, status: statusFilter, category: roleFilter === 'admin' ? '' : categoryFilter }),
+    [roleFilter, statusFilter, categoryFilter]
+  );
+  const countFor = (c) => (roleFilter === 'supplier' ? c.suppliers : roleFilter === 'contractor' ? c.contractors : c.suppliers + c.contractors);
+  const currentDept = roleFilter === 'admin' ? null : (departments.data || []).find((c) => c.id === categoryFilter);
+  const who = roleFilter === 'supplier' ? 'موردين' : roleFilter === 'contractor' ? 'مقاولين' : 'حسابات';
 
   // Dashboard links (?role=…) jump straight to the full list.
   useEffect(() => {
-    if ((roleFilter || statusFilter === 'approved' || statusFilter === 'rejected') && all.data) {
+    if ((roleFilter || categoryFilter || statusFilter === 'approved' || statusFilter === 'rejected') && all.data) {
       document.getElementById('all-users')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [Boolean(all.data)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -173,14 +182,8 @@ export default function AdminAccounts() {
 
       <section id="all-users">
         <div className="section-title">
-          <h2>كل المستخدمين</h2>
+          <h2>{currentDept ? `${who} ${currentDept.name}` : 'كل المستخدمين'}</h2>
           <div className="filter-row">
-            <select className="select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="النوع">
-              <option value="">كل الأنواع</option>
-              <option value="contractor">مقاولين</option>
-              <option value="supplier">موردين</option>
-              <option value="admin">أدمن</option>
-            </select>
             <select className="select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="الحالة">
               <option value="">كل الحالات</option>
               <option value="approved">مفعّل</option>
@@ -189,9 +192,76 @@ export default function AdminAccounts() {
             </select>
           </div>
         </div>
+        <div className="chip-tabs" role="tablist" aria-label="نوع الحساب">
+          {[
+            ['', 'الكل', 'users'],
+            ['contractor', 'المقاولين', 'hardhat'],
+            ['supplier', 'الموردين', 'store'],
+            ['admin', 'الأدمن', 'shield']
+          ].map(([value, label, icon]) => (
+            <button
+              key={value || 'all'}
+              type="button"
+              role="tab"
+              aria-selected={roleFilter === value}
+              className={`chip-tab ${roleFilter === value ? 'is-active' : ''}`}
+              onClick={() => setRoleFilter(value)}
+            >
+              <Icon name={icon} size={18} /> {label}
+            </button>
+          ))}
+        </div>
+        {roleFilter !== 'admin' && departments.data?.length ? (
+          <div className="dept-grid" aria-label="الأقسام">
+            <button type="button" className={`dept-chip ${!categoryFilter ? 'is-active' : ''}`} onClick={() => setCategoryFilter('')}>
+              <span className="dept-chip__icon">
+                <Icon name="grid" size={20} />
+              </span>
+              <span className="dept-chip__name">كل الأقسام</span>
+            </button>
+            {departments.data.map((c) => {
+              const n = countFor(c);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`dept-chip ${categoryFilter === c.id ? 'is-active' : ''} ${n ? '' : 'is-empty'}`}
+                  onClick={() => setCategoryFilter(categoryFilter === c.id ? '' : c.id)}
+                  aria-pressed={categoryFilter === c.id}
+                  data-testid="dept-chip"
+                >
+                  <span className="dept-chip__icon" aria-hidden="true">
+                    {c.icon || '📦'}
+                  </span>
+                  <span className="dept-chip__name">{c.name}</span>
+                  <span className="dept-chip__count">
+                    {roleFilter === 'supplier'
+                      ? `${n.toLocaleString('ar-EG')} مورد`
+                      : roleFilter === 'contractor'
+                        ? `${n.toLocaleString('ar-EG')} مقاول`
+                        : `${c.contractors.toLocaleString('ar-EG')} مقاول · ${c.suppliers.toLocaleString('ar-EG')} مورد`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        {currentDept ? (
+          <p className="small muted">
+            {roleFilter === 'contractor'
+              ? `المقاولين اللي طلبوا منتجات من قسم ${currentDept.name}.`
+              : roleFilter === 'supplier'
+                ? `الموردين اللي عندهم عروض في قسم ${currentDept.name}.`
+                : `الموردين اللي عندهم عروض في قسم ${currentDept.name}، والمقاولين اللي طلبوا منه.`}
+          </p>
+        ) : null}
         {all.loading && !all.data ? <Loading /> : null}
         {all.error ? <ErrorState error={all.error} onRetry={all.reload} /> : null}
-        {all.data && all.data.length === 0 ? <EmptyState icon="users" title="مفيش مستخدمين" /> : null}
+        {all.data && all.data.length === 0 ? (
+          <EmptyState icon="users" title={currentDept ? `مفيش ${who} في قسم ${currentDept.name}` : 'مفيش مستخدمين'}>
+            {currentDept ? 'جرّب قسم تاني أو شيل فلتر الحالة.' : null}
+          </EmptyState>
+        ) : null}
         {all.data && all.data.length > 0 ? (
           <div className="table-wrap">
             <table className="table" data-testid="users-table">
@@ -209,8 +279,10 @@ export default function AdminAccounts() {
               </thead>
               <tbody>
                 {all.data.map((user) => (
-                  <tr key={user.id}>
-                    <td className="bold">{user.name}</td>
+                  <tr key={user.id} className="row-link" onClick={(e) => !e.target.closest('a,button') && navigate(`/admin/accounts/${user.id}`)}>
+                    <td className="bold">
+                      <Link to={`/admin/accounts/${user.id}`}>{user.name}</Link>
+                    </td>
                     <td>
                       {ROLE_LABELS[user.role]}
                       {user.role === 'supplier' && user.status === 'approved' ? (

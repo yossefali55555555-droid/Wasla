@@ -54,8 +54,12 @@ export default function AdminOrders() {
                 <tr key={order.id} className="row-link" onClick={(e) => !e.target.closest('a,button') && navigate(`/orders/${order.id}`)}>
                   <td className="ltr">{order.id.slice(-6)}</td>
                   <td className="bold">{order.itemName}</td>
-                  <td>{order.contractor.company || order.contractor.name}</td>
-                  <td>{order.supplier.company || order.supplier.name}</td>
+                  <td>
+                    <Link to={`/admin/accounts/${order.contractor.id}`}>{order.contractor.company || order.contractor.name}</Link>
+                  </td>
+                  <td>
+                    <Link to={`/admin/accounts/${order.supplier.id}`}>{order.supplier.company || order.supplier.name}</Link>
+                  </td>
                   <td className="nowrap">
                     {linesText(order)}
                   </td>

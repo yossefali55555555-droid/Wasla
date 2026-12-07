@@ -326,7 +326,13 @@ export const masterItemSchema = z.object({
 
 export const adminListQuerySchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
-  role: z.enum(['contractor', 'supplier', 'admin']).optional().or(z.literal('').transform(() => undefined))
+  role: z.enum(['contractor', 'supplier', 'admin']).optional().or(z.literal('').transform(() => undefined)),
+  // Department (catalog category): suppliers with offers in it / contractors who ordered from it.
+  category: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/i, 'القسم مش صحيح.')
+    .optional()
+    .or(z.literal('').transform(() => undefined))
 });
 
 export const assistantMessageSchema = z.object({

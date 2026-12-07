@@ -3,6 +3,9 @@ import { api } from './api.js';
 export const adminService = {
   stats: () => api.get('/admin/stats').then((d) => d.stats),
   users: (filters = {}) => api.get('/admin/users', filters).then((d) => d.users),
+  userCategories: () => api.get('/admin/users/categories').then((d) => d.categories),
+  userOverview: (id) => api.get(`/admin/users/${id}`),
+  offerDetails: (id) => api.get(`/admin/offers/${id}`),
   resetLink: (id) => api.post(`/admin/users/${id}/reset-link`, {}),
   setUserStatus: (id, status) => api.patch(`/admin/users/${id}/status`, { status }).then((d) => d.user),
   offers: (filters = {}) => api.get('/admin/offers', filters).then((d) => d.offers),

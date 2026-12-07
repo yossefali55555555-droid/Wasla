@@ -129,9 +129,12 @@ router.get('/uploads/:id', ...approved, h(uploads.getUpload));
 // ── Admin ──────────────────────────────────────────────
 router.get('/admin/stats', ...adminOnly, h(admin.stats));
 router.get('/admin/users', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listUsers));
+router.get('/admin/users/categories', ...adminOnly, h(admin.userCategories));
+router.get('/admin/users/:id', ...adminOnly, h(admin.userOverview));
 router.post('/admin/users/:id/reset-link', ...adminOnly, sensitiveLimiter, h(passwords.adminResetLink));
 router.patch('/admin/users/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setUserStatus));
 router.get('/admin/offers', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listOffers));
+router.get('/admin/offers/:id', ...adminOnly, h(admin.offerDetails));
 router.get('/admin/demo', ...adminOnly, h(demo.status));
 router.post('/admin/demo', ...adminOnly, sensitiveLimiter, h(demo.create));
 router.delete('/admin/demo', ...adminOnly, sensitiveLimiter, h(demo.remove));
