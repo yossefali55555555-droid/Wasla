@@ -1,3 +1,4 @@
+import { serializeDispatch } from '../services/dispatchService.js';
 import { publicRating } from '../services/supplierRating.js';
 import { orderLines } from '../services/orderItems.js';
 import { fromPoint } from './geo.js';
@@ -146,6 +147,7 @@ export function serializeOrder(order, viewer) {
         }
       : null,
     cancelledBy: order.cancelledBy || null,
+    dispatch: serializeDispatch(order, viewer),
     siteId: order.site ? order.site.toString() : null,
     siteName: order.siteName || '',
     sealed: Boolean(order.deliverySeal),

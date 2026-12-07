@@ -6,6 +6,7 @@ import { processDeliveryPhoto, processSignature } from '../services/imageService
 import { serializeOrder, serializeOffer } from '../utils/serialize.js';
 import { toPoint, fromPoint, haversineKm, roundKm } from '../utils/geo.js';
 import { orderLines, orderTitle, linesText, shortageText } from '../services/orderItems.js';
+import { openDispatch, refreshDriverRating } from '../services/dispatchService.js';
 import { refreshSupplierRating } from '../services/supplierRating.js';
 import { generateDeliveryPin, samePin, computeSeal, verifySeal, SEAL_VERSION, FAR_FROM_SITE_KM } from '../services/deliverySeal.js';
 import { lineTotal, roundMoney, roundQuantity, formatEGP, formatQuantity } from '../utils/money.js';
@@ -14,7 +15,8 @@ import { deliveryFieldsSchema } from '../validators/schemas.js';
 
 const ORDER_POPULATE = [
   { path: 'contractor', select: 'name company phone email address' },
-  { path: 'supplier', select: 'name company phone email address paymentNumber accountNumber' }
+  { path: 'supplier', select: 'name company phone email address paymentNumber accountNumber' },
+  { path: 'dispatch.driver', select: 'name phone vehicle driverRating driverAvailable' }
 ];
 
 function formatCairoDateTime(date) {
@@ -208,7 +210,14 @@ export async function confirmOrder(req, res) {
   );
 
   await refreshSupplierRating(updated.supplier._id || updated.supplier);
-  res.json({ order: serializeOrder(updated, req.user) });
+  // Every driver sees the order now, unless the supplier picks one later.
+  try {
+    await openDispatch(updated._id);
+  } catch (error) {
+    console.error('[dispatch] could not open order to drivers:', error.message);
+  }
+  const fresh = await Order.findById(updated._id).populate(ORDER_POPULATE);
+  res.json({ order: serializeOrder(fresh || updated, req.user) });
 }
 
 /**
@@ -505,6 +514,11 @@ export async function confirmDelivery(req, res) {
   }
 
   await refreshSupplierRating(updated.supplier._id || updated.supplier);
+  const assignedDriver = updated.dispatch?.driver?._id || updated.dispatch?.driver;
+  if (assignedDriver && ['accepted', 'picked_up'].includes(updated.dispatch.state)) {
+    await notifyUser(assignedDriver, `✅ طلب ${updated.itemName} اتسلّم للمقاول. شكرًا!`, `/driver/orders/${updated._id}`);
+    await refreshDriverRating(assignedDriver);
+  }
   res.json({ order: serializeOrder(updated, req.user) });
 }
 

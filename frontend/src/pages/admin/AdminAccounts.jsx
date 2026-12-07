@@ -10,13 +10,14 @@ import { ROLE_LABELS, formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import SupplierRating from '../../components/offers/SupplierRating.jsx';
+import AddDriverModal from '../../components/admin/AddDriverModal.jsx';
 
 function PendingAccountCard({ user, onDecide, busy }) {
   return (
     <article className="card stack-sm" data-testid="pending-account">
       <div className="row-between">
         <h3 className="mb-0">
-          <Icon name={user.role === 'supplier' ? 'store' : 'hardhat'} /> {user.name}
+          <Icon name={user.role === 'supplier' ? 'store' : user.role === 'driver' ? 'truck' : 'hardhat'} /> {user.name}
         </h3>
         <span className="badge badge-class">{ROLE_LABELS[user.role]}</span>
       </div>
@@ -61,6 +62,12 @@ function PendingAccountCard({ user, onDecide, busy }) {
             </div>
           </>
         ) : null}
+        {user.role === 'driver' ? (
+          <div>
+            <dt>العربية</dt>
+            <dd>{[user.vehicle?.type, user.vehicle?.plate, user.vehicle?.capacityTons ? `${user.vehicle.capacityTons} طن` : ''].filter(Boolean).join(' · ') || '—'}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>العنوان</dt>
           <dd>{user.address || '—'}</dd>
@@ -88,16 +95,16 @@ export default function AdminAccounts() {
   const navigate = useNavigate();
   const { refreshStats } = useOutletContext();
   const pending = useAsync(() => adminService.users({ status: 'pending' }), []);
-  const [roleFilter, setRoleFilter] = useUrlParam('role', '', ['contractor', 'supplier', 'admin']);
+  const [roleFilter, setRoleFilter] = useUrlParam('role', '', ['contractor', 'supplier', 'admin', 'driver']);
   const [statusFilter, setStatusFilter] = useUrlParam('status', '', ['pending', 'approved', 'rejected']);
   const [categoryFilter, setCategoryFilter] = useUrlParam('category', '');
   const departments = useAsync(() => adminService.userCategories(), []);
   const all = useAsync(
-    () => adminService.users({ role: roleFilter, status: statusFilter, category: roleFilter === 'admin' ? '' : categoryFilter }),
+    () => adminService.users({ role: roleFilter, status: statusFilter, category: ['admin', 'driver'].includes(roleFilter) ? '' : categoryFilter }),
     [roleFilter, statusFilter, categoryFilter]
   );
   const countFor = (c) => (roleFilter === 'supplier' ? c.suppliers : roleFilter === 'contractor' ? c.contractors : c.suppliers + c.contractors);
-  const currentDept = roleFilter === 'admin' ? null : (departments.data || []).find((c) => c.id === categoryFilter);
+  const currentDept = ['admin', 'driver'].includes(roleFilter) ? null : (departments.data || []).find((c) => c.id === categoryFilter);
   const who = roleFilter === 'supplier' ? 'موردين' : roleFilter === 'contractor' ? 'مقاولين' : 'حسابات';
 
   // Dashboard links (?role=…) jump straight to the full list.
@@ -108,6 +115,7 @@ export default function AdminAccounts() {
   }, [Boolean(all.data)]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busyId, setBusyId] = useState(null);
   const [resetFor, setResetFor] = useState(null); // { user, url, expiresAt }
+  const [addDriver, setAddDriver] = useState(false);
 
   const makeResetLink = async (user) => {
     setBusyId(user.id);
@@ -145,6 +153,7 @@ export default function AdminAccounts() {
 
   const pendingContractors = (pending.data || []).filter((u) => u.role === 'contractor');
   const pendingSuppliers = (pending.data || []).filter((u) => u.role === 'supplier');
+  const pendingDrivers = (pending.data || []).filter((u) => u.role === 'driver');
 
   return (
     <div className="stack">
@@ -176,6 +185,14 @@ export default function AdminAccounts() {
                 pendingSuppliers.map((user) => <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />)
               )}
             </div>
+            {pendingDrivers.length ? (
+              <div className="stack">
+                <h3>سواقين ({pendingDrivers.length})</h3>
+                {pendingDrivers.map((user) => (
+                  <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </section>
@@ -197,6 +214,7 @@ export default function AdminAccounts() {
             ['', 'الكل', 'users'],
             ['contractor', 'المقاولين', 'hardhat'],
             ['supplier', 'الموردين', 'store'],
+            ['driver', 'السواقين', 'truck'],
             ['admin', 'الأدمن', 'shield']
           ].map(([value, label, icon]) => (
             <button
@@ -211,7 +229,15 @@ export default function AdminAccounts() {
             </button>
           ))}
         </div>
-        {roleFilter !== 'admin' && departments.data?.length ? (
+        {roleFilter === 'driver' ? (
+          <div className="row-between wrap gap-2 mb-3">
+            <p className="small muted mb-0">السواقين بيشوفوا الطلبات بعد ما المورد يأكدها، وأول واحد يقبل بياخدها. والمورد أو الأدمن يقدروا يبعتوا الطلب لسواق بعينه.</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddDriver(true)} data-testid="add-driver">
+              <Icon name="plus" size={16} /> ضيف سواق
+            </button>
+          </div>
+        ) : null}
+        {!['admin', 'driver'].includes(roleFilter) && departments.data?.length ? (
           <div className="dept-grid" aria-label="الأقسام">
             <button type="button" className={`dept-chip ${!categoryFilter ? 'is-active' : ''}`} onClick={() => setCategoryFilter('')}>
               <span className="dept-chip__icon">
@@ -290,6 +316,12 @@ export default function AdminAccounts() {
                           <SupplierRating rating={user.rating} compact />
                         </div>
                       ) : null}
+                      {user.role === 'driver' ? (
+                        <div className="xsmall muted">
+                          {user.vehicle?.type}
+                          {user.driverRating?.score ? ` · ⭐ ${user.driverRating.score}` : ''}
+                        </div>
+                      ) : null}
                     </td>
                     <td>{user.company || '—'}</td>
                     <td className="ltr">{user.email}</td>
@@ -326,6 +358,7 @@ export default function AdminAccounts() {
           </div>
         ) : null}
       </section>
+      <AddDriverModal open={addDriver} onClose={() => setAddDriver(false)} onCreated={() => all.reload()} />
       {resetFor ? (
         <Modal
           open

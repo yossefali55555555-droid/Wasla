@@ -19,7 +19,8 @@ import Icon from '../common/Icon.jsx';
 export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
   const toast = useToast();
   const signatureRef = useRef(null);
-  const [driverName, setDriverName] = useState('');
+  // The driver who accepted the job, when there is one (still editable).
+  const [driverName, setDriverName] = useState(['accepted', 'picked_up'].includes(order.dispatch?.state) ? order.dispatch?.driver?.name || '' : '');
   const [pin, setPin] = useState('');
   // Device location at confirmation: 'locating' | 'ok' | 'denied' | 'unavailable'
   const [geo, setGeo] = useState({ state: 'locating', coords: null });

@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { queryAwareClass } from './navActive.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import Icon from '../common/Icon.jsx';
@@ -22,6 +23,12 @@ const ITEMS = {
     { to: '/supplier/prices', label: 'الأسعار', icon: 'banknote' },
     { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
+  driver: [
+    { to: '/driver', label: 'المتاحة', icon: 'truck', end: true },
+    { to: '/driver?view=mine', label: 'توصيلاتي', icon: 'box' },
+    { to: '/driver?view=done', label: 'سلّمتها', icon: 'checkCircle' },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
+  ],
   admin: [
     { to: '/admin', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/admin/accounts', label: 'الحسابات', icon: 'users' },
@@ -34,13 +41,19 @@ const ITEMS = {
 export default function BottomNav() {
   const { user } = useAuth();
   const cart = useCart();
+  const location = useLocation();
   if (!user || user.status !== 'approved') return null;
   const items = ITEMS[user.role];
   if (!items) return null;
   return (
     <nav className="bottom-nav" aria-label="التنقل السريع" data-testid="bottom-nav">
       {items.map((item) => (
-        <NavLink key={item.to} to={item.to} end={item.end} className="bottom-nav__item">
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          className={({ isActive }) => queryAwareClass(item, items, location, 'bottom-nav__item') ?? `bottom-nav__item${isActive ? ' active' : ''}`}
+        >
           <span className="bottom-nav__icon">
             <Icon name={item.icon} size={22} />
             {item.cart && cart.count > 0 ? <span className="bottom-nav__badge">{cart.count}</span> : null}

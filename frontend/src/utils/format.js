@@ -87,7 +87,8 @@ export const OFFER_STATUS_LABELS = {
 export const ROLE_LABELS = {
   contractor: 'مقاول',
   supplier: 'مورد',
-  admin: 'أدمن'
+  admin: 'أدمن',
+  driver: 'سواق'
 };
 
 export const BADGE_LABELS = {
@@ -103,6 +104,7 @@ export function homePathFor(user) {
   if (user.status === 'rejected') return '/rejected';
   if (user.role === 'admin') return '/admin';
   if (user.role === 'supplier') return '/supplier';
+  if (user.role === 'driver') return '/driver';
   return '/contractor';
 }
 

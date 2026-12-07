@@ -11,6 +11,7 @@ import { Loading, ErrorState, OrderStatus, BackLink, Spinner } from '../../compo
 import OrderTimeline from '../../components/orders/OrderTimeline.jsx';
 import OrderChat from '../../components/orders/OrderChat.jsx';
 import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.jsx';
+import DriverPanel from '../../components/driver/DriverPanel.jsx';
 import { ConfirmOrderModal, RejectOrderModal } from '../../components/orders/SupplierDecisionModals.jsx';
 import SecureImage from '../../components/common/SecureImage.jsx';
 import { formatMoney, formatQty, formatDateLong, formatDateTime } from '../../utils/format.js';
@@ -213,6 +214,8 @@ export default function OrderDetailsPage() {
           </div>
         </div>
       ) : null}
+
+      <DriverPanel order={order} role={user.role} onChanged={reload} />
 
       {/* Contractor: on-site delivery confirmation */}
       {isContractor && order.status === 'confirmed' ? (

@@ -1110,3 +1110,118 @@ test('logout destroys the session', async () => {
   res = await ctx.contractor.get('/api/orders');
   assert.equal(res.status, 401);
 });
+
+test('drivers: confirmed orders open to all drivers, first to accept takes it; supplier can request one driver', async () => {
+  const mkDriver = async (tag) => {
+    const c = await createClient(app);
+    const res = await c.post('/api/auth/register', {
+      role: 'driver',
+      name: `سواق ${tag}`,
+      phone: '01055555555',
+      email: `driver-${tag}-${unique}@wasla.test`,
+      password: 'Driver1234',
+      vehicleType: 'نص نقل',
+      plate: 'أ ب ١٢٣'
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.user.role, 'driver');
+    assert.equal(res.body.user.vehicle.type, 'نص نقل');
+    await models.User.updateOne({ email: `driver-${tag}-${unique}@wasla.test` }, { $set: { status: 'approved' } });
+    c.id = res.body.user.id;
+    return c;
+  };
+  const d1 = await mkDriver('one');
+  const d2 = await mkDriver('two');
+  // Driver without a vehicle type is refused
+  const bad = await (await createClient(app)).post('/api/auth/register', { role: 'driver', name: 'x y', phone: '01055555555', email: `nov-${unique}@wasla.test`, password: 'Driver1234' });
+  assert.equal(bad.status, 400);
+
+  const newOrder = async () => {
+    const r = await ctx.contractor.post('/api/orders', { offerId: ctx.offerId, quantity: 2, deliveryLocation: { lat: 30.06, lng: 31.24 } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const c = await ctx.supplier2.post(`/api/orders/${r.body.order.id}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString() });
+    assert.equal(c.status, 200, JSON.stringify(c.body));
+    return r.body.order.id;
+  };
+
+  // 1) Open to everyone
+  const id = await newOrder();
+  let res = await ctx.supplier2.get(`/api/orders/${id}`);
+  assert.equal(res.body.order.dispatch.state, 'open');
+  res = await d1.get('/api/driver/orders?view=available');
+  assert.ok(res.body.orders.some((o) => o.id === id));
+  const seen = res.body.orders.find((o) => o.id === id);
+  assert.equal(seen.deliveryPin, null, 'no PIN before accepting');
+  assert.equal(seen.pickup.phone, undefined, 'no phones before accepting');
+  res = await d2.get(`/api/driver/orders/${id}`);
+  assert.equal(res.status, 200);
+  // Drivers cannot open the normal order endpoint
+  res = await d1.get(`/api/orders/${id}`);
+  assert.equal(res.status, 403);
+
+  res = await d1.post(`/api/driver/orders/${id}/accept`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.order.mine, true);
+  assert.match(res.body.order.deliveryPin, /^\d{4}$/);
+  res = await d2.post(`/api/driver/orders/${id}/accept`, {});
+  assert.equal(res.status, 409, 'second driver cannot take it');
+  res = await d2.get(`/api/driver/orders/${id}`);
+  assert.equal(res.status, 404);
+  res = await ctx.contractor.get(`/api/orders/${id}`);
+  assert.equal(res.body.order.dispatch.driver.name, 'سواق one');
+  assert.equal(res.body.order.status, 'confirmed', 'order statuses untouched');
+
+  res = await d1.post(`/api/driver/orders/${id}/pickup`, {});
+  assert.equal(res.status, 200);
+  res = await d1.post(`/api/driver/orders/${id}/withdraw`, {});
+  assert.equal(res.status, 409, 'no withdrawing after loading');
+  res = await ctx.supplier2.post(`/api/orders/${id}/dispatch`, { driverId: d2.id });
+  assert.equal(res.status, 409, 'supplier cannot swap a driver who already loaded');
+
+  // Rating only after delivery, once per party
+  res = await ctx.contractor.post(`/api/orders/${id}/driver-rating`, { score: 5 });
+  assert.equal(res.status, 409);
+  await models.Order.updateOne({ _id: id }, { $set: { status: 'completed', deliveredAt: new Date() } });
+  res = await ctx.contractor.post(`/api/orders/${id}/driver-rating`, { score: 5, comment: 'محترم' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await ctx.supplier2.post(`/api/orders/${id}/driver-rating`, { score: 4 });
+  assert.equal(res.status, 200);
+  res = await ctx.contractor.post(`/api/orders/${id}/driver-rating`, { score: 1 });
+  assert.equal(res.status, 409);
+  const driverDoc = await models.User.findById(d1.id);
+  assert.equal(driverDoc.driverRating.score, 4.5);
+  assert.equal(driverDoc.driverRating.count, 2);
+
+  // 2) Supplier sends the next order to one driver; only that driver sees it
+  const id2 = await newOrder();
+  res = await ctx.supplier2.get(`/api/orders/${id2}/drivers`);
+  assert.equal(res.status, 200);
+  assert.ok(res.body.drivers.length >= 2);
+  res = await ctx.supplier2.post(`/api/orders/${id2}/dispatch`, { driverId: d2.id });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await d1.get('/api/driver/orders?view=available');
+  assert.ok(!res.body.orders.some((o) => o.id === id2), 'other drivers do not see a requested order');
+  res = await d2.get('/api/driver/orders?view=available');
+  assert.ok(res.body.orders.find((o) => o.id === id2).requestedToMe);
+  // Declining sends it back to every driver (except the one who declined)
+  res = await d2.post(`/api/driver/orders/${id2}/decline`, { reason: 'العربية في الصيانة' });
+  assert.equal(res.status, 200);
+  res = await d1.get('/api/driver/orders?view=available');
+  assert.ok(res.body.orders.some((o) => o.id === id2));
+  res = await d2.get('/api/driver/orders?view=available');
+  assert.ok(!res.body.orders.some((o) => o.id === id2));
+  res = await ctx.supplier2.get('/api/notifications');
+  assert.ok(res.body.notifications.some((n) => n.message.includes('اعتذر')));
+
+  // Other suppliers cannot dispatch someone else's order; admins can
+  res = await ctx.supplier.post(`/api/orders/${id2}/dispatch`, { driverId: d1.id });
+  assert.equal(res.status, 403);
+  res = await ctx.admin.post(`/api/orders/${id2}/dispatch`, { driverId: d1.id });
+  assert.equal(res.status, 200);
+
+  // Admin adds a driver: active at once, password chosen through a link
+  res = await ctx.admin.post('/api/admin/drivers', { name: 'سواق الإدارة', phone: '01066666666', email: `admin-driver-${unique}@wasla.test`, vehicleType: 'تريلا' });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.user.status, 'approved');
+  assert.match(res.body.setPasswordUrl, /reset-password\?token=/);
+});

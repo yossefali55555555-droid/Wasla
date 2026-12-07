@@ -6,6 +6,7 @@ import { Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import MapPicker from '../../components/maps/MapPicker.jsx';
 import { homePathFor } from '../../utils/format.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import VehicleFields, { toNumberOrEmpty } from '../../components/driver/VehicleFields.jsx';
 import Icon from '../../components/common/Icon.jsx';
 
 const BASE = import.meta.env.BASE_URL;
@@ -35,6 +36,8 @@ export default function Register() {
 
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
   const isSupplier = role === 'supplier';
+  const isDriver = role === 'driver';
+  const [vehicle, setVehicle] = useState({ vehicleType: '', plate: '', capacityTons: '' });
 
   const validate = () => {
     const next = {};
@@ -48,6 +51,11 @@ export default function Register() {
       if (!location) next.location = 'حدد مكان نشاطك على الخريطة.';
       else if (location.source === 'default') next.location = 'الدبوس لسه على المكان الافتراضي — حرّكه لمكان نشاطك أو استخدم موقعك الحالي.';
       if (form.paymentNumber.trim().length < 6) next.paymentNumber = 'رقم الدفع (فودافون كاش / إنستاباي) مطلوب.';
+    }
+    if (isDriver) {
+      if (!vehicle.vehicleType) next.vehicleType = 'اختار نوع العربية.';
+      const cap = toNumberOrEmpty(vehicle.capacityTons);
+      if (cap !== '' && !(cap > 0 && cap <= 100)) next.capacityTons = 'الحمولة رقم من ١ لـ ١٠٠ طن.';
     }
     return next;
   };
@@ -78,6 +86,11 @@ export default function Register() {
       } else if (location && location.source !== 'default') {
         payload.location = { lat: location.lat, lng: location.lng };
       }
+      if (isDriver) {
+        payload.vehicleType = vehicle.vehicleType;
+        payload.plate = vehicle.plate.trim();
+        if (toNumberOrEmpty(vehicle.capacityTons) !== '') payload.capacityTons = toNumberOrEmpty(vehicle.capacityTons);
+      }
       const user = await register(payload);
       navigate(homePathFor(user), { replace: true });
       toast.success('اتسجلت بنجاح! حسابك دلوقتي تحت المراجعة.');
@@ -106,7 +119,8 @@ export default function Register() {
             <div className="role-picker">
               {[
                 { value: 'contractor', icon: 'hardhat', title: 'مقاول', hint: 'بشتري مواد للموقع' },
-                { value: 'supplier', icon: 'store', title: 'مورد', hint: 'ببيع مواد بناء' }
+                { value: 'supplier', icon: 'store', title: 'مورد', hint: 'ببيع مواد بناء' },
+                { value: 'driver', icon: 'truck', title: 'سواق', hint: 'بوصّل الطلبات للمواقع' }
               ].map((option) => (
                 <label key={option.value} className={`role-option ${role === option.value ? 'selected' : ''}`}>
                   <input
@@ -126,6 +140,15 @@ export default function Register() {
               ))}
             </div>
           </fieldset>
+
+          {isDriver ? (
+            <div className="card card-muted stack-sm">
+              <h2 className="h3 mb-0">
+                <Icon name="truck" /> عربيتك
+              </h2>
+              <VehicleFields value={vehicle} onChange={setVehicle} errors={errors} idPrefix="reg-v" />
+            </div>
+          ) : null}
 
           <div className="form-grid two">
             <div className="field">

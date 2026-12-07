@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
-export const ROLES = ['contractor', 'supplier', 'admin'];
+export const ROLES = ['contractor', 'supplier', 'admin', 'driver'];
+export const VEHICLE_TYPES = ['ربع نقل', 'نص نقل', 'نقل جامبو', 'تريلا', 'قلاب', 'تروسيكل', 'تاني'];
 export const ACCOUNT_STATUSES = ['pending', 'approved', 'rejected'];
 
 const pointSchema = new mongoose.Schema(
@@ -58,6 +59,19 @@ const userSchema = new mongoose.Schema(
       acceptanceRate: { type: Number, min: 0, max: 1 },
       medianResponseHours: { type: Number, min: 0 },
       computedAt: { type: Date }
+    },
+    // Drivers only: the vehicle and whether they take new deliveries now.
+    vehicle: {
+      type: { type: String, enum: VEHICLE_TYPES },
+      plate: { type: String, trim: true, maxlength: 20, default: '' },
+      capacityTons: { type: Number, min: 0, max: 100 }
+    },
+    driverAvailable: { type: Boolean, default: true },
+    // Drivers: average of the 1–5 ratings contractors and suppliers give after delivery.
+    driverRating: {
+      score: { type: Number, min: 1, max: 5 },
+      count: { type: Number, default: 0 },
+      deliveries: { type: Number, default: 0 }
     },
     // Contractors: saved project sites to deliver to (max 20).
     sites: {
@@ -121,6 +135,15 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
             fullDeliveryRate: this.rating.fullDeliveryRate ?? null,
             onTimeRate: this.rating.onTimeRate ?? null
           }
+        : undefined,
+    vehicle:
+      this.role === 'driver'
+        ? { type: this.vehicle?.type || '', plate: this.vehicle?.plate || '', capacityTons: this.vehicle?.capacityTons ?? null }
+        : undefined,
+    driverAvailable: this.role === 'driver' ? this.driverAvailable !== false : undefined,
+    driverRating:
+      this.role === 'driver'
+        ? { score: this.driverRating?.score ?? null, count: this.driverRating?.count || 0, deliveries: this.driverRating?.deliveries || 0 }
         : undefined,
     location,
     createdAt: this.createdAt

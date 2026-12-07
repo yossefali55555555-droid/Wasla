@@ -81,13 +81,13 @@ export default function AdminAccountDetails() {
   return (
     <div className="stack" data-testid="account-details">
       <nav className="crumbs" aria-label="مكانك">
-        <BackLink to={`/admin/accounts?role=${user.role}`}>{user.role === 'supplier' ? 'الموردين' : user.role === 'contractor' ? 'المقاولين' : 'الحسابات'}</BackLink>
+        <BackLink to={`/admin/accounts?role=${user.role}`}>{{ supplier: 'الموردين', contractor: 'المقاولين', driver: 'السواقين' }[user.role] || 'الحسابات'}</BackLink>
       </nav>
 
       <section className="card account-head">
         <div className="account-head__main">
           <span className="account-head__avatar" aria-hidden="true">
-            <Icon name={isSupplier ? 'store' : user.role === 'admin' ? 'shield' : 'hardhat'} size={28} />
+            <Icon name={isSupplier ? 'store' : user.role === 'admin' ? 'shield' : user.role === 'driver' ? 'truck' : 'hardhat'} size={28} />
           </span>
           <div>
             <h1 className="mb-1">{user.company || user.name}</h1>
@@ -96,6 +96,13 @@ export default function AdminAccountDetails() {
               {ROLE_LABELS[user.role]} · <AccountStatus status={user.status} />
             </p>
             {isSupplier && user.status === 'approved' ? <SupplierRating rating={user.rating} /> : null}
+            {user.role === 'driver' ? (
+              <p className="small mb-0">
+                {[user.vehicle?.type, user.vehicle?.plate, user.vehicle?.capacityTons ? `${user.vehicle.capacityTons} طن` : ''].filter(Boolean).join(' · ')}
+                {user.driverRating?.score ? ` · ⭐ ${user.driverRating.score} (${user.driverRating.count})` : ' · لسه ملوش تقييم'}
+                {user.driverAvailable === false ? ' · مش باخد طلبات دلوقتي' : ''}
+              </p>
+            ) : null}
           </div>
         </div>
         <dl className="kv account-head__kv">
@@ -142,7 +149,7 @@ export default function AdminAccountDetails() {
           </button>
           <div className="stat-tile">
             <span className="stat-tile__value">{formatMoney(data.stats.delivered)}</span>
-            <span className="stat-tile__label">{isSupplier ? 'قيمة اللي سلّمه' : 'قيمة اللي استلمه'}</span>
+            <span className="stat-tile__label">{isSupplier ? 'قيمة اللي سلّمه' : user.role === 'driver' ? 'قيمة اللي وصّله' : 'قيمة اللي استلمه'}</span>
           </div>
         </div>
       ) : null}
@@ -184,7 +191,7 @@ export default function AdminAccountDetails() {
               </button>
             </div>
           ) : (
-            <h2 className="h3">الطلبات ({n(orders.length)})</h2>
+            <h2 className="h3">{user.role === 'driver' ? 'التوصيلات' : 'الطلبات'} ({n(orders.length)})</h2>
           )}
 
           {activeTab === 'offers' && isSupplier ? (

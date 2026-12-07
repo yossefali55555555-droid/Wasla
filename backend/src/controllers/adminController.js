@@ -7,7 +7,8 @@ import { formatEGP } from '../utils/money.js';
 
 const ORDER_POPULATE = [
   { path: 'contractor', select: 'name company phone email address' },
-  { path: 'supplier', select: 'name company phone email address paymentNumber accountNumber' }
+  { path: 'supplier', select: 'name company phone email address paymentNumber accountNumber' },
+  { path: 'dispatch.driver', select: 'name phone vehicle driverRating driverAvailable' }
 ];
 
 const ensureId = (id, message) => {
@@ -122,7 +123,12 @@ export async function userOverview(req, res) {
           .limit(1000)
           .lean()
       : [],
-    user.role === 'admin' ? [] : Order.find({ [side]: user._id }).populate(ORDER_POPULATE).sort({ createdAt: -1 }).limit(1000),
+    user.role === 'admin'
+      ? []
+      : Order.find(user.role === 'driver' ? { 'dispatch.driver': user._id } : { [side]: user._id })
+          .populate(ORDER_POPULATE)
+          .sort({ createdAt: -1 })
+          .limit(1000),
     Category.find().select('name icon').lean()
   ]);
   const iconOf = new Map(categories.map((c) => [c.name, c.icon]));

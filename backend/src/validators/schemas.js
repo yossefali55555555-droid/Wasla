@@ -53,9 +53,27 @@ export const latLng = z.object(
   { required_error: 'لازم تحدد الموقع على الخريطة.', invalid_type_error: 'لازم تحدد الموقع على الخريطة.' }
 );
 
+const vehicleType = z.enum(['ربع نقل', 'نص نقل', 'نقل جامبو', 'تريلا', 'قلاب', 'تروسيكل', 'تاني'], {
+  errorMap: () => ({ message: 'اختار نوع العربية.' })
+});
+const capacityTons = z
+  .union([z.number(), z.string()])
+  .transform((v) => (v === '' ? undefined : Number(v)))
+  .refine((v) => v === undefined || (Number.isFinite(v) && v > 0 && v <= 100), 'الحمولة لازم تكون رقم من ١ لـ ١٠٠ طن.');
+
+export const adminDriverSchema = z.object({
+  name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
+  phone,
+  email,
+  vehicleType,
+  plate: optionalText(20, 'رقم العربية طويل زيادة.'),
+  capacityTons: capacityTons.optional(),
+  address: optionalText(300, 'العنوان طويل زيادة.')
+});
+
 export const registerSchema = z
   .object({
-    role: z.enum(['contractor', 'supplier'], { errorMap: () => ({ message: 'اختار نوع الحساب: مقاول أو مورد.' }) }),
+    role: z.enum(['contractor', 'supplier', 'driver'], { errorMap: () => ({ message: 'اختار نوع الحساب: مقاول أو مورد أو سواق.' }) }),
     name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
     company: optionalText(150, 'اسم الشركة طويل زيادة.'),
     phone,
@@ -64,9 +82,15 @@ export const registerSchema = z
     address: optionalText(300, 'العنوان طويل زيادة.'),
     location: latLng.optional().nullable(),
     paymentNumber: optionalText(60, 'رقم الدفع طويل زيادة.'),
-    accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.')
+    accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.'),
+    vehicleType: vehicleType.optional(),
+    plate: optionalText(20, 'رقم العربية طويل زيادة.'),
+    capacityTons: capacityTons.optional()
   })
   .superRefine((data, ctx) => {
+    if (data.role === 'driver' && !data.vehicleType) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['vehicleType'], message: 'اختار نوع العربية.' });
+    }
     if (data.role === 'supplier') {
       if (!data.location) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['location'], message: 'المورد لازم يحدد مكان نشاطه على الخريطة.' });
@@ -94,7 +118,10 @@ export const profileSchema = z.object({
   location: latLng.optional().nullable(),
   paymentNumber: optionalText(60, 'رقم الدفع طويل زيادة.'),
   accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.'),
-  emailNotifications: z.boolean().optional()
+  emailNotifications: z.boolean().optional(),
+  vehicleType: vehicleType.optional(),
+  plate: optionalText(20, 'رقم العربية طويل زيادة.'),
+  capacityTons: capacityTons.optional().nullable()
 });
 
 export const forgotPasswordSchema = z.object({ email });
@@ -326,7 +353,7 @@ export const masterItemSchema = z.object({
 
 export const adminListQuerySchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
-  role: z.enum(['contractor', 'supplier', 'admin']).optional().or(z.literal('').transform(() => undefined)),
+  role: z.enum(['contractor', 'supplier', 'admin', 'driver']).optional().or(z.literal('').transform(() => undefined)),
   // Department (catalog category): suppliers with offers in it / contractors who ordered from it.
   category: z
     .string()

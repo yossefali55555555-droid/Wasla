@@ -1,3 +1,4 @@
+import VehicleFields, { toNumberOrEmpty } from '../../components/driver/VehicleFields.jsx';
 import { useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -16,6 +17,12 @@ export default function ProfilePage() {
   const { user, updateProfile } = useAuth();
   const toast = useToast();
   const isSupplier = user.role === 'supplier';
+  const isDriver = user.role === 'driver';
+  const [vehicle, setVehicle] = useState({
+    vehicleType: user.vehicle?.type || '',
+    plate: user.vehicle?.plate || '',
+    capacityTons: user.vehicle?.capacityTons ?? ''
+  });
   const [form, setForm] = useState({
     name: user.name || '',
     company: user.company || '',
@@ -39,6 +46,9 @@ export default function ProfilePage() {
     if (isSupplier && form.paymentNumber.trim().length < 6) next.paymentNumber = 'رقم الدفع مطلوب.';
     if (isSupplier && !location) next.location = 'حدد مكان نشاطك.';
     if (isSupplier && location && location.source === 'default') next.location = 'حرّك الدبوس لمكان نشاطك الحقيقي.';
+    if (isDriver && !vehicle.vehicleType) next.vehicleType = 'اختار نوع العربية.';
+    const cap = toNumberOrEmpty(vehicle.capacityTons);
+    if (isDriver && cap !== '' && !(cap > 0 && cap <= 100)) next.capacityTons = 'الحمولة رقم من ١ لـ ١٠٠ طن.';
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -53,6 +63,11 @@ export default function ProfilePage() {
         accountNumber: form.accountNumber.trim()
       };
       if (location && location.source !== 'default') payload.location = { lat: location.lat, lng: location.lng };
+      if (isDriver) {
+        payload.vehicleType = vehicle.vehicleType;
+        payload.plate = vehicle.plate.trim();
+        payload.capacityTons = cap === '' ? null : cap;
+      }
       await updateProfile(payload);
       setEditLocation(false);
       toast.success('بياناتك اتحفظت.');
@@ -104,6 +119,13 @@ export default function ProfilePage() {
             <input id="p-address" className="input" value={form.address} onChange={set('address')} />
           </div>
         </div>
+
+        {isDriver ? (
+          <div className="card card-muted stack-sm">
+            <h2 className="mb-0">عربيتك</h2>
+            <VehicleFields value={vehicle} onChange={setVehicle} errors={errors} idPrefix="p-v" />
+          </div>
+        ) : null}
 
         {isSupplier ? (
           <div className="card card-muted stack">

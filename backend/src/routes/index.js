@@ -12,6 +12,7 @@ import * as messages from '../controllers/messageController.js';
 import * as boq from '../controllers/boqController.js';
 import * as demo from '../controllers/demoController.js';
 import * as purge from '../controllers/purgeController.js';
+import * as drivers from '../controllers/driverController.js';
 import * as catalog from '../controllers/catalogController.js';
 import * as offers from '../controllers/offerController.js';
 import * as orders from '../controllers/orderController.js';
@@ -33,6 +34,7 @@ import {
   statusDecisionSchema,
   categorySchema,
   masterItemSchema,
+  adminDriverSchema,
   adminListQuerySchema,
   adminOrdersQuerySchema,
   assistantMessageSchema,
@@ -56,6 +58,7 @@ const approved = [requireAuth, requireApproved];
 const contractor = [...approved, requireRole('contractor')];
 const supplier = [...approved, requireRole('supplier')];
 const adminOnly = [...approved, requireRole('admin')];
+const driverOnly = [...approved, requireRole('driver')];
 
 // ── Health ─────────────────────────────────────────────
 router.get('/health', (req, res) => res.json({ ok: true, service: 'wasla-api', time: new Date().toISOString() }));
@@ -112,6 +115,18 @@ router.post('/orders/:id/cancel', ...contractor, validate(cancelOrderSchema), h(
 router.get('/orders/:id/reorder', ...contractor, h(orders.reorderOptions));
 router.post('/orders/:id/deliver', ...contractor, uploadLimiter, parseDeliveryUpload, h(orders.confirmDelivery));
 router.post('/orders/:id/pin', ...supplier, sensitiveLimiter, h(orders.regenerateDeliveryPin));
+// Drivers
+router.get('/driver/orders', ...driverOnly, h(drivers.listDriverOrders));
+router.get('/driver/orders/:id', ...driverOnly, h(drivers.getDriverOrder));
+router.post('/driver/orders/:id/accept', ...driverOnly, sensitiveLimiter, h(drivers.acceptOrder));
+router.post('/driver/orders/:id/decline', ...driverOnly, sensitiveLimiter, h(drivers.declineOrder));
+router.post('/driver/orders/:id/pickup', ...driverOnly, sensitiveLimiter, h(drivers.pickupOrder));
+router.post('/driver/orders/:id/withdraw', ...driverOnly, sensitiveLimiter, h(drivers.withdrawOrder));
+router.patch('/driver/availability', ...driverOnly, h(drivers.setAvailability));
+router.get('/orders/:id/drivers', ...approved, requireRole('supplier', 'admin'), h(drivers.listDriversForOrder));
+router.post('/orders/:id/dispatch', ...approved, requireRole('supplier', 'admin'), sensitiveLimiter, h(drivers.dispatchOrder));
+router.post('/orders/:id/driver-rating', ...approved, requireRole('contractor', 'supplier'), sensitiveLimiter, h(drivers.rateDriver));
+router.post('/admin/drivers', ...adminOnly, sensitiveLimiter, validate(adminDriverSchema), h(drivers.adminCreateDriver));
 
 // ── Notifications ──────────────────────────────────────
 router.get('/notifications', ...approved, h(notifications.listNotifications));

@@ -74,6 +74,9 @@ export async function register(req, res) {
     doc.paymentNumber = data.paymentNumber;
     doc.accountNumber = data.accountNumber;
   }
+  if (data.role === 'driver') {
+    doc.vehicle = { type: data.vehicleType, plate: data.plate || '', capacityTons: data.capacityTons };
+  }
 
   let user;
   try {
@@ -85,7 +88,7 @@ export async function register(req, res) {
     throw error;
   }
 
-  const roleLabel = user.role === 'supplier' ? 'مورد' : 'مقاول';
+  const roleLabel = { supplier: 'مورد', driver: 'سواق' }[user.role] || 'مقاول';
   await notifyAdmins(`حساب ${roleLabel} جديد مستني المراجعة: ${user.name}${user.company ? ` (${user.company})` : ''}`, '/admin/accounts');
 
   const csrfToken = await startSession(req, user);
@@ -140,6 +143,11 @@ export async function updateProfile(req, res) {
     }
     user.paymentNumber = data.paymentNumber;
     user.accountNumber = data.accountNumber;
+  }
+  if (user.role === 'driver') {
+    if (data.vehicleType) user.set('vehicle.type', data.vehicleType);
+    if (data.plate !== undefined) user.set('vehicle.plate', data.plate || '');
+    if (data.capacityTons !== undefined) user.set('vehicle.capacityTons', data.capacityTons ?? undefined);
   }
   if (data.location) user.location = toPoint(data.location);
   if (typeof data.emailNotifications === 'boolean') user.emailNotifications = data.emailNotifications;

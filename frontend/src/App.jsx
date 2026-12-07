@@ -30,6 +30,8 @@ import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminOverview from './pages/admin/AdminOverview.jsx';
 import AdminAccounts from './pages/admin/AdminAccounts.jsx';
 import AdminAccountDetails from './pages/admin/AdminAccountDetails.jsx';
+import DriverHome from './pages/driver/DriverHome.jsx';
+import DriverOrderPage from './pages/driver/DriverOrderPage.jsx';
 import AdminOfferDetails from './pages/admin/AdminOfferDetails.jsx';
 import AdminOffers from './pages/admin/AdminOffers.jsx';
 import AdminOrders from './pages/admin/AdminOrders.jsx';
@@ -87,7 +89,12 @@ export default function App() {
                       <Route path="supplier/orders" element={<SupplierOrders />} />
                     </Route>
 
-                    <Route element={<ProtectedRoute roles={['contractor', 'supplier']} />}>
+                    <Route element={<ProtectedRoute roles={['driver']} />}>
+                      <Route path="driver" element={<DriverHome />} />
+                      <Route path="driver/orders/:id" element={<DriverOrderPage />} />
+                    </Route>
+
+                    <Route element={<ProtectedRoute roles={['contractor', 'supplier', 'driver']} />}>
                       <Route path="profile" element={<ProfilePage />} />
                     </Route>
 

@@ -8,6 +8,7 @@ import { useCart } from '../../context/CartContext.jsx';
 import Icon from '../common/Icon.jsx';
 import { InstallAppButton } from '../common/InstallApp.jsx';
 import { ROLE_LABELS, homePathFor } from '../../utils/format.js';
+import { queryAwareClass } from './navActive.js';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -26,6 +27,12 @@ const NAV_BY_ROLE = {
     { to: '/supplier/offers', label: 'عروضي', icon: 'tag' },
     { to: '/supplier/prices', label: 'الأسعار', icon: 'banknote' },
     { to: '/supplier/reports', label: 'التقارير', icon: 'chart' },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
+  ],
+  driver: [
+    { to: '/driver', label: 'الطلبات المتاحة', icon: 'truck', end: true },
+    { to: '/driver?view=mine', label: 'توصيلاتي', icon: 'box' },
+    { to: '/driver?view=done', label: 'اللي سلّمته', icon: 'checkCircle' },
     { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
   admin: [
@@ -75,7 +82,7 @@ export default function Header() {
 
         <nav className="main-nav" aria-label="القائمة الرئيسية">
           {links.map((link) => (
-            <NavLink key={link.to} to={link.to} end={link.end}>
+            <NavLink key={link.to} to={link.to} end={link.end} className={({ isActive }) => queryAwareClass(link, links, location) ?? (isActive ? 'active' : '')}>
               <Icon name={link.icon} size={17} /> {link.label}
             </NavLink>
           ))}

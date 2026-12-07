@@ -108,6 +108,38 @@ const orderSchema = new mongoose.Schema(
     deliverySeal: { type: String, match: /^[a-f0-9]{64}$/ },
     deliverySealVersion: { type: Number },
 
+    // Who drives the order to site. Separate from the four order statuses:
+    // only meaningful while the order is 'confirmed' (and kept afterwards).
+    //  open       – every driver sees it and the first to accept takes it
+    //  requested  – sent to one driver (chosen by the supplier or an admin)
+    //  accepted   – a driver took it
+    //  picked_up  – the driver loaded it at the supplier
+    dispatch: {
+      state: { type: String, enum: ['open', 'requested', 'accepted', 'picked_up'] },
+      driver: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      requestedByRole: { type: String, enum: ['supplier', 'admin'] },
+      requestedAt: { type: Date },
+      acceptedAt: { type: Date },
+      pickedUpAt: { type: Date },
+      declinedBy: { type: [mongoose.Schema.Types.ObjectId], default: undefined }
+    },
+    // 1–5 rating of the driver, once each by the contractor and the supplier.
+    driverRatings: {
+      type: [
+        {
+          _id: false,
+          by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          role: { type: String, enum: ['contractor', 'supplier'], required: true },
+          driver: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          score: { type: Number, min: 1, max: 5, required: true },
+          comment: { type: String, trim: true, maxlength: 300, default: '' },
+          at: { type: Date, default: Date.now }
+        }
+      ],
+      default: undefined
+    },
+
     // Final invoice = Σ unitPrice × deliveredQuantity (server-computed only).
     finalInvoice: { type: Number, min: 0 },
     hasShortage: { type: Boolean, default: false, index: true },
@@ -121,5 +153,7 @@ orderSchema.index({ deliveryLocation: '2dsphere' });
 orderSchema.index({ contractor: 1, createdAt: -1 });
 orderSchema.index({ supplier: 1, createdAt: -1 });
 orderSchema.index({ status: 1, hasShortage: 1, deliveredAt: -1 });
+orderSchema.index({ status: 1, 'dispatch.state': 1, expectedDelivery: 1 });
+orderSchema.index({ 'dispatch.driver': 1, status: 1 });
 
 export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
