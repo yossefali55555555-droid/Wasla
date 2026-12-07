@@ -5,6 +5,7 @@ import { assistantService } from '../../services/assistant.js';
 import Icon from '../common/Icon.jsx';
 import PlaceOrderModal from '../offers/PlaceOrderModal.jsx';
 import { formatMoney, formatQty, formatKm, formatDateTime } from '../../utils/format.js';
+import Money from '../common/Money.jsx';
 
 const MAX_MESSAGES = 40;
 let idCounter = 0;
@@ -58,7 +59,7 @@ function OffersBlock({ block, role, onOrder, go }) {
                       {typeof offer.distanceKm === 'number' ? `، ${formatKm(offer.distanceKm)}` : ''}
                     </span>
                   </div>
-                  <span className="as-offer__price">{formatMoney(offer.price)}</span>
+                  <span className="as-offer__price"><Money value={offer.price} /></span>
                   {role === 'contractor' ? (
                     <button type="button" className="btn btn-cta btn-sm" onClick={() => onOrder(offer)}>
                       اطلب
@@ -117,15 +118,15 @@ function PricePositionBlock({ block }) {
           </div>
           <div className="as-kv">
             <span>سعرك</span>
-            <strong>{formatMoney(row.myPrice)}</strong>
+            <strong><Money value={row.myPrice} /></strong>
           </div>
           <div className="as-kv">
             <span>أقل سعر</span>
-            <span>{formatMoney(row.minPrice)}</span>
+            <span><Money value={row.minPrice} /></span>
           </div>
           <div className="as-kv">
             <span>المتوسط</span>
-            <span>{formatMoney(row.avgPrice)}</span>
+            <span><Money value={row.avgPrice} /></span>
           </div>
           <span className={`badge ${row.rank === 1 ? 'badge-cheapest' : 'badge-class'}`}>
             {row.total <= 1 ? 'إنت الوحيد اللي عارضه' : row.rank === 1 ? 'إنت الأرخص' : `ترتيبك ${row.rank.toLocaleString('ar-EG')} من ${row.total.toLocaleString('ar-EG')}`}
@@ -147,7 +148,7 @@ function OrdersBlock({ block, go }) {
               <span className={`status status-${order.status}`}>{order.statusLabel}</span>
             </span>
             <span className="xsmall muted">
-              {order.qtyText}، {formatMoney(order.total)}
+              {order.qtyText}، <Money value={order.total} />
               {order.counterpart ? `، ${order.counterpart}` : ''}
             </span>
             {order.expectedDelivery ? <span className="xsmall">التسليم المتوقع: {formatDateTime(order.expectedDelivery)}</span> : null}

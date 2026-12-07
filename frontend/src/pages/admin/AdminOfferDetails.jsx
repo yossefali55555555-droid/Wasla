@@ -5,8 +5,9 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, OrderStatus, OfferStatus, BackLink, Spinner } from '../../components/common/Feedback.jsx';
-import { formatMoney, formatDateTime, linesText } from '../../utils/format.js';
+import { formatDateTime, linesText } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
+import Money from '../../components/common/Money.jsx';
 
 const n = (v) => Number(v || 0).toLocaleString('ar-EG');
 
@@ -96,7 +97,7 @@ export default function AdminOfferDetails() {
           <div>
             <dt>السعر</dt>
             <dd className="bold">
-              {formatMoney(offer.price)} / {offer.unit}
+              <Money value={offer.price} /> / {offer.unit}
             </dd>
           </div>
           <div>
@@ -136,7 +137,7 @@ export default function AdminOfferDetails() {
           {offer.pendingPrice ? (
             <div className="row-between">
               <span>
-                المورد طالب يغيّر السعر من <strong>{formatMoney(offer.price)}</strong> إلى <strong>{formatMoney(offer.pendingPrice.price)}</strong>
+                المورد طالب يغيّر السعر من <strong><Money value={offer.price} /></strong> إلى <strong><Money value={offer.pendingPrice.price} /></strong>
                 {offer.pendingPrice.note ? <span className="muted"> ({offer.pendingPrice.note})</span> : null}
               </span>
               <div className="btn-group">
@@ -162,7 +163,7 @@ export default function AdminOfferDetails() {
           <span className="stat-tile__label">اتسلّم</span>
         </div>
         <div className="stat-tile">
-          <span className="stat-tile__value">{formatMoney(soldValue)}</span>
+          <span className="stat-tile__value"><Money value={soldValue} /></span>
           <span className="stat-tile__label">قيمة اللي اتسلّم منه</span>
         </div>
       </div>
@@ -174,7 +175,7 @@ export default function AdminOfferDetails() {
             {[...offer.priceHistory].reverse().map((h, i) => (
               <li key={`${h.approvedAt}-${i}`}>
                 <span className="nowrap">
-                  {formatMoney(h.from)} ← {formatMoney(h.to)}
+                  <Money value={h.from} /> ← <Money value={h.to} />
                 </span>
                 <span className={h.to > h.from ? 'text-danger small' : 'text-success small'}>
                   {h.to > h.from ? 'زيادة' : 'تخفيض'} {Math.abs(Math.round(((h.to - h.from) / h.from) * 1000) / 10).toLocaleString('ar-EG')}٪
@@ -221,7 +222,7 @@ export default function AdminOfferDetails() {
                           <div className="xsmall text-danger">اتسلّم {Number(line.deliveredQuantity).toLocaleString('ar-EG')}</div>
                         ) : null}
                       </td>
-                      <td className="nowrap">{formatMoney(line ? (line.finalLine ?? line.lineTotal) : o.finalInvoice ?? o.originalTotal)}</td>
+                      <td className="nowrap"><Money value={line ? (line.finalLine ?? line.lineTotal) : o.finalInvoice ?? o.originalTotal} /></td>
                       <td>
                         <OrderStatus status={o.status} cancelled={o.cancelledBy === 'contractor'} />
                       </td>

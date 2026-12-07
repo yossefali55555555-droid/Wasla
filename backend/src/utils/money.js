@@ -18,15 +18,11 @@ export function lineTotal(unitPrice, quantity) {
   return Math.round((piastres * milliQuantity) / 1000) / 100;
 }
 
-// Arabic thousands (٬) and decimal (٫) marks look alike in most fonts, so
-// thousands are grouped with a (no-break) space: «٣٨ ٥٠٠» vs «٣٩٦٫١٣».
+// Standard Arabic marks: inside right-to-left text they keep the digits in
+// order (a space between digit groups would reverse them).
 const moneyFmt = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const qtyFmt = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 3 });
-const clear = (fmt, value) =>
-  fmt
-    .formatToParts(value)
-    .map((p) => (p.type === 'group' ? '\u00A0' : p.value))
-    .join('');
+const clear = (fmt, value) => fmt.format(value);
 
 export function formatEGP(value) {
   return `${clear(moneyFmt, roundMoney(value))} ج.م`;

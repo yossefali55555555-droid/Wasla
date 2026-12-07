@@ -19,7 +19,8 @@ const OFFER_FILTERS = [
   { value: 'paused', label: 'موقوفة', test: (o) => o.status === 'approved' && !o.active },
   { value: 'rejected', label: 'مرفوضة', test: (o) => o.status === 'rejected' }
 ];
-import { formatMoney, formatDateTime } from '../../utils/format.js';
+import { formatDateTime } from '../../utils/format.js';
+import Money from '../../components/common/Money.jsx';
 
 const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', unitConfirmed: false };
 
@@ -390,10 +391,10 @@ export default function SupplierOffers() {
                     <td>{offer.classType}</td>
                     <td>{offer.material}</td>
                     <td className="nowrap">
-                      {formatMoney(offer.price)} / {offer.unit}
+                      <Money value={offer.price} /> / {offer.unit}
                       {offer.pendingPrice ? (
                         <div className="price-pending" data-testid="price-pending">
-                          <Icon name="clock" size={14} /> {formatMoney(offer.pendingPrice.price)} مستني موافقة الإدارة{' '}
+                          <Icon name="clock" size={14} /> <Money value={offer.pendingPrice.price} /> مستني موافقة الإدارة{' '}
                           <button type="button" className="link-btn" onClick={() => cancelPriceChange(offer)}>
                             إلغاء
                           </button>
@@ -450,7 +451,7 @@ export default function SupplierOffers() {
       >
         {toDelete ? (
           <p className="mb-0">
-            هتمسح عرض <strong>{toDelete.itemName}</strong> (فئة {toDelete.classType}) بسعر {formatMoney(toDelete.price)}. الطلبات القديمة مش هتتأثر لأنها محتفظة بالسعر وقت الطلب.
+            هتمسح عرض <strong>{toDelete.itemName}</strong> (فئة {toDelete.classType}) بسعر <Money value={toDelete.price} />. الطلبات القديمة مش هتتأثر لأنها محتفظة بالسعر وقت الطلب.
           </p>
         ) : null}
       </ConfirmDialog>
@@ -511,7 +512,7 @@ function PriceModal({ offer, onClose, onSaved }) {
     >
       <form id="price-form" className="form" onSubmit={submit} noValidate>
         <p className="mb-0">
-          السعر الحالي: <strong>{formatMoney(offer.price)}</strong> / {offer.unit}
+          السعر الحالي: <strong><Money value={offer.price} /></strong> / {offer.unit}
         </p>
         <div className="field">
           <label htmlFor="new-price">السعر الجديد (جنيه / {offer.unit})</label>

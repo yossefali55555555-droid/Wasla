@@ -7,8 +7,9 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Loading, ErrorState, BackLink, Spinner } from '../../components/common/Feedback.jsx';
 import Icon from '../../components/common/Icon.jsx';
-import { formatMoney, formatQty, formatDateTime } from '../../utils/format.js';
+import { formatQty, formatDateTime } from '../../utils/format.js';
 import { elementToPdf, downloadBlob, canShareFiles, shareFile } from '../../utils/pdf.js';
+import Money from '../../components/common/Money.jsx';
 
 const invoiceNumber = (order) => `WS-${order.id.slice(-8).toUpperCase()}`;
 const party = (p) => (p ? p.company || p.name : '—');
@@ -156,7 +157,7 @@ export default function InvoicePage() {
                     </span>
                   </td>
                   <td className="n">
-                    {formatMoney(l.unitPrice)} / {l.unit}
+                    <Money value={l.unitPrice} /> / {l.unit}
                   </td>
                   <td className="n">
                     {formatQty(l.quantity)} {l.unit}
@@ -166,7 +167,7 @@ export default function InvoicePage() {
                       {formatQty(l.deliveredQuantity ?? 0)} {l.unit}
                     </td>
                   ) : null}
-                  <td className="n">{formatMoney(final ? l.finalLine ?? 0 : l.lineTotal)}</td>
+                  <td className="n"><Money value={final ? l.finalLine ?? 0 : l.lineTotal} /></td>
                 </tr>
               ))}
             </tbody>
@@ -177,17 +178,17 @@ export default function InvoicePage() {
               <>
                 <div>
                   <span>إجمالي الطلب</span>
-                  <span>{formatMoney(order.originalTotal)}</span>
+                  <span><Money value={order.originalTotal} /></span>
                 </div>
                 <div className="inv-minus">
                   <span>خصم العجز</span>
-                  <span>− {formatMoney(order.shortageAmount)}</span>
+                  <span>− <Money value={order.shortageAmount} /></span>
                 </div>
               </>
             ) : null}
             <div className="inv-grand">
               <span>{final ? 'المستحق للمورد' : 'الإجمالي المتوقع'}</span>
-              <span>{formatMoney(final ? order.finalInvoice : order.originalTotal)}</span>
+              <span><Money value={final ? order.finalInvoice : order.originalTotal} /></span>
             </div>
           </section>
 

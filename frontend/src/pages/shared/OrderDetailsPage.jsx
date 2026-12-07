@@ -14,8 +14,9 @@ import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.j
 import DriverPanel from '../../components/driver/DriverPanel.jsx';
 import { ConfirmOrderModal, RejectOrderModal, RescheduleModal } from '../../components/orders/SupplierDecisionModals.jsx';
 import SecureImage from '../../components/common/SecureImage.jsx';
-import { formatMoney, formatQty, formatDateLong, formatDateTime } from '../../utils/format.js';
+import { formatQty, formatDateLong, formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
+import Money from '../../components/common/Money.jsx';
 
 function backPathFor(role) {
   if (role === 'admin') return '/admin/orders';
@@ -336,13 +337,13 @@ export default function OrderDetailsPage() {
                           </div>
                         </td>
                         <td className="num">
-                          {formatMoney(l.unitPrice)} / {l.unit}
+                          <Money value={l.unitPrice} /> / {l.unit}
                         </td>
                         <td className="num">
                           {formatQty(l.quantity)} {l.unit}
                         </td>
                         <td className="num">{l.deliveredQuantity !== null ? `${formatQty(l.deliveredQuantity)} ${l.unit}` : '—'}</td>
-                        <td className="num">{formatMoney(l.finalLine !== null ? l.finalLine : l.lineTotal)}</td>
+                        <td className="num"><Money value={l.finalLine !== null ? l.finalLine : l.lineTotal} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -363,7 +364,7 @@ export default function OrderDetailsPage() {
               <div>
                 <dt>سعر الوحدة (وقت الطلب)</dt>
                 <dd>
-                  {formatMoney(order.unitPrice)} / {order.unit}
+                  <Money value={order.unitPrice} /> / {order.unit}
                 </dd>
               </div>
               <div>
@@ -382,12 +383,12 @@ export default function OrderDetailsPage() {
               )}
               <div>
                 <dt>الإجمالي الأصلي</dt>
-                <dd className={order.status === 'completed' && order.hasShortage ? 'money-strike' : ''}>{formatMoney(order.originalTotal)}</dd>
+                <dd className={order.status === 'completed' && order.hasShortage ? 'money-strike' : ''}><Money value={order.originalTotal} /></dd>
               </div>
               <div>
                 <dt>الفاتورة النهائية</dt>
                 <dd data-testid="final-invoice">
-                  {order.finalInvoice !== null ? <span className="money-final">{formatMoney(order.finalInvoice)}</span> : 'بتتحسب بعد الاستلام'}
+                  {order.finalInvoice !== null ? <span className="money-final"><Money value={order.finalInvoice} /></span> : 'بتتحسب بعد الاستلام'}
                 </dd>
               </div>
               {order.note ? (
@@ -426,12 +427,12 @@ export default function OrderDetailsPage() {
                       .filter((l) => l.shortageQuantity > 0)
                       .map((l) => `${l.itemName} (عجز ${formatQty(l.shortageQuantity)} ${l.unit})`)
                       .join('، ')}
-                    . قيمة العجز {formatMoney(order.shortageAmount)}، والفاتورة اتعدّلت من {formatMoney(order.originalTotal)} إلى {formatMoney(order.finalInvoice)}.
+                    . قيمة العجز <Money value={order.shortageAmount} />، والفاتورة اتعدّلت من <Money value={order.originalTotal} /> إلى <Money value={order.finalInvoice} />.
                   </span>
                 ) : (
                 <span><strong>اتسلم بعجز:</strong> المطلوب {formatQty(order.quantity)} والمستلم {formatQty(order.deliveredQuantity)} {order.unit} (عجز{' '}
-                {formatQty(order.shortageQuantity)} {order.unit} بقيمة {formatMoney(order.shortageAmount)}). الفاتورة اتعدّلت من{' '}
-                {formatMoney(order.originalTotal)} إلى {formatMoney(order.finalInvoice)}.</span>
+                {formatQty(order.shortageQuantity)} {order.unit} بقيمة <Money value={order.shortageAmount} />). الفاتورة اتعدّلت من{' '}
+                <Money value={order.originalTotal} /> إلى <Money value={order.finalInvoice} />.</span>
                 )}
               </div>
             ) : null}

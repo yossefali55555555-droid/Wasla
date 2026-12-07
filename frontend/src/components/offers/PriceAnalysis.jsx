@@ -1,6 +1,7 @@
 import PriceBarChart from '../charts/PriceBarChart.jsx';
-import { formatMoney, formatKm } from '../../utils/format.js';
+import { formatKm } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
+import Money from '../common/Money.jsx';
 
 /**
  * Price comparison section. It is ALWAYS rendered: when nothing can be
@@ -56,21 +57,21 @@ export default function PriceAnalysis({ analysis, locationActive }) {
               <div className="analysis-cards">
                 <div className="analysis-card cheapest">
                   <div className="analysis-card__label"><Icon name="trendDown" size={16} /> أرخص عرض</div>
-                  <div className="analysis-card__price">{formatMoney(item.cheapest.price)}</div>
+                  <div className="analysis-card__price"><Money value={item.cheapest.price} /></div>
                   <div className="analysis-card__meta">
                     {item.itemName} — {item.cheapest.supplierName}
                   </div>
                 </div>
                 <div className="analysis-card priciest">
                   <div className="analysis-card__label"><Icon name="trendUp" size={16} /> أغلى عرض</div>
-                  <div className="analysis-card__price">{formatMoney(item.priciest.price)}</div>
+                  <div className="analysis-card__price"><Money value={item.priciest.price} /></div>
                   <div className="analysis-card__meta">
                     {item.itemName} — {item.priciest.supplierName}
                   </div>
                 </div>
                 <div className="analysis-card average">
                   <div className="analysis-card__label"><Icon name="scale" size={16} /> متوسط السعر</div>
-                  <div className="analysis-card__price">{formatMoney(item.average.price)}</div>
+                  <div className="analysis-card__price"><Money value={item.average.price} /></div>
                   <div className="analysis-card__meta">
                     {item.itemName} — متوسط {item.average.offerCount} عرض من {item.average.supplierCount} مورد
                   </div>
@@ -86,7 +87,7 @@ export default function PriceAnalysis({ analysis, locationActive }) {
                   ) : null}
                   {item.bestValue ? (
                     <span className="badge badge-bestValue">
-                      <Icon name="star" size={14} /> أفضل قيمة: {item.bestValue.supplierName} — {formatMoney(item.bestValue.price)}
+                      <Icon name="star" size={14} /> أفضل قيمة: {item.bestValue.supplierName} — <Money value={item.bestValue.price} />
                     </span>
                   ) : null}
                 </div>

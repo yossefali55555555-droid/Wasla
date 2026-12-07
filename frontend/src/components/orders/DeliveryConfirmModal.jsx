@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { compressPhoto } from '../../utils/image.js';
 import { formatMoney, formatQty, previewTotal } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
+import Money from '../common/Money.jsx';
 
 /**
  * ONE-step on-site delivery confirmation on the contractor's device while the
@@ -258,7 +259,7 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
             {lines.map((l, index) => (
               <div className={`delivery-line ${qtyOf(l) < l.quantity ? 'short' : ''}`} key={l.id}>
                 <div className="delivery-line__name">
-                  {l.itemName} <span className="muted small">({formatMoney(l.unitPrice)} / {l.unit})</span>
+                  {l.itemName} <span className="muted small">(<Money value={l.unitPrice} /> / {l.unit})</span>
                 </div>
                 <QuantityStepper
                   id={`delivered-qty-${l.id}`}
@@ -279,12 +280,12 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
             <div className="invoice-live" aria-live="polite">
               <div className="row-between">
                 <span className="muted small">الإجمالي الأصلي</span>
-                <span className={shortage ? 'money-strike' : ''}>{formatMoney(order.originalTotal)}</span>
+                <span className={shortage ? 'money-strike' : ''}><Money value={order.originalTotal} /></span>
               </div>
               <div className="row-between">
                 <span className="muted small">الإجمالي المتوقع بعد الاستلام</span>
                 <span className="money-final" data-testid="live-total">
-                  {formatMoney(estimated)}
+                  <Money value={estimated} />
                 </span>
               </div>
               <span className="xsmall muted">الفاتورة النهائية بتتحسب على السيرفر.</span>
@@ -312,16 +313,16 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
             <div className="invoice-live" aria-live="polite">
               <div className="row-between">
                 <span className="muted small">سعر الوحدة</span>
-                <strong>{formatMoney(order.unitPrice)}</strong>
+                <strong><Money value={order.unitPrice} /></strong>
               </div>
               <div className="row-between">
                 <span className="muted small">الإجمالي الأصلي</span>
-                <span className={shortage ? 'money-strike' : ''}>{formatMoney(order.originalTotal)}</span>
+                <span className={shortage ? 'money-strike' : ''}><Money value={order.originalTotal} /></span>
               </div>
               <div className="row-between">
                 <span className="muted small">الإجمالي المتوقع بعد الاستلام</span>
                 <span className="money-final" data-testid="live-total">
-                  {formatMoney(estimated)}
+                  <Money value={estimated} />
                 </span>
               </div>
               <span className="xsmall muted">الفاتورة النهائية بتتحسب على السيرفر.</span>

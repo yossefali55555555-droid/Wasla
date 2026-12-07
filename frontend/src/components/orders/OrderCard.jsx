@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { OrderStatus } from '../common/Feedback.jsx';
-import { formatMoney, formatQty, formatDateTime, formatDateLong, linesText } from '../../utils/format.js';
+import { formatQty, formatDateTime, formatDateLong, linesText } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
+import Money from '../common/Money.jsx';
 
 /** Compact order summary used in contractor/supplier order lists. */
 export default function OrderCard({ order, viewerRole, actions }) {
@@ -46,9 +47,9 @@ export default function OrderCard({ order, viewerRole, actions }) {
           <dt>{order.status === 'completed' ? 'الفاتورة النهائية' : 'الإجمالي'}</dt>
           <dd>
             {order.status === 'completed' ? (
-              <span className="money-final">{formatMoney(order.finalInvoice)}</span>
+              <span className="money-final"><Money value={order.finalInvoice} /></span>
             ) : (
-              formatMoney(order.originalTotal)
+              <Money value={order.originalTotal} />
             )}
           </dd>
         </div>

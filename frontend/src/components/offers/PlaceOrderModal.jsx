@@ -7,8 +7,9 @@ import QuantityStepper from '../orders/QuantityStepper.jsx';
 import { Spinner, FieldError } from '../common/Feedback.jsx';
 import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatMoney, previewTotal } from '../../utils/format.js';
+import { previewTotal } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
+import Money from '../common/Money.jsx';
 
 /** Contractor places an order: quantity, optional note, delivery location on a map. */
 export default function PlaceOrderModal({ offer, open, onClose, initialLocation }) {
@@ -87,7 +88,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
         <div className="alert alert-info">
           <strong>{offer.supplier.company || offer.supplier.name}</strong> — فئة {offer.classType} — {offer.material}
           <br />
-          السعر: {formatMoney(offer.price)} / {offer.unit}
+          السعر: <Money value={offer.price} /> / {offer.unit}
         </div>
 
         <div className="grid two">
@@ -98,7 +99,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
           <div className="invoice-live">
             <div className="row-between">
               <span className="muted small">الإجمالي التقريبي</span>
-              <span className="money-final">{formatMoney(previewTotal(offer.price, quantity))}</span>
+              <span className="money-final"><Money value={previewTotal(offer.price, quantity)} /></span>
             </div>
             <span className="xsmall muted">السعر بيتثبت على الطلب لحظة الإرسال، وأي تغيير بعد كده مش هيأثر عليه.</span>
           </div>

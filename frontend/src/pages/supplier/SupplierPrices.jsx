@@ -7,7 +7,7 @@ import { offerService } from '../../services/offers.js';
 import { api } from '../../services/api.js';
 import { Loading, ErrorState, EmptyState, OfferStatus, Spinner } from '../../components/common/Feedback.jsx';
 import Icon from '../../components/common/Icon.jsx';
-import { formatMoney } from '../../utils/format.js';
+import Money from '../../components/common/Money.jsx';
 
 const toNumber = (text) =>
   Number(
@@ -206,8 +206,8 @@ export default function SupplierPrices() {
                         <OfferStatus status={o.status} active={o.active} />
                       </td>
                       <td className="nowrap">
-                        {formatMoney(o.price)} / {o.unit}
-                        {o.pendingPrice ? <div className="price-pending">مستني: {formatMoney(o.pendingPrice.price)}</div> : null}
+                        <Money value={o.price} /> / {o.unit}
+                        {o.pendingPrice ? <div className="price-pending">مستني: <Money value={o.pendingPrice.price} /></div> : null}
                       </td>
                       <td>
                         <input

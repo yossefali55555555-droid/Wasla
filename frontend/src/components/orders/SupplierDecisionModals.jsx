@@ -3,8 +3,9 @@ import Modal from '../common/Modal.jsx';
 import { Spinner, FieldError } from '../common/Feedback.jsx';
 import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatMoney, formatQty, linesText } from '../../utils/format.js';
+import { formatQty, linesText } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
+import Money from '../common/Money.jsx';
 
 function localISODate(offsetDays = 0) {
   const now = new Date();
@@ -69,7 +70,7 @@ export function ConfirmOrderModal({ order, open, onClose, onDone }) {
     >
       <form id="confirm-order-form" className="form" onSubmit={submit} noValidate>
         <div className="alert alert-info">
-          {linesText(order)} — الإجمالي {formatMoney(order.originalTotal)}
+          {linesText(order)} — الإجمالي <Money value={order.originalTotal} />
         </div>
         <div className="form-grid two">
           <div className="field">

@@ -8,6 +8,7 @@ import OrderCard from '../../components/orders/OrderCard.jsx';
 import { formatMoney } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import StatLink from '../../components/common/StatLink.jsx';
+import Money from '../../components/common/Money.jsx';
 
 export default function ContractorDashboard() {
   useDocumentTitle('لوحة المقاول');
@@ -53,7 +54,7 @@ export default function ContractorDashboard() {
           <StatLink to="/contractor/orders?status=pending" icon="clock" label="مستنية تأكيد المورد" value={summary.data.orders.pending} accent="gold" hint="شوفها" />
           <StatLink to="/contractor/orders?status=confirmed" icon="truck" label="في الطريق ليك" value={summary.data.orders.confirmed} accent="sky" hint="تابعها" />
           <StatLink to="/contractor/orders?status=completed" icon="box" label="اتسلمت" value={summary.data.orders.completed} accent="success" hint="شوفها" />
-          <StatLink to="/contractor/reports" icon="banknote" label="اللي اتصرف (على المستلم)" value={formatMoney(summary.data.completedValue)} accent="blue" hint="تقرير المشاريع" />
+          <StatLink to="/contractor/reports" icon="banknote" label="اللي اتصرف (على المستلم)" value={<Money value={summary.data.completedValue} />} valueText={formatMoney(summary.data.completedValue)} accent="blue" hint="تقرير المشاريع" />
         </div>
       ) : null}
 

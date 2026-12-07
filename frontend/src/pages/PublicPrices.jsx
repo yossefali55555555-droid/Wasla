@@ -6,7 +6,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Loading, ErrorState, EmptyState } from '../components/common/Feedback.jsx';
 import Icon from '../components/common/Icon.jsx';
-import { formatMoney } from '../utils/format.js';
+import Money from '../components/common/Money.jsx';
 
 const DESCRIPTION = 'أسعار الحديد والأسمنت ومواد البناء النهارده في مصر من موردين وصلة: أقل سعر والمتوسط وأعلى سعر لكل منتج.';
 
@@ -92,9 +92,9 @@ export default function PublicPrices() {
                       {i.name}
                       <div className="xsmall muted">للـ{i.unit}</div>
                     </td>
-                    <td className="nowrap text-success bold">{formatMoney(i.min)}</td>
-                    <td className="nowrap">{formatMoney(i.avg)}</td>
-                    <td className="nowrap muted">{formatMoney(i.max)}</td>
+                    <td className="nowrap text-success bold"><Money value={i.min} /></td>
+                    <td className="nowrap"><Money value={i.avg} /></td>
+                    <td className="nowrap muted"><Money value={i.max} /></td>
                     <td>{i.suppliers.toLocaleString('ar-EG')}</td>
                   </tr>
                 ))}

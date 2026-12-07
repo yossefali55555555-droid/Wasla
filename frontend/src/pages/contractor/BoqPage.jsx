@@ -13,6 +13,7 @@ import FounderBadge from '../../components/offers/FounderBadge.jsx';
 import { downloadBlob } from '../../utils/pdf.js';
 import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils/xlsxRead.js';
 import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
+import Money from '../../components/common/Money.jsx';
 
 const DRAFT_KEY = (user) => `wasla-boq-${user.id}`;
 const CONF = {
@@ -481,7 +482,7 @@ export default function BoqPage() {
                     data-testid={`plan-${p.id}`}
                   >
                     <span className="boq-plan__title">{g.titles.join(' و')}</span>
-                    <span className="boq-plan__total">{formatMoney(p.total)}</span>
+                    <span className="boq-plan__total"><Money value={p.total} words /></span>
                     <span className="small">
                       {formatQty(p.supplierCount)} {p.supplierCount === 1 ? 'مورد' : 'موردين'}
                       {p.maxDistanceKm !== null ? `، أبعد مورد ${formatQty(Math.round(p.maxDistanceKm))} كم` : ''}
@@ -552,12 +553,12 @@ export default function BoqPage() {
                             {l.distanceKm !== null ? <div className="xsmall muted">{formatQty(l.distanceKm)} كم</div> : null}
                           </td>
                           <td className="num">
-                            {formatMoney(l.unitPrice)} / {l.unit}
+                            <Money value={l.unitPrice} /> / {l.unit}
                           </td>
                           <td className="num">
                             {formatQty(l.quantity)} {l.unit}
                           </td>
-                          <td className="num">{formatMoney(l.total)}</td>
+                          <td className="num"><Money value={l.total} /></td>
                         </tr>
                       ))}
                     </tbody>

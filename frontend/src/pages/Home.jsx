@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Icon from '../components/common/Icon.jsx';
 import { InstallAppCard } from '../components/common/InstallApp.jsx';
-import { homePathFor, formatMoney } from '../utils/format.js';
+import { homePathFor } from '../utils/format.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
+import Money from '../components/common/Money.jsx';
 
 // Illustrative sample for the hero sheet (not live data).
 const SAMPLE = {
@@ -94,14 +95,14 @@ export default function Home() {
                     {row.km.toLocaleString('ar-EG')} كم من الموقع
                   </div>
                 </div>
-                <div className="sheet__price">{formatMoney(row.price)}</div>
+                <div className="sheet__price"><Money value={row.price} /></div>
                 <div className="sheet__bar" aria-hidden="true">
                   <span className={row.price === min ? 'cheap' : ''} style={{ width: `${Math.round((row.price / max) * 100)}%` }} />
                 </div>
               </div>
             ))}
             <figcaption className="sheet__foot">
-              <span>متوسط السعر {formatMoney(Math.round(SAMPLE.rows.reduce((s, r) => s + r.price, 0) / SAMPLE.rows.length))}</span>
+              <span>متوسط السعر <Money value={Math.round(SAMPLE.rows.reduce((s, r) => s + r.price, 0) / SAMPLE.rows.length)} /></span>
               <span>مثال توضيحي</span>
             </figcaption>
           </figure>

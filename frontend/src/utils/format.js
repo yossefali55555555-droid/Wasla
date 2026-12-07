@@ -4,16 +4,10 @@ const moneyFormatter = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0
 const qtyFormatter = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 3 });
 const kmFormatter = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 });
 
-// In Arabic fonts the thousands separator (٬) and the decimal mark (٫) look
-// almost the same, so «٣٩٦٫١٣» could be read as 396 thousand. Thousands are
-// grouped with a (no-break) space instead; the comma-like mark only means decimals.
-const GROUP = '\u00A0';
-function withClearGroups(formatter, value) {
-  return formatter
-    .formatToParts(value)
-    .map((p) => (p.type === 'group' ? GROUP : p.value))
-    .join('');
-}
+// Plain text (toasts, WhatsApp, aria labels) keeps the standard Arabic
+// thousands mark: a space between Arabic digits would reverse the groups in
+// right-to-left text. On screen, amounts use the <Money> component instead.
+const withClearGroups = (formatter, value) => formatter.format(value);
 
 export function formatMoney(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';

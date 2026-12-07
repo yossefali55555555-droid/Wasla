@@ -6,8 +6,9 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, OfferStatus } from '../../components/common/Feedback.jsx';
-import { formatMoney, formatDateTime } from '../../utils/format.js';
+import { formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
+import Money from '../../components/common/Money.jsx';
 
 export default function AdminOffers() {
   useDocumentTitle('مراجعة العروض');
@@ -79,9 +80,9 @@ export default function AdminOffers() {
                     {offer.supplier.company || offer.supplier.name}، {formatDateTime(offer.pendingPrice.requestedAt)}
                   </p>
                   <div className="price-change-row">
-                    <span className="money-strike">{formatMoney(offer.price)}</span>
+                    <span className="money-strike"><Money value={offer.price} /></span>
                     <span aria-hidden="true">←</span>
-                    <strong className="money-final">{formatMoney(to)}</strong>
+                    <strong className="money-final"><Money value={to} /></strong>
                     <span className={change > 0 ? 'text-danger' : 'text-success'}>
                       ({change > 0 ? '+' : ''}
                       {change.toLocaleString('ar-EG')}٪)
@@ -90,7 +91,7 @@ export default function AdminOffers() {
                   </div>
                   {m ? (
                     <p className={`small mb-0 ${outside ? 'text-danger' : 'muted'}`}>
-                      السوق لنفس المنتج والفئة: من {formatMoney(m.min)} لـ {formatMoney(m.max)} (المتوسط {formatMoney(m.avg)}، {m.count.toLocaleString('ar-EG')} عرض)
+                      السوق لنفس المنتج والفئة: من <Money value={m.min} /> لـ <Money value={m.max} /> (المتوسط <Money value={m.avg} />، {m.count.toLocaleString('ar-EG')} عرض)
                       {outside ? '. السعر الجديد بعيد عن السوق.' : '.'}
                     </p>
                   ) : null}
@@ -144,8 +145,8 @@ export default function AdminOffers() {
                   <div>
                     <dt>السعر</dt>
                     <dd>
-                      {formatMoney(offer.price)} / {offer.unit}
-                        {offer.pendingPrice ? <div className="price-pending">مطلوب: {formatMoney(offer.pendingPrice.price)}</div> : null}
+                      <Money value={offer.price} /> / {offer.unit}
+                        {offer.pendingPrice ? <div className="price-pending">مطلوب: <Money value={offer.pendingPrice.price} /></div> : null}
                     </dd>
                   </div>
                   <div>
@@ -225,8 +226,8 @@ export default function AdminOffers() {
                     <td>{offer.classType}</td>
                     <td>{offer.material}</td>
                     <td className="nowrap">
-                      {formatMoney(offer.price)} / {offer.unit}
-                        {offer.pendingPrice ? <div className="price-pending">مطلوب: {formatMoney(offer.pendingPrice.price)}</div> : null}
+                      <Money value={offer.price} /> / {offer.unit}
+                        {offer.pendingPrice ? <div className="price-pending">مطلوب: <Money value={offer.pendingPrice.price} /></div> : null}
                     </td>
                     <td>
                       <OfferStatus status={offer.status} active={offer.active} />

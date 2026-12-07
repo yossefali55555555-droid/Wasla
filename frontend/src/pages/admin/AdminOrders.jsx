@@ -5,7 +5,8 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, OrderStatus } from '../../components/common/Feedback.jsx';
-import { formatMoney, formatQty, formatDateTime, linesText } from '../../utils/format.js';
+import { formatQty, formatDateTime, linesText } from '../../utils/format.js';
+import Money from '../../components/common/Money.jsx';
 
 export default function AdminOrders() {
   const navigate = useNavigate();
@@ -69,8 +70,8 @@ export default function AdminOrders() {
                   <td className={`nowrap ${order.hasShortage ? 'text-danger bold' : ''}`}>
                     {order.status === 'completed' ? linesText(order, 'deliveredQuantity') : '—'}
                   </td>
-                  <td className="nowrap">{formatMoney(order.originalTotal)}</td>
-                  <td className="nowrap">{order.finalInvoice !== null ? formatMoney(order.finalInvoice) : '—'}</td>
+                  <td className="nowrap"><Money value={order.originalTotal} /></td>
+                  <td className="nowrap">{order.finalInvoice !== null ? <Money value={order.finalInvoice} /> : '—'}</td>
                   <td>
                     <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
                   </td>

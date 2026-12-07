@@ -1,4 +1,4 @@
-import { formatMoney } from '../../utils/format.js';
+import Money from '../common/Money.jsx';
 
 /**
  * Pure-CSS horizontal bar chart of every offer's price for one master item.
@@ -22,7 +22,7 @@ export default function PriceBarChart({ item }) {
             </span>
             <div className="bar-row__track">
               <div className={`bar-row__fill ${tone}`} style={{ width: `${bar.percent}%` }} />
-              <span className="bar-row__value">{formatMoney(bar.price)}</span>
+              <span className="bar-row__value"><Money value={bar.price} /></span>
             </div>
           </div>
         );
@@ -37,7 +37,7 @@ export default function PriceBarChart({ item }) {
               opacity: 0.45
             }}
           />
-          <span className="bar-row__value">{formatMoney(item.average.price)}</span>
+          <span className="bar-row__value"><Money value={item.average.price} /></span>
         </div>
       </div>
     </div>

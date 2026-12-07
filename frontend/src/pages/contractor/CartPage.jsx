@@ -10,7 +10,8 @@ import { useCart } from '../../context/CartContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
-import { formatMoney, formatQty, previewTotal } from '../../utils/format.js';
+import { formatQty, previewTotal } from '../../utils/format.js';
+import Money from '../../components/common/Money.jsx';
 
 const supplierLabel = (s) => s.company || s.name;
 const groupTotal = (lines) => Math.round(lines.reduce((sum, l) => sum + previewTotal(l.price, l.quantity), 0) * 100) / 100;
@@ -57,7 +58,7 @@ export default function CartPage() {
                     <div className="cart-line__name">{line.itemName}</div>
                     <div className="muted small">
                       فئة {line.classType}
-                      {line.material ? `، ${line.material}` : ''}، {formatMoney(line.price)} / {line.unit}
+                      {line.material ? `، ${line.material}` : ''}، <Money value={line.price} /> / {line.unit}
                     </div>
                     <div className="cart-line__controls mt-2">
                       <div className="stepper-field">
@@ -76,14 +77,14 @@ export default function CartPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="cart-line__total">{formatMoney(previewTotal(line.price, line.quantity))}</div>
+                  <div className="cart-line__total"><Money value={previewTotal(line.price, line.quantity)} /></div>
                 </li>
               ))}
             </ul>
 
             <div className="cart-total">
               <span>الإجمالي التقريبي</span>
-              <span className="money-final">{formatMoney(groupTotal(g.lines))}</span>
+              <span className="money-final"><Money value={groupTotal(g.lines)} /></span>
             </div>
             <p className="xsmall muted">السعر بيتثبت على الطلب لحظة الإرسال من عرض المورد الحالي.</p>
             <button type="button" className="btn btn-cta btn-lg" onClick={() => setCheckout(g.supplier.id)} data-testid="cart-checkout">
@@ -163,7 +164,7 @@ function CheckoutModal({ group, onClose }) {
         <div className="alert alert-info">
           <span>
             {group.lines.map((l) => `${formatQty(l.quantity)} ${l.unit} ${l.itemName}`).join('، ')}. الإجمالي التقريبي{' '}
-            <strong>{formatMoney(groupTotal(group.lines))}</strong>.
+            <strong><Money value={groupTotal(group.lines)} /></strong>.
           </span>
         </div>
 

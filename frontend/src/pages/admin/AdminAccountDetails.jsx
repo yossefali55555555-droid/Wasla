@@ -7,10 +7,11 @@ import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, AccountStatus, OrderStatus, OfferStatus, BackLink } from '../../components/common/Feedback.jsx';
-import { ROLE_LABELS, formatMoney, formatDateTime, linesText } from '../../utils/format.js';
+import { ROLE_LABELS, formatDateTime, linesText } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import FounderBadge from '../../components/offers/FounderBadge.jsx';
 import SupplierRating from '../../components/offers/SupplierRating.jsx';
+import Money from '../../components/common/Money.jsx';
 
 const n = (v) => Number(v || 0).toLocaleString('ar-EG');
 
@@ -178,7 +179,7 @@ export default function AdminAccountDetails() {
             <span className="stat-tile__label">طلب اتسلّم</span>
           </button>
           <div className="stat-tile">
-            <span className="stat-tile__value">{formatMoney(data.stats.delivered)}</span>
+            <span className="stat-tile__value"><Money value={data.stats.delivered} /></span>
             <span className="stat-tile__label">{isSupplier ? 'قيمة اللي سلّمه' : user.role === 'driver' ? 'قيمة اللي وصّله' : 'قيمة اللي استلمه'}</span>
           </div>
         </div>
@@ -274,8 +275,8 @@ export default function AdminAccountDetails() {
                           <td>{o.classType}</td>
                           <td className="small">{o.material}</td>
                           <td className="nowrap">
-                            {formatMoney(o.price)} / {o.unit}
-                            {o.pendingPrice ? <div className="price-pending">مطلوب: {formatMoney(o.pendingPrice.price)}</div> : null}
+                            <Money value={o.price} /> / {o.unit}
+                            {o.pendingPrice ? <div className="price-pending">مطلوب: <Money value={o.pendingPrice.price} /></div> : null}
                           </td>
                           <td>
                             <OfferStatus status={o.status} active={o.active} />
@@ -325,7 +326,7 @@ export default function AdminAccountDetails() {
                           </td>
                           <td className="nowrap small">{linesText(o)}</td>
                           <td className="nowrap">
-                            {formatMoney(o.finalInvoice ?? o.originalTotal)}
+                            <Money value={o.finalInvoice ?? o.originalTotal} />
                             {o.hasShortage ? <div className="xsmall text-danger">فيه عجز</div> : null}
                           </td>
                           <td>

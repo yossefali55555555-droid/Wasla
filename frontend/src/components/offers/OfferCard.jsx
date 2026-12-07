@@ -1,10 +1,11 @@
 import { PriceBadges } from '../common/Feedback.jsx';
-import { formatMoney, formatKm } from '../../utils/format.js';
+import { formatKm } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 import FounderBadge from './FounderBadge.jsx';
 import SupplierRating from './SupplierRating.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import Money from '../common/Money.jsx';
 
 /** Approved offer as seen by a contractor while browsing. */
 export default function OfferCard({ offer, onOrder, showDistance }) {
@@ -36,7 +37,7 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
       <PriceBadges badges={offer.badges} />
 
       <div className="offer-card__price">
-        {formatMoney(offer.price)} <small>/ {offer.unit}</small>
+        <Money value={offer.price} /> <small>/ {offer.unit}</small>
       </div>
 
       <div className="offer-card__meta">

@@ -6,6 +6,7 @@ import Icon from '../../components/common/Icon.jsx';
 import StatLink from '../../components/common/StatLink.jsx';
 import DemoDataCard from '../../components/admin/DemoDataCard.jsx';
 import PurgeDataCard from '../../components/admin/PurgeDataCard.jsx';
+import Money from '../../components/common/Money.jsx';
 
 export default function AdminOverview() {
   useDocumentTitle('لوحة الإدارة');
@@ -55,7 +56,8 @@ export default function AdminOverview() {
           to="/admin/reports"
           icon="banknote"
           label="قيمة الطلبات اللي اتسلمت"
-          value={formatMoney(s.completedValue)}
+          value={<Money value={s.completedValue} />}
+          valueText={formatMoney(s.completedValue)}
           accent="success"
           hint="التقارير"
           valueTestId="completed-value"

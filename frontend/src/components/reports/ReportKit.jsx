@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import { Spinner } from '../common/Feedback.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatMoney, formatQty } from '../../utils/format.js';
+import { formatQty } from '../../utils/format.js';
 import { xlsxBlob } from '../../utils/xlsx.js';
 import { downloadBlob } from '../../utils/pdf.js';
+import Money from '../common/Money.jsx';
 
 /** Shared building blocks for the contractor, supplier and admin reports. */
 
@@ -107,7 +108,7 @@ export function Figures({ items }) {
       {items.map((item) => (
         <div key={item.label} className={`report-figure ${item.tone || ''}`} title={item.hint || undefined}>
           <span className="report-figure__label">{item.label}</span>
-          <span className="report-figure__value">{item.money ? formatMoney(item.value) : formatQty(item.value)}</span>
+          <span className="report-figure__value">{item.money ? <Money value={item.value} /> : formatQty(item.value)}</span>
           {item.hint ? <span className="report-figure__hint">{item.hint}</span> : null}
         </div>
       ))}
@@ -141,7 +142,7 @@ export function Bars({ rows, valueKey, labelOf, money = true, secondKey, secondL
               <span className="report-bar__fill" style={{ width: `${(a / max) * 100}%` }} />
               {secondKey ? <span className="report-bar__fill report-bar__fill--b" style={{ width: `${(b / max) * 100}%` }} /> : null}
             </span>
-            <span className="report-bar__value">{money ? formatMoney(a + b) : formatQty(a + b)}</span>
+            <span className="report-bar__value">{money ? <Money value={a + b} /> : formatQty(a + b)}</span>
           </div>
         );
       })}
@@ -155,7 +156,7 @@ export function ReportTable({ columns, rows, empty = 'مفيش بيانات في
   if (!rows.length) return <p className="muted mb-0">{empty}</p>;
   const show = (c, row) => {
     const v = typeof c.value === 'function' ? c.value(row) : row[c.key];
-    if (c.type === 'money') return formatMoney(v);
+    if (c.type === 'money') return <Money value={v} />;
     if (c.type === 'int' || c.type === 'decimal') return formatQty(v);
     if (c.type === 'percent') return v === null || v === undefined ? '—' : `${formatQty(Math.round(v * 100))}٪`;
     if (c.type === 'date') return v ? new Date(v).toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo' }) : '—';

@@ -10,6 +10,7 @@ import { formatMoney, formatQty } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import StatLink from '../../components/common/StatLink.jsx';
 import { ratingPercent } from '../../components/offers/SupplierRating.jsx';
+import Money from '../../components/common/Money.jsx';
 
 export default function SupplierDashboard() {
   useDocumentTitle('لوحة المورد');
@@ -44,7 +45,7 @@ export default function SupplierDashboard() {
           <StatLink to="/supplier/orders?status=pending" icon="inbox" label="طلبات مستنية ردّك" value={summary.data.orders.pending} accent="gold" hint="رد عليها" />
           <StatLink to="/supplier/orders?status=confirmed" icon="truck" label="طلبات في الطريق" value={summary.data.orders.confirmed} accent="sky" hint="تابعها" />
           <StatLink to="/supplier/orders?status=completed" icon="box" label="طلبات اتسلمت" value={summary.data.orders.completed} accent="success" hint="شوفها" />
-          <StatLink to="/supplier/reports" icon="banknote" label="قيمة اللي اتسلم" value={formatMoney(summary.data.completedValue)} accent="success" hint="تقرير المبيعات" />
+          <StatLink to="/supplier/reports" icon="banknote" label="قيمة اللي اتسلم" value={<Money value={summary.data.completedValue} />} valueText={formatMoney(summary.data.completedValue)} accent="success" hint="تقرير المبيعات" />
           <StatLink to="/supplier/offers?status=approved" icon="checkCircle" label="عروض شغالة" value={summary.data.offers.approved} accent="blue" hint="عروضي" />
           <StatLink to="/supplier/offers?status=pending" icon="clock" label="عروض مستنية الموافقة" value={summary.data.offers.pending} accent="gold" hint="عروضي" />
         </div>

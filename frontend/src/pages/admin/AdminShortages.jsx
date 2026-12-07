@@ -4,7 +4,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState } from '../../components/common/Feedback.jsx';
 import SecureImage from '../../components/common/SecureImage.jsx';
-import { formatMoney, formatQty, formatDateTime, linesText } from '../../utils/format.js';
+import { formatQty, formatDateTime, linesText } from '../../utils/format.js';
+import Money from '../../components/common/Money.jsx';
 
 /**
  * Informational list of orders delivered with a shortage.
@@ -56,8 +57,8 @@ export default function AdminShortages() {
                   <td className="nowrap text-danger bold">
                     {linesText(order, 'deliveredQuantity')}
                   </td>
-                  <td className="nowrap money-strike">{formatMoney(order.originalTotal)}</td>
-                  <td className="nowrap bold text-success">{formatMoney(order.finalInvoice)}</td>
+                  <td className="nowrap money-strike"><Money value={order.originalTotal} /></td>
+                  <td className="nowrap bold text-success"><Money value={order.finalInvoice} /></td>
                   <td>
                     {order.contractor.company || order.contractor.name}
                     <br />

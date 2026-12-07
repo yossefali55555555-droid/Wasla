@@ -3,9 +3,10 @@ import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Spinner } from '../common/Feedback.jsx';
 import Icon from '../common/Icon.jsx';
-import { formatMoney, formatQty } from '../../utils/format.js';
+import { formatQty } from '../../utils/format.js';
 import { downloadBlob } from '../../utils/pdf.js';
 import { loadCatalog, supplierTemplate, readTemplate, supplierRowsFromTemplate } from '../../utils/catalogSheets.js';
+import Money from '../common/Money.jsx';
 
 const BATCH = 100;
 
@@ -159,7 +160,7 @@ export default function OfferImport({ disabled, onDone }) {
                         </td>
                         <td>{l.classType}</td>
                         <td className="nowrap">
-                          {formatMoney(l.price)} / {l.unit}
+                          <Money value={l.price} /> / {l.unit}
                         </td>
                         <td className="small">{l.material || <span className="muted">{l.name}</span>}</td>
                       </tr>
