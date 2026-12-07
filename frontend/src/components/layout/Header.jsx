@@ -37,8 +37,8 @@ const NAV_BY_ROLE = {
   ],
   admin: [
     { to: '/admin', label: 'الرئيسية', icon: 'home', end: true },
-    { to: '/admin/accounts', label: 'الحسابات', icon: 'users' },
-    { to: '/admin/offers', label: 'العروض', icon: 'tag' },
+    { to: '/admin/accounts', label: 'الحسابات', icon: 'users', countKey: ['pendingAccounts'] },
+    { to: '/admin/offers', label: 'العروض', icon: 'tag', countKey: ['pendingOffers', 'pendingPriceChanges'] },
     { to: '/admin/orders', label: 'الطلبات', icon: 'receipt' },
     { to: '/admin/catalog', label: 'الكتالوج', icon: 'layers' },
     { to: '/admin/reports', label: 'التقارير', icon: 'chart' }
@@ -60,6 +60,12 @@ export default function Header() {
 
   const approved = user && user.status === 'approved';
   const links = approved ? NAV_BY_ROLE[user.role] || [] : [];
+  const [adminCounts, setAdminCounts] = useState(null);
+  useEffect(() => {
+    const onStats = (e) => setAdminCounts(e.detail);
+    window.addEventListener('wasla:admin-stats', onStats);
+    return () => window.removeEventListener('wasla:admin-stats', onStats);
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -84,6 +90,10 @@ export default function Header() {
           {links.map((link) => (
             <NavLink key={link.to} to={link.to} end={link.end} className={({ isActive }) => queryAwareClass(link, links, location) ?? (isActive ? 'active' : '')}>
               <Icon name={link.icon} size={17} /> {link.label}
+              {link.countKey && adminCounts ? (() => {
+                const count = link.countKey.reduce((sum, key) => sum + (adminCounts[key] || 0), 0);
+                return count > 0 ? <span className="tab-count" aria-label={`${count} مستني`}>{count}</span> : null;
+              })() : null}
             </NavLink>
           ))}
         </nav>

@@ -2255,3 +2255,8 @@ button.stat-tile:hover { border-color: var(--color-primary); box-shadow: var(--s
 .star.is-on { color: var(--brand-gold, #fccc00); }
 .wrap { flex-wrap: wrap; }
 .gap-2 { gap: .5rem; }
+
+/* Admin: one short page title instead of a second menu */
+.admin-title { font-size: 1.6rem; margin: var(--space-4) 0 var(--space-4); }
+.card-attention { border-inline-start: 4px solid var(--brand-gold); }
+.main-nav .tab-count { margin-inline-start: .25rem; }

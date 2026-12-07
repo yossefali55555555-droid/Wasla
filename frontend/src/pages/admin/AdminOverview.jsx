@@ -17,8 +17,7 @@ export default function AdminOverview() {
   const todo = [
     { count: s.pendingAccounts, label: 'حسابات جديدة مستنية الموافقة', action: 'راجعها', to: '/admin/accounts?status=pending', accent: 'gold', testId: 'todo-accounts' },
     { count: s.pendingOffers, label: 'عروض جديدة مستنية الموافقة', action: 'راجعها', to: '/admin/offers?status=pending', accent: 'gold', testId: 'todo-offers' },
-    { count: s.pendingPriceChanges || 0, label: 'تعديلات أسعار مستنية الموافقة', action: 'راجعها', to: '/admin/offers#prices', accent: 'sky', testId: 'todo-prices' },
-    { count: s.shortageOrders, label: 'طلبات اتسلمت بعجز', action: 'شوفها', to: '/admin/shortages', accent: 'danger', testId: 'todo-shortages' }
+    { count: s.pendingPriceChanges || 0, label: 'تعديلات أسعار مستنية الموافقة', action: 'راجعها', to: '/admin/offers#prices', accent: 'sky', testId: 'todo-prices' }
   ].filter((item) => item.count > 0);
 
   return (
@@ -63,6 +62,16 @@ export default function AdminOverview() {
         />
         <StatLink to="/admin/shortages" icon="alert" label="طلبات اتسلمت بعجز" value={s.shortageOrders} accent="danger" hint="التفاصيل" valueTestId="shortage-count" />
       </div>
+
+      <section className="card row-between wrap gap-2">
+        <div>
+          <h2 className="mb-1">جرّب المقايسة</h2>
+          <p className="muted mb-0 small">ارفع مقايسة وشوف الأسعار والخطط زي ما المقاول بيشوفها.</p>
+        </div>
+        <Link to="/admin/boq" className="btn btn-outline">
+          <Icon name="clipboard" size={18} /> افتح المقايسة
+        </Link>
+      </section>
 
       <DemoDataCard onChanged={refreshStats} />
       <PurgeDataCard onChanged={refreshStats} />

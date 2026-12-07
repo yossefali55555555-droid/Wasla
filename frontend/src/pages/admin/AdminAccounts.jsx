@@ -157,45 +157,32 @@ export default function AdminAccounts() {
 
   return (
     <div className="stack">
-      <section>
-        <div className="section-title">
-          <h2>حسابات مستنية المراجعة</h2>
-        </div>
-        {pending.loading && !pending.data ? <Loading /> : null}
-        {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
-        {pending.data ? (
-          <div className="grid two">
-            <div className="stack">
-              <h3>مقاولين ({pendingContractors.length})</h3>
-              {pendingContractors.length === 0 ? (
-                <EmptyState icon="checkCircle" title="مفيش مقاولين مستنيين">
-                  كل حسابات المقاولين اتراجعت.
-                </EmptyState>
-              ) : (
-                pendingContractors.map((user) => <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />)
-              )}
-            </div>
-            <div className="stack">
-              <h3>موردين ({pendingSuppliers.length})</h3>
-              {pendingSuppliers.length === 0 ? (
-                <EmptyState icon="checkCircle" title="مفيش موردين مستنيين">
-                  كل حسابات الموردين اتراجعت.
-                </EmptyState>
-              ) : (
-                pendingSuppliers.map((user) => <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />)
-              )}
-            </div>
-            {pendingDrivers.length ? (
-              <div className="stack">
-                <h3>سواقين ({pendingDrivers.length})</h3>
-                {pendingDrivers.map((user) => (
-                  <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />
-                ))}
-              </div>
-            ) : null}
+      {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
+      {pending.data && pending.data.length ? (
+        <section className="card card-attention">
+          <div className="section-title">
+            <h2>مستنيين موافقتك ({pending.data.length})</h2>
           </div>
-        ) : null}
-      </section>
+          <div className="grid two">
+            {[
+              ['مقاولين', pendingContractors],
+              ['موردين', pendingSuppliers],
+              ['سواقين', pendingDrivers]
+            ]
+              .filter(([, list]) => list.length)
+              .map(([label, list]) => (
+                <div className="stack" key={label}>
+                  <h3>
+                    {label} ({list.length})
+                  </h3>
+                  {list.map((user) => (
+                    <PendingAccountCard key={user.id} user={user} onDecide={decide} busy={busyId === user.id} />
+                  ))}
+                </div>
+              ))}
+          </div>
+        </section>
+      ) : null}
 
       <section id="all-users">
         <div className="section-title">

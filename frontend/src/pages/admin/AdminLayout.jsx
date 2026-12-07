@@ -1,41 +1,34 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
 import { adminService } from '../../services/admin.js';
 
-const TABS = [
-  { to: '/admin', label: 'نظرة عامة', end: true },
-  { to: '/admin/accounts', label: 'الحسابات', countKey: 'pendingAccounts' },
-  { to: '/admin/offers', label: 'العروض', countKey: ['pendingOffers', 'pendingPriceChanges'] },
-  { to: '/admin/orders', label: 'الطلبات' },
-  { to: '/admin/shortages', label: 'العجز', countKey: 'shortageOrders' },
-  { to: '/admin/reports', label: 'التقارير' },
-  { to: '/admin/boq', label: 'جرّب المقايسة' },
-  { to: '/admin/catalog', label: 'الكتالوج' }
+// The page title comes from where you are; the top menu is the only menu.
+const TITLES = [
+  ['/admin/accounts', 'الحسابات'],
+  ['/admin/offers', 'العروض'],
+  ['/admin/orders', 'الطلبات'],
+  ['/admin/shortages', 'الطلبات اللي اتسلمت بعجز'],
+  ['/admin/reports', 'التقارير'],
+  ['/admin/boq', 'جرّب المقايسة'],
+  ['/admin/catalog', 'الكتالوج']
 ];
 
 export default function AdminLayout() {
   const stats = useAsync(() => adminService.stats(), []);
+  const { pathname } = useLocation();
+  const title = TITLES.find(([path]) => pathname.startsWith(path))?.[1] || 'الرئيسية';
+  // Detail pages (one account, one offer) carry their own heading.
+  const detail = /^\/admin\/(accounts|offers)\/[^/]+/.test(pathname);
+
+  // The header shows the counts (pending accounts, offers) next to its links.
+  useEffect(() => {
+    if (stats.data) window.dispatchEvent(new CustomEvent('wasla:admin-stats', { detail: stats.data }));
+  }, [stats.data]);
 
   return (
     <div className="container">
-      <div className="page-header">
-        <div>
-          <h1>لوحة تحكم الإدارة</h1>
-          <p>راجع الحسابات والعروض، تابع الطلبات، وادير الكتالوج.</p>
-        </div>
-      </div>
-      <nav className="tabs" aria-label="أقسام لوحة الإدارة">
-        {TABS.map((tab) => (
-          <NavLink key={tab.to} to={tab.to} end={tab.end}>
-            {tab.label}
-            {(() => {
-              if (!tab.countKey || !stats.data) return null;
-              const count = [].concat(tab.countKey).reduce((sum, key) => sum + (stats.data[key] || 0), 0);
-              return count > 0 ? <span className="tab-count">{count}</span> : null;
-            })()}
-          </NavLink>
-        ))}
-      </nav>
+      {detail ? null : <h1 className="admin-title">{title}</h1>}
       <Outlet context={{ stats, refreshStats: stats.reload }} />
     </div>
   );

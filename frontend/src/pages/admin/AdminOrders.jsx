@@ -1,3 +1,4 @@
+import Icon from '../../components/common/Icon.jsx';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -15,7 +16,9 @@ export default function AdminOrders() {
   return (
     <section>
       <div className="section-title">
-        <h2>كل الطلبات</h2>
+        <Link to="/admin/shortages" className="btn btn-outline btn-sm">
+          <Icon name="alert" size={16} /> اللي اتسلمت بعجز
+        </Link>
         <select className="select" style={{ width: 'auto' }} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="فلتر الحالة">
           <option value="">الكل</option>
           <option value="pending">مستنية التأكيد</option>

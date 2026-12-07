@@ -119,18 +119,12 @@ export default function AdminOffers() {
       ) : null}
       {prices.error ? <ErrorState error={prices.error} onRetry={prices.reload} /> : null}
 
-      <section>
+      {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
+      {pending.data && pending.data.length > 0 ? (
+      <section className="card card-attention">
         <div className="section-title">
-          <h2>عروض مستنية الموافقة</h2>
+          <h2>عروض مستنية موافقتك ({pending.data.length})</h2>
         </div>
-        {pending.loading && !pending.data ? <Loading /> : null}
-        {pending.error ? <ErrorState error={pending.error} onRetry={pending.reload} /> : null}
-        {pending.data && pending.data.length === 0 ? (
-          <EmptyState icon="checkCircle" title="مفيش عروض مستنية">
-            أول ما مورد يضيف عرض جديد هيظهر هنا وهيوصلك إشعار.
-          </EmptyState>
-        ) : null}
-        {pending.data && pending.data.length > 0 ? (
           <div className="offer-grid">
             {pending.data.map((offer) => (
               <article className="card stack-sm" key={offer.id} data-testid="pending-offer">
@@ -186,8 +180,8 @@ export default function AdminOffers() {
               </article>
             ))}
           </div>
-        ) : null}
       </section>
+      ) : null}
 
       <section id="all-offers">
         <div className="section-title">
