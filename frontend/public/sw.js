@@ -9,7 +9,9 @@
  * - /api/* and other origins (fonts, maps): not touched.
  * - Push: shows Wasla notifications and opens the related page on tap.
  */
-const VERSION = 'wasla-v2';
+// Bumped to v3: drops asset caches that may hold an HTML page saved under a
+// script's name (left behind by a deploy) and blanked the app.
+const VERSION = 'wasla-v3';
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/images/icon-192.png', '/images/wasla-logo-icon.png', '/images/wasla-logo-full.png'];
@@ -56,20 +58,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Vite build output is content-hashed, so a cached copy is always correct.
+  // Vite build output is content-hashed, so a cached copy is always correct,
+  // as long as it really is the file: an HTML page (a missing file answered
+  // by the site's fallback) is never cached or served for /assets/.
   if (url.pathname.startsWith('/assets/')) {
+    const isHtml = (response) => (response.headers.get('content-type') || '').includes('text/html');
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(ASSET_CACHE).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-      )
+      caches.match(request).then((cached) => {
+        if (cached && !isHtml(cached)) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok && !isHtml(response)) {
+            const copy = response.clone();
+            caches.open(ASSET_CACHE).then((cache) => cache.put(request, copy));
+          } else if (cached) {
+            caches.open(ASSET_CACHE).then((cache) => cache.delete(request));
+          }
+          return response;
+        });
+      })
     );
     return;
   }
