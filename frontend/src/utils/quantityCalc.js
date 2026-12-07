@@ -138,6 +138,17 @@ const factorFor = (kind, unit) => {
   return hit ? table[hit] : null;
 };
 
+/** Handoffs saved by an older version have names only. */
+export function inferKind(name) {
+  const tk = tokens(name);
+  if (tk.includes('حديد')) return 'steel';
+  if (tk.includes('اسمنت')) return 'cement';
+  if (tk.includes('رمل')) return 'sand';
+  if (tk.includes('زلط')) return 'gravel';
+  if (tk.includes('طوب')) return 'bricks';
+  return null;
+}
+
 /**
  * Turn calculator lines into reviewed BOQ lines using the catalog directly
  * (no fuzzy guessing), converting quantities to each product's own unit.

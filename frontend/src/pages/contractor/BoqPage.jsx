@@ -14,7 +14,7 @@ import { downloadBlob } from '../../utils/pdf.js';
 import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils/xlsxRead.js';
 import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
 import Money from '../../components/common/Money.jsx';
-import { takeHandoff, linesFromCalc } from '../../utils/quantityCalc.js';
+import { takeHandoff, linesFromCalc, inferKind } from '../../utils/quantityCalc.js';
 
 const DRAFT_KEY = (user) => `wasla-boq-${user.id}`;
 const CONF = {
@@ -142,15 +142,16 @@ export default function BoqPage() {
   useEffect(() => {
     const fromCalc = takeHandoff();
     if (!fromCalc) return;
-    // Older handoffs carry names only: fall back to the normal matcher.
-    if (!fromCalc.every((l) => l.kind)) {
+    // Older handoffs carry names only: work out the material from the name.
+    const withKinds = fromCalc.map((l) => ({ ...l, kind: l.kind || inferKind(l.name) }));
+    if (!withKinds.every((l) => l.kind)) {
       runMatch(fromCalc);
       return;
     }
     setBusy('match');
     loadCatalog()
       .then((catalog) => {
-        const matched = linesFromCalc(fromCalc, catalog);
+        const matched = linesFromCalc(withKinds, catalog);
         setLines(matched);
         setResult(null);
         setStep('review');
