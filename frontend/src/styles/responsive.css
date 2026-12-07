@@ -126,7 +126,9 @@
 .table-wrap, .scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 /* Long words, emails and phone numbers wrap instead of pushing the layout. */
-h1, h2, h3, p, dd, td, li, .alert { overflow-wrap: anywhere; }
+/* break-word (not anywhere): only breaks a word that can't fit on its own line,
+   and does not shrink table columns to a letter's width. */
+h1, h2, h3, p, dd, li, .alert { overflow-wrap: break-word; }
 
 /* Money: readable minimum sizes for the currency and piasters. */
 .money__cur { font-size: max(.62em, 12px); }
@@ -172,10 +174,10 @@ h1, h2, h3, p, dd, td, li, .alert { overflow-wrap: anywhere; }
   .chip-tab { flex: none; }
 }
 
-/* Tables become stacked cards on phones: the first cell is the card title,
+/* Tables become stacked cards on phones and upright tablets (≤ 820 px): the first cell is the card title,
    every other cell shows its column name (data-label, set by tableLabels.js).
    Add .table-keep to a table that should keep scrolling sideways instead. */
-@media (max-width: 560px) {
+@media (max-width: 820px) {
   :is(.table, .lines-table, .report-table):not(.table-keep) { min-width: 0 !important; width: 100% !important; }
   :is(.table, .lines-table, .report-table):not(.table-keep) thead { display: none; }
   :is(.table, .lines-table, .report-table):not(.table-keep) :is(tbody, tfoot, tr) { display: block; width: 100%; }

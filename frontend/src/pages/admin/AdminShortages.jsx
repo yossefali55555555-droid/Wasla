@@ -30,55 +30,55 @@ export default function AdminShortages() {
       ) : null}
       {data && data.length > 0 ? (
         <div className="table-wrap">
-          <table className="table" style={{ minWidth: 1180 }} data-testid="shortage-table">
+          <table className="table table-fit" data-testid="shortage-table">
             <thead>
               <tr>
-                <th>المنتج</th>
-                <th>المطلوب</th>
-                <th>المستلم</th>
-                <th>الفاتورة الأصلية</th>
-                <th>الفاتورة النهائية</th>
-                <th>المقاول</th>
-                <th>المورد</th>
-                <th>السواق</th>
-                <th>التوقيع</th>
-                <th>الصورة</th>
-                <th>وقت الاستلام</th>
+                <th>الطلب</th>
+                <th>المقاول ← المورد</th>
+                <th>المطلوب ← المستلم</th>
+                <th className="num">الفاتورة</th>
+                <th>إثبات الاستلام</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {data.map((order) => (
                 <tr key={order.id} data-testid="shortage-row">
-                  <td className="bold">{order.itemName}</td>
-                  <td className="nowrap">
-                    {linesText(order)}
+                  <td className="cell-title">
+                    <span className="bold">{order.itemName}</span>
+                    <div className="xsmall muted">اتسلّم {formatDateTime(order.deliveredAt)}</div>
                   </td>
-                  <td className="nowrap text-danger bold">
-                    {linesText(order, 'deliveredQuantity')}
-                  </td>
-                  <td className="nowrap money-strike"><Money value={order.originalTotal} /></td>
-                  <td className="nowrap bold text-success"><Money value={order.finalInvoice} /></td>
-                  <td>
-                    {order.contractor.company || order.contractor.name}
-                    <br />
+                  <td className="cell-parties">
+                    {order.contractor.company || order.contractor.name}{' '}
                     <a href={`tel:${order.contractor.phone}`} className="ltr small">
                       {order.contractor.phone}
                     </a>
+                    <div className="small muted">
+                      من {order.supplier.company || order.supplier.name}{' '}
+                      <a href={`tel:${order.supplier.phone}`} className="ltr">
+                        {order.supplier.phone}
+                      </a>
+                    </div>
                   </td>
-                  <td>
-                    {order.supplier.company || order.supplier.name}
-                    <br />
-                    <a href={`tel:${order.supplier.phone}`} className="ltr small">
-                      {order.supplier.phone}
-                    </a>
+                  <td className="cell-lines small">
+                    {linesText(order)}
+                    <div className="text-danger bold">اتسلّم: {linesText(order, 'deliveredQuantity')}</div>
                   </td>
-                  <td>{order.driverName}</td>
-                  <td>
-                    <SecureImage id={order.driverSignatureId} alt="توقيع السواق" thumb />
+                  <td className="num">
+                    <span className="bold text-success">
+                      <Money value={order.finalInvoice} />
+                    </span>
+                    <div className="money-strike xsmall">
+                      <Money value={order.originalTotal} />
+                    </div>
                   </td>
-                  <td>{order.driverPhotoId ? <SecureImage id={order.driverPhotoId} alt="صورة البضاعة" thumb /> : <span className="muted small">مفيش</span>}</td>
-                  <td className="nowrap">{formatDateTime(order.deliveredAt)}</td>
+                  <td className="cell-proof">
+                    <div className="small">السواق: {order.driverName || '—'}</div>
+                    <div className="proof-thumbs">
+                      <SecureImage id={order.driverSignatureId} alt="توقيع السواق" thumb />
+                      {order.driverPhotoId ? <SecureImage id={order.driverPhotoId} alt="صورة البضاعة" thumb /> : <span className="muted xsmall">مفيش صورة</span>}
+                    </div>
+                  </td>
                   <td>
                     <Link to={`/orders/${order.id}`} className="btn btn-outline btn-sm">
                       تفاصيل

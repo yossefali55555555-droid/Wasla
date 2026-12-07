@@ -152,7 +152,7 @@ export default function AdminCatalog() {
           {categories.data && categories.data.length === 0 ? <EmptyState icon="folder" title="مفيش أقسام لسه" /> : null}
           {categories.data && categories.data.length > 0 ? (
             <div className="table-wrap">
-              <table className="table" style={{ minWidth: 420 }}>
+              <table className="table" >
                 <thead>
                   <tr>
                     <th>القسم</th>
@@ -262,7 +262,7 @@ export default function AdminCatalog() {
         {items.data && items.data.length === 0 ? <EmptyState icon="layers" title="مفيش منتجات في الكتالوج هنا" /> : null}
         {items.data && items.data.length > 0 ? (
           <div className="table-wrap">
-            <table className="table" style={{ minWidth: 560 }} data-testid="catalog-table">
+            <table className="table" data-testid="catalog-table">
               <thead>
                 <tr>
                   <th>المنتج</th>

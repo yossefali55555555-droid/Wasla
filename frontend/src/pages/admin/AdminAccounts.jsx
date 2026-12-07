@@ -277,24 +277,25 @@ export default function AdminAccounts() {
         ) : null}
         {all.data && all.data.length > 0 ? (
           <div className="table-wrap">
-            <table className="table" data-testid="users-table">
+            <table className="table table-fit" data-testid="users-table">
               <thead>
                 <tr>
-                  <th>الاسم</th>
+                  <th>الحساب</th>
                   <th>النوع</th>
-                  <th>الشركة</th>
-                  <th>الإيميل</th>
-                  <th>الموبايل</th>
+                  <th>التواصل</th>
                   <th>الحالة</th>
-                  <th>التسجيل</th>
                   <th>إجراء</th>
                 </tr>
               </thead>
               <tbody>
                 {all.data.map((user) => (
                   <tr key={user.id} className="row-link" onClick={(e) => !e.target.closest('a,button') && navigate(`/admin/accounts/${user.id}`)}>
-                    <td className="bold">
-                      <Link to={`/admin/accounts/${user.id}`}>{user.name}</Link>
+                    <td className="cell-title">
+                      <Link to={`/admin/accounts/${user.id}`} className="bold">
+                        {user.name}
+                      </Link>
+                      {user.company ? <div className="small">{user.company}</div> : null}
+                      <div className="xsmall muted">اتسجل {formatDateTime(user.createdAt)}</div>
                     </td>
                     <td>
                       {ROLE_LABELS[user.role]}
@@ -310,16 +311,18 @@ export default function AdminAccounts() {
                         </div>
                       ) : null}
                     </td>
-                    <td>{user.company || '—'}</td>
-                    <td className="ltr">{user.email}</td>
-                    <td className="ltr">{user.phone}</td>
+                    <td className="cell-contact">
+                      <a href={`tel:${user.phone}`} className="ltr">
+                        {user.phone}
+                      </a>
+                      <div className="ltr small muted">{user.email}</div>
+                    </td>
                     <td>
                       <AccountStatus status={user.status} />
                     </td>
-                    <td className="nowrap">{formatDateTime(user.createdAt)}</td>
                     <td>
                       {user.role !== 'admin' ? (
-                        <div className="btn-group" style={{ flexWrap: 'nowrap' }}>
+                        <div className="btn-group">
                           {user.status !== 'approved' ? (
                             <button type="button" className="btn btn-success btn-sm" disabled={busyId === user.id} onClick={() => decide(user, 'approved')}>
                               فعّل

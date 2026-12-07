@@ -324,7 +324,7 @@ export default function AdminAccountDetails() {
                           <td>
                             {otherSide(o)?.id ? <Link to={`/admin/accounts/${otherSide(o).id}`}>{otherSide(o).company || otherSide(o).name}</Link> : '—'}
                           </td>
-                          <td className="nowrap small">{linesText(o)}</td>
+                          <td className="cell-lines small">{linesText(o)}</td>
                           <td className="nowrap">
                             <Money value={o.finalInvoice ?? o.originalTotal} />
                             {o.hasShortage ? <div className="xsmall text-danger">فيه عجز</div> : null}

@@ -780,7 +780,9 @@ textarea {
 .table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 720px;
+  /* Columns size to their content and the box; long words never break,
+     so a table only scrolls sideways when it truly can't fit. */
+  min-width: 0;
   font-size: var(--fs-sm);
 }
 
@@ -2293,3 +2295,16 @@ button.stat-tile:hover { border-color: var(--color-primary); box-shadow: var(--s
 .money__words { font-size: .5em; font-weight: 600; opacity: .7; margin-top: .15em; }
 td .money, .num .money { align-items: flex-end; }
 .money__group + .money__group { margin-inline-start: .28em; }
+
+/* Tables on wide screens: a cell marked .ltr stays a real table cell, long
+   product lists wrap inside a sensible width, titles never squeeze to a letter. */
+td.ltr, th.ltr { display: table-cell; }
+.table td.cell-lines { min-width: 180px; max-width: 320px; white-space: normal; line-height: 1.6; }
+.table td.cell-title { min-width: 150px; }
+.table td, .table th { overflow-wrap: normal; word-break: normal; }
+.table.table-fit { min-width: 0; }
+.table td.cell-parties { min-width: 160px; max-width: 240px; }
+.table td.num, .table th.num { text-align: end; }
+.table td.cell-contact { min-width: 170px; }
+.table td.cell-proof { min-width: 170px; }
+.proof-thumbs { display: flex; gap: .4rem; align-items: center; margin-top: .3rem; }
