@@ -18,7 +18,10 @@ export default defineConfig(({ mode }) => {
     // lives at the domain root. Default "/" is what Vercel serves.
     base: env.VITE_BASE_PATH || '/',
     define: {
-      __API_URL__: JSON.stringify(env.VITE_API_URL || '/api')
+      __API_URL__: JSON.stringify(env.VITE_API_URL || '/api'),
+      // Different on every build, so the entry file gets a new name each deploy
+      // and no browser can keep using a broken cached copy of an old name.
+      __BUILD_ID__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now()))
     },
     server: {
       port: 5173,

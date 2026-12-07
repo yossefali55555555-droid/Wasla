@@ -6,6 +6,8 @@ import './styles/variables.css';
 import './styles/global.css';
 import './styles/responsive.css';
 
+// eslint-disable-next-line no-undef
+document.documentElement.dataset.build = __BUILD_ID__;
 setupPwa();
 
 createRoot(document.getElementById('root')).render(
