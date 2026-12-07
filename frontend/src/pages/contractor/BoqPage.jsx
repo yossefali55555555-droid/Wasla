@@ -14,11 +14,12 @@ import { downloadBlob } from '../../utils/pdf.js';
 import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils/xlsxRead.js';
 import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
 import Money from '../../components/common/Money.jsx';
-import { takeHandoff } from '../../utils/quantityCalc.js';
+import { takeHandoff, linesFromCalc } from '../../utils/quantityCalc.js';
 
 const DRAFT_KEY = (user) => `wasla-boq-${user.id}`;
 const CONF = {
   exact: { label: 'من النموذج', cls: 'ok', icon: 'checkCircle' },
+  calc: { label: 'من الحاسبة', cls: 'ok', icon: 'checkCircle' },
   high: { label: 'متطابق', cls: 'ok', icon: 'checkCircle' },
   medium: { label: 'اتأكد منه', cls: 'check', icon: 'alert' },
   none: { label: 'مش لاقيينه', cls: 'none', icon: 'ban' },
@@ -140,10 +141,25 @@ export default function BoqPage() {
   // Quantities sent from the public calculator replace any saved draft.
   useEffect(() => {
     const fromCalc = takeHandoff();
-    if (fromCalc) {
-      toast.info('جبنا الكميات من حاسبة الكميات. راجع المنتجات واختار الفئة.');
+    if (!fromCalc) return;
+    // Older handoffs carry names only: fall back to the normal matcher.
+    if (!fromCalc.every((l) => l.kind)) {
       runMatch(fromCalc);
+      return;
     }
+    setBusy('match');
+    loadCatalog()
+      .then((catalog) => {
+        const matched = linesFromCalc(fromCalc, catalog);
+        setLines(matched);
+        setResult(null);
+        setStep('review');
+        const missing = matched.filter((l) => !l.chosen).map((l) => l.text);
+        if (missing.length) toast.info(`جبنا الكميات من الحاسبة. ${missing.join(' و')} مش موجود في الكتالوج لسه.`);
+        else toast.success('جبنا الكميات من الحاسبة بوحدة كل منتج. راجعها واختار الفئة.');
+      })
+      .catch((err) => toast.error(err.message || 'مقدرناش نجيب الكتالوج.'))
+      .finally(() => setBusy(''));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -199,7 +215,7 @@ export default function BoqPage() {
   };
   const counts = useMemo(
     () => ({
-      high: lines.filter((l) => l.chosen && ['exact', 'high', 'manual'].includes(l.confidence)).length,
+      high: lines.filter((l) => l.chosen && ['exact', 'calc', 'high', 'manual'].includes(l.confidence)).length,
       check: lines.filter((l) => l.chosen && l.confidence === 'medium').length,
       none: lines.filter((l) => !l.chosen).length
     }),

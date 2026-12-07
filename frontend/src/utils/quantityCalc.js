@@ -78,17 +78,110 @@ export function estimate(input, a = DEFAULT_ASSUMPTIONS) {
   };
 }
 
-/** Lines in the shape /boq/match expects. */
+/** What the calculator hands to the BOQ: one line per material, in its base unit. */
 export function toBoqLines(r) {
   if (!r) return [];
   const lines = [
-    { name: 'حديد تسليح', quantity: r.steelT, unit: 'طن', note: 'من حاسبة الكميات: وزّعه على الأقطار حسب الرسومات' },
-    { name: 'أسمنت بورتلاندي', quantity: r.cementT, unit: 'طن', note: 'من حاسبة الكميات' },
-    { name: 'رمل', quantity: r.sand, unit: 'متر مكعب', note: 'من حاسبة الكميات' },
-    { name: 'زلط', quantity: r.gravel, unit: 'متر مكعب', note: 'من حاسبة الكميات' }
+    { kind: 'steel', name: 'حديد تسليح', quantity: r.steelT, unit: 'طن', note: 'من حاسبة الكميات: وزّعه على الأقطار حسب الرسومات' },
+    { kind: 'cement', name: 'أسمنت', quantity: r.cementT, unit: 'طن', note: 'من حاسبة الكميات' },
+    { kind: 'sand', name: 'رمل', quantity: r.sand, unit: 'متر مكعب', note: 'من حاسبة الكميات' },
+    { kind: 'gravel', name: 'زلط', quantity: r.gravel, unit: 'متر مكعب', note: 'من حاسبة الكميات' }
   ];
-  if (r.bricks > 0) lines.push({ name: 'طوب أحمر', quantity: r.bricks, unit: 'قطعة', note: 'من حاسبة الكميات' });
+  if (r.bricks > 0) lines.push({ kind: 'bricks', name: 'طوب أحمر', quantity: r.bricks, unit: 'قطعة', note: 'من حاسبة الكميات' });
   return lines.filter((l) => l.quantity > 0);
+}
+
+// ---- Matching calculator lines to the real catalog ----
+
+const norm = (t) =>
+  String(t || '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[ًٌٍَُِّْـ]/g, '')
+    .replace(/³/g, '3')
+    .toLowerCase()
+    .trim();
+const tokens = (t) => norm(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+const BAG_KG = 50;
+// For each material: words that identify it, words that rule an item out, words
+// that make an item a better fit, and how to turn the base quantity into a unit.
+const KINDS = {
+  steel: {
+    any: ['حديد'],
+    not: ['شبك', 'مشكل', 'كانات', 'سلك', 'مسامير', 'زوايا', 'علب', 'مواسير'],
+    prefer: ['تسليح', '12'],
+    units: { طن: 1, كجم: 1000, كيلو: 1000, كيلوجرام: 1000 }
+  },
+  cement: {
+    any: ['اسمنت'],
+    not: ['ابيض', 'لاصق', 'طوب', 'بلوك', 'سيراميك'],
+    prefer: ['بورتلاندي', 'رمادي'],
+    units: { طن: 1, شكاره: 1000 / BAG_KG, شيكاره: 1000 / BAG_KG, كيس: 1000 / BAG_KG, قطعه: 1000 / BAG_KG, كجم: 1000 },
+    bagUnits: ['قطعه']
+  },
+  sand: { any: ['رمل'], not: ['ورق'], prefer: [], units: { 'متر مكعب': 1, م3: 1, متر3: 1 } },
+  gravel: { any: ['زلط', 'سن'], not: [], prefer: ['زلط'], units: { 'متر مكعب': 1, م3: 1, متر3: 1 } },
+  bricks: {
+    any: ['طوب'],
+    not: ['اسمنتي', 'فلين', 'حراري', 'بلوك', 'خفيف', 'انترلوك'],
+    prefer: ['احمر', 'مصمت'],
+    units: { قطعه: 1, طوبه: 1, 'الف طوبه': 0.001, الف: 0.001 }
+  }
+};
+
+const factorFor = (kind, unit) => {
+  const u = norm(unit).replace(/\s+/g, ' ');
+  const table = KINDS[kind].units;
+  const hit = Object.keys(table).find((k) => norm(k) === u);
+  return hit ? table[hit] : null;
+};
+
+/**
+ * Turn calculator lines into reviewed BOQ lines using the catalog directly
+ * (no fuzzy guessing), converting quantities to each product's own unit.
+ */
+export function linesFromCalc(calcLines, catalog) {
+  return calcLines.map((l, index) => {
+    const spec = KINDS[l.kind];
+    const base = { index, text: l.name, quantity: l.quantity, unit: l.unit, note: l.note || '', alternatives: [] };
+    if (!spec) return { ...base, confidence: 'none', match: null, chosen: '' };
+    const candidates = catalog
+      .map((item) => {
+        const tk = tokens(item.name);
+        if (!spec.any.some((w) => tk.includes(norm(w)))) return null;
+        if (spec.not.some((w) => tk.includes(norm(w)))) return null;
+        const factor = factorFor(l.kind, item.defaultUnit);
+        const score = (factor ? 10 : 0) + spec.prefer.filter((w) => tk.includes(norm(w))).length;
+        return { item, factor, score };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score);
+    if (!candidates.length) return { ...base, confidence: 'none', match: null, chosen: '' };
+
+    const toMatch = ({ item }) => ({ id: item.id, name: item.name, unit: item.defaultUnit, categoryName: item.categoryName });
+    const best = candidates[0];
+    const alternatives = candidates.slice(1).map(toMatch);
+    if (!best.factor) {
+      // The product is sold in a unit we can't convert to: keep our unit so the warning shows.
+      return { ...base, confidence: 'medium', match: toMatch(best), alternatives, chosen: best.item.id };
+    }
+    const quantity = Math.max(0.001, Math.round(l.quantity * best.factor * 1000) / 1000);
+    const asBag = l.kind === 'cement' && best.factor === 1000 / BAG_KG;
+    const qty = asBag ? Math.ceil(quantity) : l.kind === 'bricks' && best.factor === 1 ? Math.ceil(quantity) : quantity;
+    const note = asBag && (spec.bagUnits || []).includes(norm(best.item.defaultUnit)) ? `${base.note}: القطعة محسوبة شكارة ${BAG_KG} كجم` : base.note;
+    return {
+      ...base,
+      quantity: qty,
+      unit: best.item.defaultUnit,
+      note,
+      confidence: 'calc',
+      match: toMatch(best),
+      alternatives,
+      chosen: best.item.id
+    };
+  });
 }
 
 /** Handoff from the public calculator to the BOQ page (survives sign-up). */
