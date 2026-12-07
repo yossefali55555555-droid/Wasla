@@ -110,7 +110,7 @@ const BAG_KG = 50;
 const KINDS = {
   steel: {
     any: ['حديد'],
-    not: ['شبك', 'مشكل', 'كانات', 'سلك', 'مسامير', 'زوايا', 'علب', 'مواسير'],
+    not: ['شبك', 'مشكل', 'كانات', 'سلك', 'مسامير', 'زوايا', 'علب', 'مواسير', 'زراجين', 'قمط', 'جكات'],
     prefer: ['تسليح', '12'],
     units: { طن: 1, كجم: 1000, كيلو: 1000, كيلوجرام: 1000 }
   },
@@ -153,7 +153,7 @@ export function linesFromCalc(calcLines, catalog) {
         if (!spec.any.some((w) => tk.includes(norm(w)))) return null;
         if (spec.not.some((w) => tk.includes(norm(w)))) return null;
         const factor = factorFor(l.kind, item.defaultUnit);
-        const score = (factor ? 10 : 0) + spec.prefer.filter((w) => tk.includes(norm(w))).length;
+        const score = (factor ? 10 : 0) + (factor === 1 ? 5 : 0) + spec.prefer.filter((w) => tk.includes(norm(w))).length;
         return { item, factor, score };
       })
       .filter(Boolean)
