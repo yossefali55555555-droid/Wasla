@@ -113,7 +113,7 @@ export async function userOverview(req, res) {
   const user = await User.findById(req.params.id);
   if (!user) throw notFound('الحساب مش موجود.');
   const side = user.role === 'supplier' ? 'supplier' : 'contractor';
-  const [offers, orders] = await Promise.all([
+  const [offers, orders, categories] = await Promise.all([
     user.role === 'supplier'
       ? Offer.find({ supplier: user._id })
           .populate('masterItem', 'name')
@@ -122,14 +122,16 @@ export async function userOverview(req, res) {
           .limit(1000)
           .lean()
       : [],
-    user.role === 'admin' ? [] : Order.find({ [side]: user._id }).populate(ORDER_POPULATE).sort({ createdAt: -1 }).limit(1000)
+    user.role === 'admin' ? [] : Order.find({ [side]: user._id }).populate(ORDER_POPULATE).sort({ createdAt: -1 }).limit(1000),
+    Category.find().select('name icon').lean()
   ]);
+  const iconOf = new Map(categories.map((c) => [c.name, c.icon]));
 
   const serializedOrders = orders.map((o) => serializeOrder(o, req.user));
   const departments = new Map();
   const bump = (name, icon, key) => {
     if (!name) return;
-    const d = departments.get(name) || { name, icon: icon || '', offers: 0, orders: 0 };
+    const d = departments.get(name) || { name, icon: icon || iconOf.get(name) || '', offers: 0, orders: 0 };
     d[key] += 1;
     if (icon && !d.icon) d.icon = icon;
     departments.set(name, d);
