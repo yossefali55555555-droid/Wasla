@@ -149,3 +149,92 @@ export function RejectOrderModal({ order, open, onClose, onDone }) {
     </Modal>
   );
 }
+
+const cairoParts = (iso) => {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const time = d.toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
+  return { date, time };
+};
+
+/** Supplier or admin moves the delivery date of a confirmed order. */
+export function RescheduleModal({ order, open, onClose, onDone }) {
+  const toast = useToast();
+  const minDate = useMemo(() => localISODate(0), []);
+  const start = order.expectedDelivery ? cairoParts(order.expectedDelivery) : { date: localISODate(0), time: '10:00' };
+  const [date, setDate] = useState(start.date);
+  const [time, setTime] = useState(start.time);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+    const when = new Date(`${date}T${time}`);
+    if (!date || !time || Number.isNaN(when.getTime())) {
+      setError('حدد اليوم والساعة.');
+      return;
+    }
+    if (date < minDate) {
+      setError('الميعاد مينفعش يبقى في يوم فات.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const updated = await orderService.reschedule(order.id, when.toISOString(), reason.trim());
+      onDone(updated);
+      toast.success('الميعاد اتعدّل وبلّغنا المقاول والسواق.');
+    } catch (err) {
+      setError(err.fields?.expectedDelivery || err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setToday = () => {
+    const now = cairoParts(new Date().toISOString());
+    setDate(now.date);
+    setTime(now.time);
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={busy ? undefined : onClose}
+      title="عدّل ميعاد التسليم"
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
+            رجوع
+          </button>
+          <button type="submit" form="reschedule-form" className="btn btn-primary" disabled={busy} data-testid="reschedule-submit">
+            {busy ? <Spinner small /> : <Icon name="calendar" size={18} />} احفظ الميعاد
+          </button>
+        </>
+      }
+    >
+      <form id="reschedule-form" className="form" onSubmit={submit} noValidate>
+        <p className="muted small">المقاول بيقدر يأكد الاستلام بس في يوم الميعاد. لو البضاعة هتوصل في يوم تاني، عدّله هنا.</p>
+        <button type="button" className="btn btn-outline btn-sm" onClick={setToday}>
+          البضاعة وصلت النهارده
+        </button>
+        <div className="form-grid two">
+          <div className="field">
+            <label htmlFor="resched-date">اليوم</label>
+            <input id="resched-date" type="date" className="input" min={minDate} value={date} onChange={(e) => setDate(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="resched-time">الساعة</label>
+            <input id="resched-time" type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} required />
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="resched-reason">السبب (اختياري)</label>
+          <input id="resched-reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="مثلًا: العربية خرجت بدري" />
+        </div>
+        <FieldError message={error} />
+      </form>
+    </Modal>
+  );
+}

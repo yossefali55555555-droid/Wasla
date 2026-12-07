@@ -12,7 +12,7 @@ import OrderTimeline from '../../components/orders/OrderTimeline.jsx';
 import OrderChat from '../../components/orders/OrderChat.jsx';
 import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.jsx';
 import DriverPanel from '../../components/driver/DriverPanel.jsx';
-import { ConfirmOrderModal, RejectOrderModal } from '../../components/orders/SupplierDecisionModals.jsx';
+import { ConfirmOrderModal, RejectOrderModal, RescheduleModal } from '../../components/orders/SupplierDecisionModals.jsx';
 import SecureImage from '../../components/common/SecureImage.jsx';
 import { formatMoney, formatQty, formatDateLong, formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
@@ -42,6 +42,7 @@ export default function OrderDetailsPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [reordering, setReordering] = useState(false);
+  const [asking, setAsking] = useState(false);
   useDocumentTitle(order ? `طلب ${order.itemName}` : 'تفاصيل الطلب');
 
   if (loading && !order) return <Loading />;
@@ -56,6 +57,20 @@ export default function OrderDetailsPage() {
 
   const isContractor = user.role === 'contractor';
   const isSupplier = user.role === 'supplier';
+  // Receipt is confirmed only on the delivery day (Cairo time).
+  const cairoDay = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const wrongDay = Boolean(order.expectedDelivery) && order.status === 'confirmed' && cairoDay(order.expectedDelivery) !== cairoDay(Date.now());
+  const askReschedule = async () => {
+    setAsking(true);
+    try {
+      await orderService.requestReschedule(order.id);
+      toast.success('بعتنا للمورد يعدّل الميعاد. هيوصلك إشعار لما يعدّله.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setAsking(false);
+    }
+  };
   const supplier = order.supplier || {};
   const contractor = order.contractor || {};
 
@@ -145,6 +160,11 @@ export default function OrderDetailsPage() {
               {reordering ? <Spinner small /> : <Icon name="refresh" size={16} />} اطلبه تاني
             </button>
           ) : null}
+          {(isSupplier || user.role === 'admin') && order.status === 'confirmed' ? (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setModal('reschedule')} data-testid="open-reschedule">
+              <Icon name="calendar" size={16} /> عدّل الميعاد
+            </button>
+          ) : null}
           {order.status === 'confirmed' || order.status === 'completed' ? (
             <Link to={`/orders/${order.id}/invoice`} className="btn btn-outline btn-sm" data-testid="open-invoice">
               <Icon name="receipt" size={16} /> {order.status === 'completed' ? 'الفاتورة PDF' : 'الفاتورة المبدئية'}
@@ -226,9 +246,23 @@ export default function OrderDetailsPage() {
               ? `لما ${order.dispatch.driver?.name || 'السواق'} يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، الكمية اللي وصلت، وتوقيعه.`
               : 'لما السواق يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، اسمه، الكمية اللي وصلت، وتوقيعه.'}
           </p>
-          <button type="button" className="btn btn-cta btn-lg" onClick={() => setModal('deliver')} data-testid="open-delivery">
-            <Icon name="pen" size={18} /> أكّد الاستلام دلوقتي
-          </button>
+          {wrongDay ? (
+            <div className="alert alert-warning" data-testid="wrong-day">
+              <Icon name="calendar" size={18} />
+              <div>
+                <p className="mb-2">
+                  ميعاد التسليم <strong>{formatDateLong(order.expectedDelivery)}</strong>، والاستلام بيتأكد في نفس يوم الميعاد بس. لو البضاعة وصلت النهارده، المورد لازم يعدّل الميعاد الأول.
+                </p>
+                <button type="button" className="btn btn-outline btn-sm" onClick={askReschedule} disabled={asking}>
+                  {asking ? <Spinner small /> : <Icon name="send" size={16} />} اطلب من المورد يعدّل الميعاد للنهارده
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-cta btn-lg" onClick={() => setModal('deliver')} data-testid="open-delivery">
+              <Icon name="pen" size={18} /> أكّد الاستلام دلوقتي
+            </button>
+          )}
         </div>
       ) : null}
 
@@ -546,6 +580,7 @@ export default function OrderDetailsPage() {
 
       {modal === 'confirm' ? <ConfirmOrderModal order={order} open onClose={() => setModal(null)} onDone={handleUpdated} /> : null}
       {modal === 'reject' ? <RejectOrderModal order={order} open onClose={() => setModal(null)} onDone={handleUpdated} /> : null}
+      {modal === 'reschedule' ? <RescheduleModal order={order} open onClose={() => setModal(null)} onDone={handleUpdated} /> : null}
       {modal === 'deliver' ? <DeliveryConfirmModal order={order} open onClose={() => setModal(null)} onDone={handleUpdated} /> : null}
     </div>
   );

@@ -13,6 +13,8 @@ export const orderService = {
   messages: (id) => api.get(`/orders/${id}/messages`).then((d) => d.messages),
   sendMessage: (id, formData) => api.upload(`/orders/${id}/messages`, formData).then((d) => d.message),
   regeneratePin: (id) => api.post(`/orders/${id}/pin`, {}).then((d) => d.order),
+  reschedule: (id, expectedDelivery, reason) => api.patch(`/orders/${id}/schedule`, { expectedDelivery, reason }).then((d) => d.order),
+  requestReschedule: (id) => api.post(`/orders/${id}/schedule-request`, {}),
   verifySeal: (id) => api.get(`/admin/orders/${id}/seal`),
   contractorSummary: () => api.get('/contractor/summary')
 };

@@ -355,6 +355,34 @@ test('only pending → confirmed is allowed and payment info appears after confi
   assert.equal(res.status, 409, 'cannot reject a confirmed order');
 });
 
+test('delivery only on the agreed day; the supplier moves the date', async () => {
+  // Confirmed for the day after tomorrow: confirming receipt today is refused
+  let res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('deliveredQuantity', '10')
+    .field('driverName', 'سيد')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(res.status, 409, JSON.stringify(res.body));
+  assert.equal(res.body.error.code, 'WRONG_DAY');
+
+  res = await ctx.contractor.post(`/api/orders/${ctx.orderId}/schedule-request`, {});
+  assert.equal(res.status, 200);
+  res = await ctx.supplier.get('/api/notifications');
+  assert.ok(res.body.notifications.some((n) => n.message.includes('عدّل الميعاد')));
+
+  res = await ctx.contractor.patch(`/api/orders/${ctx.orderId}/schedule`, { expectedDelivery: new Date().toISOString() });
+  assert.equal(res.status, 403, 'contractors cannot move the date');
+  res = await ctx.supplier2.patch(`/api/orders/${ctx.orderId}/schedule`, { expectedDelivery: new Date().toISOString() });
+  assert.equal(res.status, 403, 'another supplier cannot move it');
+  res = await ctx.supplier.patch(`/api/orders/${ctx.orderId}/schedule`, { expectedDelivery: '2001-01-01T10:00:00Z' });
+  assert.equal(res.status, 400, 'no past days');
+  res = await ctx.supplier.patch(`/api/orders/${ctx.orderId}/schedule`, { expectedDelivery: new Date(Date.now() + 60000).toISOString(), reason: 'العربية خرجت بدري' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await ctx.contractor.get('/api/notifications');
+  assert.ok(res.body.notifications.some((n) => n.message.includes('غيّر ميعاد')));
+});
+
 test('delivery confirmation validates the signature and uploads', async () => {
   let res = await ctx.contractor.agent
     .post(`/api/orders/${ctx.orderId}/deliver`)
@@ -618,7 +646,7 @@ test('cart: one order with several lines from one supplier, delivered per line',
   // Later price change does not touch the lines
   await models.Offer.updateOne({ _id: secondOffer }, { $set: { price: 1 } });
 
-  res = await ctx.supplier.post(`/api/orders/${cartOrderId}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString() });
+  res = await ctx.supplier.post(`/api/orders/${cartOrderId}/confirm`, { expectedDelivery: new Date(Date.now() + 60000).toISOString() });
   assert.equal(res.status, 200);
   res = await ctx.supplier.get(`/api/orders/${cartOrderId}`);
   const pin = res.body.order.deliveryPin;

@@ -19,6 +19,11 @@ const ORDER_POPULATE = [
   { path: 'dispatch.driver', select: 'name phone vehicle driverRating driverAvailable' }
 ];
 
+// Calendar day in Cairo (YYYY-MM-DD), to compare delivery day with today.
+export function cairoDay(date) {
+  return new Date(date).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+}
+
 function formatCairoDateTime(date) {
   return new Date(date).toLocaleString('ar-EG', {
     timeZone: 'Africa/Cairo',
@@ -304,6 +309,14 @@ export async function confirmDelivery(req, res) {
   if (order.status !== 'confirmed') {
     throw conflict(order.status === 'completed' ? 'الطلب ده اتسلم قبل كده.' : 'لازم المورد يأكد الطلب الأول قبل الاستلام.');
   }
+  // Delivery only on the agreed day. Earlier or later, the supplier moves the date first.
+  if (order.expectedDelivery && cairoDay(order.expectedDelivery) !== cairoDay(Date.now())) {
+    throw new AppError(
+      409,
+      `ميعاد التسليم ${formatCairoDateTime(order.expectedDelivery)}، مش النهارده. لو البضاعة وصلت، اطلب من المورد يعدّل الميعاد للنهارده وبعدين أكّد الاستلام.`,
+      'WRONG_DAY'
+    );
+  }
 
   const parsed = deliveryFieldsSchema.safeParse(req.body || {});
   if (!parsed.success) {
@@ -568,4 +581,42 @@ export async function verifyDeliverySeal(req, res) {
   const missingImage = (order.driverSignatureId && !signature) || (order.driverPhotoId && !photo);
   const valid = !missingImage && verifySeal(order, { signature, photo });
   res.json({ sealed: true, valid, checkedAt: new Date() });
+}
+
+
+/** Supplier (or admin) moves the delivery date of a confirmed order. */
+export async function rescheduleOrder(req, res) {
+  const order = await loadAuthorizedOrder(req, { populate: false });
+  const isAdmin = req.user.role === 'admin';
+  if (!isAdmin && order.supplier.toString() !== req.user._id.toString()) throw forbidden('بس المورد صاحب الطلب يقدر يعدّل الميعاد.');
+  if (order.status !== 'confirmed') throw conflict('الميعاد بيتعدّل بس للطلبات المؤكدة اللي لسه متسلمتش.');
+  const { expectedDelivery, reason } = req.body;
+  const before = order.expectedDelivery;
+  const updated = await Order.findOneAndUpdate(
+    { _id: order._id, status: 'confirmed' },
+    { $set: { expectedDelivery } },
+    { new: true }
+  ).populate(ORDER_POPULATE);
+  if (!updated) throw conflict('الطلب اتغيّر. حدّث الصفحة.');
+  const who = isAdmin ? 'إدارة وصلة' : req.user.company || req.user.name;
+  const text = `📅 ${who} غيّر ميعاد تسليم ${updated.itemName}${before ? ` من ${formatCairoDateTime(before)}` : ''} إلى ${formatCairoDateTime(expectedDelivery)}${reason ? ` (${reason})` : ''}.`;
+  const tell = [notifyUser(updated.contractor._id, text, `/orders/${updated._id}`)];
+  const driver = updated.dispatch?.driver?._id;
+  if (driver) tell.push(notifyUser(driver, text, `/driver/orders/${updated._id}`));
+  if (isAdmin) tell.push(notifyUser(updated.supplier._id, text, `/orders/${updated._id}`));
+  await Promise.all(tell);
+  res.json({ order: serializeOrder(updated, req.user) });
+}
+
+/** Contractor: the goods came on another day — ask the supplier to fix the date. */
+export async function requestReschedule(req, res) {
+  const order = await loadAuthorizedOrder(req, { populate: false });
+  if (order.contractor.toString() !== req.user._id.toString()) throw forbidden('الطلب ده مش بتاعك.');
+  if (order.status !== 'confirmed') throw conflict('الطلب ده مش مستني استلام.');
+  await notifyUser(
+    order.supplier,
+    `📅 ${req.user.company || req.user.name} بيقول إن طلب ${order.itemName} وصل النهارده، والميعاد المسجل ${formatCairoDateTime(order.expectedDelivery)}. عدّل الميعاد للنهارده عشان يقدر يأكد الاستلام.`,
+    `/orders/${order._id}`
+  );
+  res.json({ ok: true });
 }

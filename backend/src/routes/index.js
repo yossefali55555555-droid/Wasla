@@ -29,6 +29,7 @@ import {
   browseQuerySchema,
   orderCreateSchema,
   orderConfirmSchema,
+  orderRescheduleSchema,
   orderRejectSchema,
   ordersQuerySchema,
   statusDecisionSchema,
@@ -115,6 +116,8 @@ router.post('/orders/:id/cancel', ...contractor, validate(cancelOrderSchema), h(
 router.get('/orders/:id/reorder', ...contractor, h(orders.reorderOptions));
 router.post('/orders/:id/deliver', ...contractor, uploadLimiter, parseDeliveryUpload, h(orders.confirmDelivery));
 router.post('/orders/:id/pin', ...supplier, sensitiveLimiter, h(orders.regenerateDeliveryPin));
+router.patch('/orders/:id/schedule', ...approved, requireRole('supplier', 'admin'), sensitiveLimiter, validate(orderRescheduleSchema), h(orders.rescheduleOrder));
+router.post('/orders/:id/schedule-request', ...contractor, sensitiveLimiter, h(orders.requestReschedule));
 // Drivers
 router.get('/driver/orders', ...driverOnly, h(drivers.listDriverOrders));
 router.get('/driver/orders/:id', ...driverOnly, h(drivers.getDriverOrder));

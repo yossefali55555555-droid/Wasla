@@ -92,7 +92,7 @@ export default function DriverOrderPage() {
 
       <section className="card">
         <div className="job-card__top">
-          <span className={`job-day job-day--${day}`}>{DAY_LABELS[day]}</span>
+          {job.status === 'confirmed' ? <span className={`job-day job-day--${day}`}>{DAY_LABELS[day]}</span> : null}
           {job.requestedToMe ? <span className="badge badge-gold">مطلوب منك بالاسم</span> : null}
           {job.cancelled ? <span className="status status-rejected">الطلب اتلغى</span> : null}
           {job.status === 'completed' ? <span className="status status-completed">اتسلّم</span> : null}

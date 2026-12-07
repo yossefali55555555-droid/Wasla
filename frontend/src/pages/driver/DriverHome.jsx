@@ -23,7 +23,7 @@ function JobCard({ job, onAccept, onDecline, busy }) {
   return (
     <article className={`card job-card ${job.requestedToMe ? 'job-card--requested' : ''}`} data-testid="job-card">
       <div className="job-card__top">
-        <span className={`job-day job-day--${day}`}>{DAY_LABELS[day]}</span>
+        {job.status === 'confirmed' ? <span className={`job-day job-day--${day}`}>{DAY_LABELS[day]}</span> : null}
         {job.requestedToMe ? <span className="badge badge-gold">مطلوب منك بالاسم</span> : null}
         {job.state === 'picked_up' ? <span className="badge badge-info">محمّل وفي الطريق</span> : null}
         {job.status === 'completed' ? <span className="status status-completed">اتسلّم</span> : null}

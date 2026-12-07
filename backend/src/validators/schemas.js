@@ -264,6 +264,17 @@ export const orderConfirmSchema = z.object({
     .refine((date) => date.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'ميعاد التسليم بعيد أوي.')
 });
 
+export const orderRescheduleSchema = z.object({
+  expectedDelivery: z
+    .string({ required_error: 'حدد ميعاد التسليم الجديد.' })
+    .refine((value) => !Number.isNaN(Date.parse(value)), 'الميعاد مش صحيح.')
+    .transform((value) => new Date(value))
+    // Today is allowed (the goods may have just arrived), not earlier days.
+    .refine((date) => date.toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) >= new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), 'الميعاد مينفعش يبقى في يوم فات.')
+    .refine((date) => date.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'الميعاد بعيد أوي.'),
+  reason: optionalText(200, 'السبب طويل زيادة.')
+});
+
 export const orderRejectSchema = z.object({
   reason: optionalText(300, 'سبب الرفض طويل زيادة.')
 });
