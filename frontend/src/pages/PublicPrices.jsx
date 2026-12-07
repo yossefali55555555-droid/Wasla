@@ -65,7 +65,7 @@ export default function PublicPrices() {
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data && categories.length === 0 ? (
         <EmptyState icon="tag" title={q ? 'مفيش منتج بالاسم ده' : 'لسه مفيش أسعار كفاية'}>
-          {q ? 'جرّب كلمة تانية.' : `بنعرض سعر المنتج لما يبقى عليه عروض من ${data.minSuppliers} موردين على الأقل.`}
+          {q ? 'جرّب كلمة تانية.' : `بنعرض سعر المنتج لما يبقى عليه عروض من ${data.minSuppliers.toLocaleString("ar-EG")} موردين على الأقل.`}
         </EmptyState>
       ) : null}
 
