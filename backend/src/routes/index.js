@@ -11,6 +11,7 @@ import * as reports from '../controllers/reportController.js';
 import * as messages from '../controllers/messageController.js';
 import * as boq from '../controllers/boqController.js';
 import * as demo from '../controllers/demoController.js';
+import * as purge from '../controllers/purgeController.js';
 import * as catalog from '../controllers/catalogController.js';
 import * as offers from '../controllers/offerController.js';
 import * as orders from '../controllers/orderController.js';
@@ -134,6 +135,9 @@ router.get('/admin/offers', ...adminOnly, validate(adminListQuerySchema, 'query'
 router.get('/admin/demo', ...adminOnly, h(demo.status));
 router.post('/admin/demo', ...adminOnly, sensitiveLimiter, h(demo.create));
 router.delete('/admin/demo', ...adminOnly, sensitiveLimiter, h(demo.remove));
+router.get('/admin/purge', ...adminOnly, h(purge.counts));
+router.post('/admin/purge/offers', ...adminOnly, sensitiveLimiter, h(purge.purgeOffers));
+router.post('/admin/purge/orders', ...adminOnly, sensitiveLimiter, h(purge.purgeOrders));
 router.get('/admin/price-changes', ...adminOnly, h(admin.listPriceChanges));
 router.patch('/admin/offers/:id/price-change', ...adminOnly, sensitiveLimiter, validate(priceDecisionSchema), h(admin.decidePriceChange));
 router.patch('/admin/offers/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setOfferStatus));

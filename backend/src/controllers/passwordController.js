@@ -36,11 +36,19 @@ export async function forgotPassword(req, res) {
           subject: 'وصلة: تغيير كلمة السر',
           text: `لو انت اللي طلبت تغيير كلمة السر، افتح اللينك ده خلال ساعة: ${url}`,
           html: renderEmail({
+            kicker: 'أمان الحساب',
             heading: 'تغيير كلمة السر',
-            message: 'وصلنا طلب لتغيير كلمة السر بتاعة حسابك في وصلة. اللينك شغال لمدة ساعة ولمرة واحدة.',
+            name: user.name,
+            message: 'وصلنا طلب لتغيير كلمة السر بتاعة حسابك في وصلة. دوس على الزرار واختار كلمة سر جديدة.',
+            preheader: 'لينك تغيير كلمة السر، شغال لمدة ساعة.',
+            details: [
+              ['الحساب', user.email],
+              ['اللينك شغال لحد', new Date(Date.now() + EMAIL_LINK_TTL_MS).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'long' })]
+            ],
+            note: 'اللينك بيشتغل مرة واحدة بس. ولما تغيّر كلمة السر، هنخرّجك من كل الأجهزة التانية.',
             buttonLabel: 'غيّر كلمة السر',
             buttonUrl: url,
-            footer: 'لو مش انت اللي طلبت، تجاهل الرسالة دي وكلمة السر هتفضل زي ما هي.'
+            footer: 'لو مش انت اللي طلبت، تجاهل الرسالة دي وكلمة السر هتفضل زي ما هي. محدش من وصلة هيطلب منك كلمة السر أبدًا.'
           })
         });
       }

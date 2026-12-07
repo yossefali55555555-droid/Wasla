@@ -5,6 +5,7 @@ import { formatMoney } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import StatLink from '../../components/common/StatLink.jsx';
 import DemoDataCard from '../../components/admin/DemoDataCard.jsx';
+import PurgeDataCard from '../../components/admin/PurgeDataCard.jsx';
 
 export default function AdminOverview() {
   useDocumentTitle('لوحة الإدارة');
@@ -63,6 +64,7 @@ export default function AdminOverview() {
       </div>
 
       <DemoDataCard onChanged={refreshStats} />
+      <PurgeDataCard onChanged={refreshStats} />
     </div>
   );
 }

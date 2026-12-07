@@ -2131,3 +2131,11 @@ textarea {
 .offer-import-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--color-border); }
 .offer-import-preview .alert ul { margin: .25rem 0 0; padding-inline-start: 1.1rem; }
 @media (max-width: 640px) { .offer-import-actions, .offer-import-actions .btn { width: 100%; } }
+
+/* Admin: delete all offers / orders */
+.danger-card { border-inline-start: 4px solid var(--color-danger); margin-top: 1.25rem; }
+.danger-card h2 { display: flex; gap: .5rem; align-items: center; }
+.danger-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+.purge-body ul { padding-inline-start: 1.2rem; line-height: 1.9; }
+.purge-phrase { color: var(--color-danger); user-select: all; }
+@media (max-width: 640px) { .danger-actions .btn { width: 100%; } }

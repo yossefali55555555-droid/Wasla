@@ -32,6 +32,18 @@ export function getVapidKeys() {
   return vapidPromise;
 }
 
+/** Kicker + heading + button for a notification, from where its link goes. */
+export function emailContext(link = '') {
+  const l = String(link);
+  if (/messages|#chat/.test(l)) return { kicker: 'رسالة جديدة', heading: 'عندك رسالة على طلب', button: 'اقرا الرسالة ورد' };
+  if (/\/orders?\//.test(l) || /\/orders(\?|$)/.test(l)) return { kicker: 'الطلبات', heading: 'تحديث على طلب', button: 'افتح الطلب' };
+  if (/price/.test(l)) return { kicker: 'الأسعار', heading: 'طلب تغيير سعر', button: 'راجع الأسعار' };
+  if (/offers/.test(l)) return { kicker: 'العروض', heading: 'تحديث على العروض', button: 'افتح العروض' };
+  if (/accounts|users/.test(l)) return { kicker: 'الحسابات', heading: 'تحديث على الحسابات', button: 'افتح الحسابات' };
+  if (/shortage/.test(l)) return { kicker: 'العجز', heading: 'فيه عجز في تسليم', button: 'افتح التفاصيل' };
+  return { kicker: 'إشعار', heading: 'عندك إشعار جديد', button: 'افتح في وصلة' };
+}
+
 const absolute = (link) => (link && link.startsWith('/') ? `${env.APP_URL}${link}` : link || env.APP_URL);
 
 async function pushToUsers(userIds, message, link) {
@@ -54,11 +66,14 @@ async function emailUsers(userIds, message, link) {
       sendEmail({
         to: u.email,
         name: u.name,
-        subject: `وصلة: ${message.length > 70 ? `${message.slice(0, 67)}…` : message}`,
+        subject: `وصلة | ${message.length > 70 ? `${message.slice(0, 67)}…` : message}`,
         text: `${message}\n\n${absolute(link)}`,
         html: renderEmail({
+          ...(({ kicker, heading }) => ({ kicker, heading }))(emailContext(link)),
+          name: u.name,
           message,
-          buttonLabel: 'افتح في وصلة',
+          preheader: message,
+          buttonLabel: emailContext(link).button,
           buttonUrl: absolute(link),
           footer: 'بتوصلك الرسالة دي عشان الإشعارات بالإيميل شغالة في حسابك. تقدر تقفلها من «حسابي».'
         })
