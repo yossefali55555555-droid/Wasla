@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
-import { catalogService } from '../../services/offers.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -9,12 +8,13 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { Spinner } from '../../components/common/Feedback.jsx';
 import Icon from '../../components/common/Icon.jsx';
 import { formatMoney, formatQty } from '../../utils/format.js';
-import { xlsxBlob } from '../../utils/xlsx.js';
 import { downloadBlob } from '../../utils/pdf.js';
 import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils/xlsxRead.js';
+import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
 
 const DRAFT_KEY = (user) => `wasla-boq-${user.id}`;
 const CONF = {
+  exact: { label: 'من النموذج', cls: 'ok', icon: 'checkCircle' },
   high: { label: 'متطابق', cls: 'ok', icon: 'checkCircle' },
   medium: { label: 'اتأكد منه', cls: 'check', icon: 'alert' },
   none: { label: 'مش لاقيينه', cls: 'none', icon: 'ban' },
@@ -66,36 +66,10 @@ export default function BoqPage() {
   const downloadTemplate = async () => {
     setBusy('template');
     try {
-      const cats = await catalogService.categories();
-      const lists = await Promise.all(cats.map((c) => catalogService.items(c.id).then((items) => items.map((i) => ({ category: c.name, name: i.name, unit: i.defaultUnit || i.unit })))));
-      const catalog = lists.flat();
-      const blob = xlsxBlob([
-        {
-          name: 'المقايسة',
-          columns: [
-            { header: 'البند', key: 'name', width: 40 },
-            { header: 'الكمية', key: 'quantity', type: 'decimal', width: 12 },
-            { header: 'الوحدة', key: 'unit', width: 14 },
-            { header: 'ملاحظات', key: 'note', width: 30 }
-          ],
-          rows: [
-            { name: 'مثال: حديد تسليح 12 مم', quantity: 20, unit: 'طن', note: 'امسح سطور الأمثلة واكتب بنودك' },
-            { name: 'مثال: أسمنت بورتلاندي', quantity: 300, unit: 'شيكارة', note: '' },
-            { name: 'مثال: سيراميك أرضيات', quantity: 120, unit: 'م²', note: 'انسخ أسماء البنود من ورقة «الكتالوج» عشان تتطابق على طول' }
-          ]
-        },
-        {
-          name: 'الكتالوج',
-          columns: [
-            { header: 'القسم', key: 'category', width: 22 },
-            { header: 'اسم البند', key: 'name', width: 40 },
-            { header: 'الوحدة', key: 'unit', width: 14 }
-          ],
-          rows: catalog
-        }
-      ]);
-      downloadBlob(blob, 'wasla-boq-template.xlsx');
-      toast.success('اتنزّل النموذج. املاه وارفعه هنا.');
+      const catalog = await loadCatalog();
+      if (!catalog.length) throw new Error('الكتالوج فاضي دلوقتي.');
+      downloadBlob(contractorTemplate(catalog), 'wasla-boq-template.xlsx');
+      toast.success(`اتنزّل النموذج وفيه ${formatQty(catalog.length)} منتج. اكتب الكمية قدام اللي محتاجه وارفعه هنا.`);
     } catch (err) {
       toast.error(err.message || 'مقدرناش نعمل النموذج.');
     } finally {
@@ -131,7 +105,25 @@ export default function BoqPage() {
     if (!file) return;
     setBusy('match');
     try {
-      const rows = /\.csv$/i.test(file.name) || file.type === 'text/csv' ? readCsvRows(await file.text()) : await readXlsxRows(file);
+      const isCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
+      // Our template: products come from the hidden code column, no guessing.
+      const sheet = isCsv ? null : await readTemplate(file);
+      if (sheet) {
+        const { lines: fromTemplate, problems } = boqLinesFromTemplate(sheet, await loadCatalog());
+        problems.slice(0, 3).forEach((p) => toast.error(`سطر ${formatQty(p.row)}${p.name ? ` (${p.name})` : ''}: ${p.message}`));
+        if (!fromTemplate.length) {
+          if (!problems.length) toast.error('مفيش ولا كمية مكتوبة في الملف. اكتب الكمية قدام المنتجات اللي محتاجها.');
+          setBusy('');
+          return;
+        }
+        setLines(fromTemplate);
+        setResult(null);
+        setStep('review');
+        setBusy('');
+        toast.success(`اتقرا ${formatQty(fromTemplate.length)} بند من النموذج.`);
+        return;
+      }
+      const rows = isCsv ? readCsvRows(await file.text()) : await readXlsxRows(file);
       await runMatch(rowsToLines(rows));
     } catch (err) {
       toast.error(err.message || 'مقدرناش نقرا الملف.');
@@ -147,7 +139,7 @@ export default function BoqPage() {
   const ready = lines.filter((l) => l.chosen && l.quantity > 0);
   const counts = useMemo(
     () => ({
-      high: lines.filter((l) => l.chosen && (l.confidence === 'high' || l.confidence === 'manual')).length,
+      high: lines.filter((l) => l.chosen && ['exact', 'high', 'manual'].includes(l.confidence)).length,
       check: lines.filter((l) => l.chosen && l.confidence === 'medium').length,
       none: lines.filter((l) => !l.chosen).length
     }),
@@ -251,7 +243,7 @@ export default function BoqPage() {
             <h2>
               <Icon name="download" size={20} /> ١. نزّل النموذج واملاه
             </h2>
-            <p className="muted">ملف Excel فيه أعمدة: البند، الكمية، الوحدة. وفيه ورقة تانية بكل منتجات وصلة عشان تنسخ الأسماء منها.</p>
+            <p className="muted">ملف Excel فيه كل منتجات وصلة جاهزة بأسمائها ووحداتها. انت بس تكتب الكمية قدام اللي محتاجه، في الخانات الصفرا.</p>
             <button type="button" className="btn btn-outline btn-block" onClick={downloadTemplate} disabled={Boolean(busy)} data-testid="boq-template">
               {busy === 'template' ? <Spinner small /> : <Icon name="download" size={18} />} نزّل نموذج المقايسة (Excel)
             </button>
@@ -259,7 +251,7 @@ export default function BoqPage() {
             <h2>
               <Icon name="plusSquare" size={20} /> ٢. ارفع الملف
             </h2>
-            <p className="muted">النموذج بعد ما تملاه، أو أي ملف Excel أو CSV فيه عمود للبند وعمود للكمية.</p>
+            <p className="muted">ارفع النموذج بعد ما تملاه. ولو عندك مقايسة جاهزة من مهندس بشكل تاني، ارفعها ووصلة هتطابق بنودها على الكتالوج وتسألك على اللي مش متأكدة منه.</p>
             <input ref={fileRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={onFile} data-testid="boq-file" aria-label="ارفع ملف المقايسة" />
             <button type="button" className="btn btn-cta btn-lg btn-block" onClick={() => fileRef.current?.click()} disabled={Boolean(busy)}>
               {busy === 'match' ? <Spinner small /> : <Icon name="plusSquare" size={20} />} ارفع ملف المقايسة
@@ -338,7 +330,11 @@ export default function BoqPage() {
                         </div>
                       </td>
                       <td>
-                        {options.length ? (
+                        {l.confidence === 'exact' ? (
+                          <span>
+                            {l.match.name} <span className="muted small">({l.match.unit})</span>
+                          </span>
+                        ) : options.length ? (
                           <select
                             className="select"
                             value={l.chosen}

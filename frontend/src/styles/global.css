@@ -2122,3 +2122,12 @@ textarea {
 .boq-plan__title { font-weight: 800; font-size: var(--fs-lg); }
 .boq-plan__total { font-weight: 800; font-size: clamp(22px, 3vw, 28px); color: var(--color-primary, #00549c); font-variant-numeric: tabular-nums; }
 [data-theme='dark'] .boq-plan__total { color: var(--color-accent, #7cc4ff); }
+
+/* Supplier: offers from an Excel file */
+.offer-import { margin-bottom: 1.25rem; border-inline-start: 4px solid var(--brand-gold); }
+.offer-import-head { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.offer-import-head h2 { display: flex; gap: .5rem; align-items: center; font-size: 1.15rem; }
+.offer-import-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.offer-import-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.offer-import-preview .alert ul { margin: .25rem 0 0; padding-inline-start: 1.1rem; }
+@media (max-width: 640px) { .offer-import-actions, .offer-import-actions .btn { width: 100%; } }

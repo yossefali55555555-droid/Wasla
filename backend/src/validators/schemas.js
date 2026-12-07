@@ -142,6 +142,22 @@ export const bulkPriceSchema = z.object({
   note: optionalText(200, 'الملاحظة طويلة زيادة.')
 });
 
+// Rows from the supplier's Excel template (parsed in the browser, sent in batches).
+export const offerImportSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        masterItemId: objectId('المنتج مش صحيح.'),
+        classType: z.enum(['A', 'B', 'C'], { errorMap: () => ({ message: 'الفئة لازم تكون A أو B أو C.' }) }),
+        price,
+        material: z.string().trim().max(200, 'المواصفات طويلة زيادة.').optional().transform((v) => (v && v.length >= 2 ? v : '')),
+        description: optionalText(500, 'الملاحظة طويلة زيادة.')
+      })
+    )
+    .min(1, 'مفيش ولا سعر في الملف.')
+    .max(100, 'أقصى ١٠٠ سطر في الدفعة.')
+});
+
 export const cancelOrderSchema = z.object({ reason: optionalText(300, 'السبب طويل زيادة.') });
 
 export const siteSchema = z.object({

@@ -10,6 +10,7 @@ import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import Icon from '../../components/common/Icon.jsx';
 import { useUrlParam } from '../../hooks/useUrlParam.js';
+import OfferImport from '../../components/supplier/OfferImport.jsx';
 
 const OFFER_FILTERS = [
   { value: '', label: 'الكل', test: () => true },
@@ -173,6 +174,8 @@ export default function SupplierOffers() {
           <p>اختار المنتج من الكتالوج وحط سعرك. كل عرض بيتراجع من الإدارة قبل ما يظهر.</p>
         </div>
       </div>
+
+      <OfferImport disabled={noLocation} onDone={offers.reload} />
 
       <div className="grid sidebar">
         <section className="card" aria-labelledby="new-offer-title">

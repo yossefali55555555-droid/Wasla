@@ -182,6 +182,118 @@ export async function bulkPriceChange(req, res) {
   res.json({ result, offers: offers.map((offer) => serializeOffer(offer)) });
 }
 
+/**
+ * Supplier uploads the Excel template (parsed in the browser) in batches.
+ * Products come only from the catalog id; name, category and unit are always
+ * taken from the catalog. Per row (item + class):
+ * - no offer yet (or only a rejected one): a new pending offer, reviewed by the admin;
+ * - pending offer: price / specs / notes updated directly (still under review);
+ * - approved offer: same rule as a price change: a request for the admin,
+ *   the offer stays live at its current price.
+ */
+export async function importOffers(req, res) {
+  if (!req.user.location) throw badRequest('لازم تحدد مكان نشاطك من صفحة البروفايل قبل ما تضيف عروض.');
+  const { rows } = req.body;
+  const ids = [...new Set(rows.map((r) => r.masterItemId))];
+  const [items, existing] = await Promise.all([
+    MasterItem.find({ _id: { $in: ids } }).populate('category', 'name').lean(),
+    Offer.find({ supplier: req.user._id, masterItem: { $in: ids }, status: { $ne: 'rejected' } }).sort({ createdAt: -1 })
+  ]);
+  const itemById = new Map(items.map((i) => [i._id.toString(), i]));
+  const offerByKey = new Map();
+  existing.forEach((o) => {
+    const key = `${o.masterItem}:${o.classType}`;
+    if (!offerByKey.has(key)) offerByKey.set(key, o); // newest wins
+  });
+
+  const now = new Date();
+  const result = { created: 0, updated: 0, requested: 0, unchanged: 0, skipped: [] };
+  const requestedLines = [];
+  const seen = new Set();
+
+  for (const row of rows) {
+    const item = itemById.get(row.masterItemId);
+    if (!item || !item.category) {
+      result.skipped.push({ masterItemId: row.masterItemId, reason: 'المنتج مش موجود في الكتالوج.' });
+      continue;
+    }
+    const key = `${row.masterItemId}:${row.classType}`;
+    if (seen.has(key)) {
+      result.skipped.push({ masterItemId: row.masterItemId, name: item.name, reason: 'متكرر بنفس الفئة.' });
+      continue;
+    }
+    seen.add(key);
+    const material = row.material || item.name;
+    const offer = offerByKey.get(key);
+
+    if (!offer) {
+      const created = await Offer.create({
+        supplier: req.user._id,
+        masterItem: item._id,
+        category: item.category._id,
+        classType: row.classType,
+        material,
+        price: row.price,
+        unit: item.defaultUnit,
+        description: row.description || '',
+        status: 'pending',
+        active: true
+      });
+      offerByKey.set(key, created);
+      result.created += 1;
+      continue;
+    }
+
+    if (offer.status === 'pending') {
+      let changed = false;
+      if (offer.price !== row.price) {
+        offer.price = row.price;
+        changed = true;
+      }
+      if (row.material && offer.material !== row.material) {
+        offer.material = row.material;
+        changed = true;
+      }
+      if (row.description && offer.description !== row.description) {
+        offer.description = row.description;
+        changed = true;
+      }
+      if (changed) {
+        await offer.save();
+        result.updated += 1;
+      } else result.unchanged += 1;
+      continue;
+    }
+
+    // Approved: only the price can change, and only through the admin.
+    if (row.price === offer.price) {
+      result.unchanged += 1;
+      continue;
+    }
+    if (offer.pendingPrice?.price === row.price) {
+      result.unchanged += 1;
+      continue;
+    }
+    offer.pendingPrice = { price: row.price, requestedAt: now, note: 'من ملف Excel' };
+    await offer.save();
+    result.requested += 1;
+    const pct = pctChange(offer.price, row.price);
+    requestedLines.push(`${item.name} (${pct > 0 ? '+' : ''}${pct}٪)`);
+  }
+
+  const who = req.user.company || req.user.name;
+  if (result.created > 0) {
+    await notifyAdmins(`📥 ${who} رفع ${result.created} عرض جديد من ملف Excel مستنيين المراجعة.`, '/admin/offers?status=pending');
+  }
+  if (result.requested > 0) {
+    await notifyAdmins(
+      `💲 ${who} طالب يغيّر أسعار ${result.requested} عرض من ملف Excel: ${requestedLines.slice(0, 5).join('، ')}${requestedLines.length > 5 ? ' وغيرهم' : ''}. راجعها من «العروض».`,
+      '/admin/offers?tab=prices'
+    );
+  }
+  res.json({ result });
+}
+
 /** Supplier withdraws a price change that is still waiting for approval. */
 export async function cancelPriceChange(req, res) {
   const offer = await findOwnOffer(req);

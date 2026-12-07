@@ -42,6 +42,7 @@ import {
   offerPriceSchema,
   priceDecisionSchema,
   bulkPriceSchema,
+  offerImportSchema,
   cancelOrderSchema,
   siteSchema,
   reportQuerySchema,
@@ -91,6 +92,7 @@ router.get('/reports/supplier', ...supplier, validate(reportQuerySchema, 'query'
 router.get('/reports/admin', ...adminOnly, validate(reportQuerySchema, 'query'), h(reports.admin));
 router.post('/offers', ...supplier, sensitiveLimiter, validate(offerCreateSchema), h(offers.createOffer));
 router.patch('/offers/:id/active', ...supplier, validate(offerActiveSchema), h(offers.setOfferActive));
+router.post('/offers/import', ...supplier, sensitiveLimiter, validate(offerImportSchema), h(offers.importOffers));
 router.patch('/offers/prices', ...supplier, sensitiveLimiter, validate(bulkPriceSchema), h(offers.bulkPriceChange));
 router.patch('/offers/:id/price', ...supplier, sensitiveLimiter, validate(offerPriceSchema), h(offers.requestPriceChange));
 router.delete('/offers/:id/price', ...supplier, h(offers.cancelPriceChange));

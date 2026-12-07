@@ -46,16 +46,16 @@ function excelDate(value) {
 }
 
 // Style ids (cellXfs order in STYLES below)
-const S = { text: 0, header: 1, money: 2, date: 3, int: 4, percent: 5, decimal: 6, bold: 7 };
+const S = { text: 0, header: 1, money: 2, date: 3, int: 4, percent: 5, decimal: 6, bold: 7, inputText: 8, inputDecimal: 9, locked: 10 };
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm"/><numFmt numFmtId="166" formatCode="#,##0.###"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF003C6C"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF003C6C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6D5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F3F5"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD0C38A"/></left><right style="thin"><color rgb="FFD0C38A"/></right><top style="thin"><color rgb="FFD0C38A"/></top><bottom style="thin"><color rgb="FFD0C38A"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="11">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment readingOrder="2" wrapText="1" vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment readingOrder="2" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
@@ -64,11 +64,21 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment readingOrder="2"/></xf>
+<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyProtection="1"><alignment readingOrder="2" wrapText="1" vertical="top"/><protection locked="0"/></xf>
+<xf numFmtId="166" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyProtection="1"><protection locked="0"/></xf>
+<xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"><alignment readingOrder="2" wrapText="1" vertical="top"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-function cell(ref, value, type) {
+function cell(ref, value, type, col = {}) {
+  if (col.input) {
+    // Editable cell in a protected sheet: always written, even when empty.
+    const style = type === 'decimal' || type === 'money' || type === 'int' ? S.inputDecimal : S.inputText;
+    if (value === null || value === undefined || value === '') return `<c r="${ref}" s="${style}"/>`;
+    if (style === S.inputDecimal && Number.isFinite(Number(value))) return `<c r="${ref}" s="${style}"><v>${Number(value)}</v></c>`;
+    return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
+  }
   if (value === null || value === undefined || value === '') return '';
   if (type === 'date') {
     const serial = excelDate(value);
@@ -79,12 +89,23 @@ function cell(ref, value, type) {
     if (!Number.isFinite(n)) return '';
     return `<c r="${ref}" s="${S[type]}"><v>${n}</v></c>`;
   }
-  return `<c r="${ref}" s="${S.text}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
+  return `<c r="${ref}" s="${col.shade ? S.locked : S.text}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
 }
 
-function sheetXml({ columns, rows }) {
+/**
+ * Data validation for an input column:
+ * { list: ['A','B','C'] } or { decimal: { min } }, plus prompt/error texts.
+ */
+function validationXml(v, sqref) {
+  const msgs = `showInputMessage="1" showErrorMessage="1"${v.title ? ` promptTitle="${esc(v.title).slice(0, 32)}" errorTitle="${esc(v.title).slice(0, 32)}"` : ''}${v.prompt ? ` prompt="${esc(v.prompt).slice(0, 255)}"` : ''}${v.error ? ` error="${esc(v.error).slice(0, 255)}"` : ''}`;
+  if (v.list) return `<dataValidation type="list" allowBlank="1" ${msgs} sqref="${sqref}"><formula1>"${esc(v.list.join(','))}"</formula1></dataValidation>`;
+  if (v.decimal) return `<dataValidation type="decimal" operator="greaterThan" allowBlank="1" ${msgs} sqref="${sqref}"><formula1>${Number(v.decimal.min ?? 0)}</formula1></dataValidation>`;
+  return '';
+}
+
+function sheetXml({ columns, rows, protect }) {
   const cols = columns
-    .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width || (c.type === 'text' || !c.type ? 22 : 14)}" customWidth="1"/>`)
+    .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width || (c.type === 'text' || !c.type ? 22 : 14)}" customWidth="1"${c.hidden ? ' hidden="1"' : ''}/>`)
     .join('');
   const header = `<row r="1" ht="22" customHeight="1">${columns
     .map((c, i) => `<c r="${colName(i)}1" s="${S.header}" t="inlineStr"><is><t xml:space="preserve">${esc(c.header)}</t></is></c>`)
@@ -92,18 +113,31 @@ function sheetXml({ columns, rows }) {
   const body = rows
     .map((row, r) => {
       const n = r + 2;
-      const cells = columns.map((c, i) => cell(`${colName(i)}${n}`, typeof c.value === 'function' ? c.value(row) : row[c.key], c.type)).join('');
+      const cells = columns.map((c, i) => cell(`${colName(i)}${n}`, typeof c.value === 'function' ? c.value(row) : row[c.key], c.type, c)).join('');
       return `<row r="${n}">${cells}</row>`;
     })
     .join('');
   const last = `${colName(Math.max(columns.length - 1, 0))}${rows.length + 1}`;
+  // Protected sheet: only `input` columns can be typed in; filtering and
+  // resizing columns stay allowed. No password (it only prevents mistakes;
+  // the server never trusts the file anyway).
+  const protection = protect
+    ? '<sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0" autoFilter="0" selectLockedCells="0" selectUnlockedCells="0"/>'
+    : '';
+  const filter = protect && rows.length ? `<autoFilter ref="A1:${last}"/>` : '';
+  const validations = rows.length
+    ? columns
+        .map((c, i) => (c.validation ? validationXml(c.validation, `${colName(i)}2:${colName(i)}${rows.length + 1}`) : ''))
+        .filter(Boolean)
+    : [];
+  const dv = validations.length ? `<dataValidations count="${validations.length}">${validations.join('')}</dataValidations>` : '';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <dimension ref="A1:${last}"/>
 <sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="18"/>
 <cols>${cols}</cols>
-<sheetData>${header}${body}</sheetData>
+<sheetData>${header}${body}</sheetData>${protection}${filter}${dv}
 </worksheet>`;
 }
 
@@ -192,8 +226,20 @@ function zip(files) {
   return out;
 }
 
+function filterNames(sheets) {
+  const names = sheets
+    .map((s, i) =>
+      s.protect && s.rows.length
+        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(s.name.replace(/'/g, "''"))}'!$A$1:$${colName(s.columns.length - 1)}$${s.rows.length + 1}</definedName>`
+        : ''
+    )
+    .filter(Boolean);
+  return names.length ? `<definedNames>${names.join('')}</definedNames>` : '';
+}
+
 /**
- * sheets: [{ name, columns: [{ header, key | value(row), type: 'text'|'money'|'int'|'decimal'|'percent'|'date', width }], rows }]
+ * sheets: [{ name, protect?, columns: [{ header, key | value(row), type: 'text'|'money'|'int'|'decimal'|'percent'|'date', width, input?, hidden?, shade?, validation? }], rows }]
+ * With `protect`, every cell is locked except `input` columns (shaded yellow).
  * Returns the .xlsx file bytes.
  */
 export function buildXlsx(sheets) {
@@ -220,8 +266,9 @@ ${named.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" Con
       name: 'xl/workbook.xml',
       data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<bookViews><workbookView/></bookViews>
+${named.some((s) => s.protect) ? '<workbookProtection lockStructure="1"/>' : ''}<bookViews><workbookView/></bookViews>
 <sheets>${named.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>
+${filterNames(named)}
 </workbook>`)
     },
     {
