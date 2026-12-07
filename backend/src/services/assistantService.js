@@ -253,7 +253,7 @@ async function offersForItems(itemIds, user) {
   const offers = await Offer.find({ masterItem: { $in: itemIds }, status: 'approved', active: true })
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address status location')
+    .populate('supplier', 'name company address status location founder')
     .lean();
   const origin = user.location ? fromPoint(user.location) : null;
   const byItem = new Map();
@@ -311,7 +311,7 @@ async function ordersAnswer(user, { onlyPending = false } = {}) {
   const filter = user.role === 'supplier' ? { supplier: user._id } : user.role === 'contractor' ? { contractor: user._id } : {};
   if (onlyPending) filter.status = 'pending';
   const orders = await Order.find(filter)
-    .populate('supplier', 'name company')
+    .populate('supplier', 'name company founder')
     .populate('contractor', 'name company')
     .sort({ createdAt: -1 })
     .limit(5)

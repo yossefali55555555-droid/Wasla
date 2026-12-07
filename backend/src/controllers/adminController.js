@@ -153,8 +153,14 @@ export async function userOverview(req, res) {
 
   const sumBy = (list, key) => list.reduce((acc, x) => ((acc[x[key]] = (acc[x[key]] || 0) + 1), acc), {});
   const delivered = serializedOrders.filter((o) => o.status === 'completed').reduce((sum, o) => sum + (o.finalInvoice || 0), 0);
+  const [invitedBy, invited] = await Promise.all([
+    user.invitedBy ? User.findById(user.invitedBy).select('name company role').lean() : null,
+    User.find({ invitedBy: user._id }).select('name company role status createdAt').sort({ createdAt: -1 }).limit(200).lean()
+  ]);
   res.json({
     user: user.toPublicJSON(),
+    invitedBy: invitedBy ? { id: invitedBy._id.toString(), name: invitedBy.company || invitedBy.name, role: invitedBy.role } : null,
+    invited: invited.map((u) => ({ id: u._id.toString(), name: u.company || u.name, role: u.role, status: u.status, createdAt: u.createdAt })),
     departments: [...departments.values()].sort((a, b) => b.offers + b.orders - (a.offers + a.orders)),
     stats: {
       offers: offers.length,
@@ -174,7 +180,7 @@ export async function offerDetails(req, res) {
   const offer = await Offer.findById(req.params.id)
     .populate('masterItem', 'name defaultUnit')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address phone status rating')
+    .populate('supplier', 'name company address phone status rating founder')
     .lean();
   if (!offer) throw notFound('العرض مش موجود.');
   const orders = await Order.find({ $or: [{ 'items.offer': offer._id }, { offer: offer._id }] })
@@ -221,7 +227,7 @@ export async function listOffers(req, res) {
   const offers = await Offer.find(filter)
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address phone status')
+    .populate('supplier', 'name company address phone status founder')
     .sort({ createdAt: -1 })
     .limit(1000)
     .lean();
@@ -252,7 +258,7 @@ export async function setOfferStatus(req, res) {
   const populated = await Offer.findById(offer._id)
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address phone status')
+    .populate('supplier', 'name company address phone status founder')
     .lean();
   res.json({ offer: serializeOffer(populated, { includeSupplierPhone: true, includeSupplierStatus: true }) });
 }
@@ -262,7 +268,7 @@ export async function listPriceChanges(req, res) {
   const offers = await Offer.find({ 'pendingPrice.price': { $exists: true } })
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address phone status')
+    .populate('supplier', 'name company address phone status founder')
     .sort({ 'pendingPrice.requestedAt': 1 })
     .limit(500)
     .lean();
@@ -487,4 +493,15 @@ export async function deleteMasterItem(req, res) {
   }
 
   res.json({ ok: true, deletedOffers });
+}
+
+
+/** Mark or unmark a supplier as a founding supplier (badge on their offers). */
+export async function setFounder(req, res) {
+  ensureId(req.params.id, 'الحساب مش موجود.');
+  const founder = Boolean(req.body?.founder);
+  const user = await User.findOneAndUpdate({ _id: req.params.id, role: 'supplier' }, { $set: { founder } }, { new: true });
+  if (!user) throw notFound('العلامة دي للموردين بس.');
+  if (founder) await notifyUser(user._id, '🏅 بقيت «مورد مؤسس» في وصلة. العلامة دي هتظهر جنب عروضك للمقاولين. شكرًا إنك معانا من الأول!', '/supplier/offers');
+  res.json({ user: user.toPublicJSON() });
 }

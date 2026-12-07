@@ -136,6 +136,9 @@ export default function Header() {
             </button>
           ) : (
             <>
+              <Link to="/prices" className="icon-btn desktop-only">
+                أسعار اليوم
+              </Link>
               <Link to="/login" className="icon-btn">
                 دخول
               </Link>

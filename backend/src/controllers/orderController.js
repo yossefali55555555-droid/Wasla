@@ -236,7 +236,7 @@ export async function reorderOptions(req, res) {
   const offers = await Offer.find({ _id: { $in: lines.map((l) => l.offer) } })
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address status rating')
+    .populate('supplier', 'name company address status rating founder')
     .lean();
   const byId = new Map(offers.map((o) => [o._id.toString(), o]));
   const available = [];

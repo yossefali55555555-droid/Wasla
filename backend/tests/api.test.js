@@ -1253,3 +1253,44 @@ test('drivers: confirmed orders open to all drivers, first to accept takes it; s
   assert.equal(res.body.user.status, 'approved');
   assert.match(res.body.setPasswordUrl, /reset-password\?token=/);
 });
+
+test('growth: public prices, invite links and the founding-supplier badge', async () => {
+  // Public prices need no sign-in and never name a supplier
+  const guest = await createClient(app);
+  let res = await guest.get('/api/public/prices');
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(res.body.categories));
+  assert.ok(!JSON.stringify(res.body).includes(supplierData.company), 'no supplier names');
+  res.body.categories.forEach((c) => c.items.forEach((i) => assert.ok(i.suppliers >= 2 && i.min <= i.avg && i.avg <= i.max)));
+
+  // Invite: the code links the new account to whoever shared it
+  res = await ctx.contractor.get('/api/auth/invite');
+  assert.equal(res.status, 200);
+  const { code } = res.body;
+  assert.match(code, /^[A-Z2-9]{6}$/);
+  res = await guest.get(`/api/public/invite/${code}`);
+  assert.deepEqual([res.body.valid, res.body.name], [true, contractorData.company]);
+  const invited = await createClient(app);
+  res = await invited.post('/api/auth/register', { ...contractorData, email: `invited-${unique}@wasla.test`, ref: code.toLowerCase() });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const invitedDoc = await models.User.findOne({ email: `invited-${unique}@wasla.test` });
+  assert.equal(String(invitedDoc.invitedBy), String((await models.User.findOne({ email: contractorData.email }))._id));
+  res = await ctx.contractor.get('/api/auth/invite');
+  assert.equal(res.body.code, code, 'same code every time');
+  assert.equal(res.body.invited, 1);
+  // Unknown codes are ignored, not an error
+  res = await (await createClient(app)).post('/api/auth/register', { ...contractorData, email: `noref-${unique}@wasla.test`, ref: 'ZZZZZZ' });
+  assert.equal(res.status, 201);
+
+  // Founder badge: admin only, suppliers only, shown on offers
+  const supplierDoc = await models.User.findOne({ email: supplierData.email });
+  res = await ctx.contractor.patch(`/api/admin/users/${supplierDoc._id}/founder`, { founder: true });
+  assert.equal(res.status, 403);
+  res = await ctx.admin.patch(`/api/admin/users/${invitedDoc._id}/founder`, { founder: true });
+  assert.equal(res.status, 404, 'contractors cannot be founders');
+  res = await ctx.admin.patch(`/api/admin/users/${supplierDoc._id}/founder`, { founder: true });
+  assert.equal(res.status, 200);
+  res = await ctx.contractor.get('/api/offers');
+  const own = res.body.offers.filter((o) => o.supplier.id === String(supplierDoc._id));
+  assert.ok(own.length && own.every((o) => o.supplier.founder === true));
+});

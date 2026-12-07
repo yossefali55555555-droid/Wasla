@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncHandler as h } from '../utils/asyncHandler.js';
 import { requireAuth, requireApproved, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter, forgotLimiter } from '../middleware/rateLimit.js';
+import { publicLimiter, loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter, forgotLimiter } from '../middleware/rateLimit.js';
 import { parseDeliveryUpload, parseMessageUpload } from '../middleware/upload.js';
 import * as auth from '../controllers/authController.js';
 import * as passwords from '../controllers/passwordController.js';
@@ -13,6 +13,7 @@ import * as boq from '../controllers/boqController.js';
 import * as demo from '../controllers/demoController.js';
 import * as purge from '../controllers/purgeController.js';
 import * as drivers from '../controllers/driverController.js';
+import * as publicApi from '../controllers/publicController.js';
 import * as catalog from '../controllers/catalogController.js';
 import * as offers from '../controllers/offerController.js';
 import * as orders from '../controllers/orderController.js';
@@ -67,6 +68,7 @@ router.get('/health', (req, res) => res.json({ ok: true, service: 'wasla-api', t
 // ── Auth ───────────────────────────────────────────────
 router.get('/auth/csrf', h(auth.getCsrfToken));
 router.get('/auth/me', h(auth.me));
+router.get('/auth/invite', ...approved, h(auth.myInvite));
 router.post('/auth/register', registerLimiter, validate(registerSchema), h(auth.register));
 router.post('/auth/login', loginLimiter, validate(loginSchema), h(auth.login));
 router.post('/auth/logout', h(auth.logout));
@@ -74,6 +76,9 @@ router.post('/auth/forgot-password', forgotLimiter, validate(forgotPasswordSchem
 router.post('/auth/reset-password', forgotLimiter, validate(resetPasswordSchema), h(passwords.resetPassword));
 
 router.get('/push/public-key', h(push.publicKey));
+// Public (no sign-in)
+router.get('/public/prices', publicLimiter, h(publicApi.dailyPrices));
+router.get('/public/invite/:code', publicLimiter, h(publicApi.inviteInfo));
 router.post('/push/subscribe', ...approved, sensitiveLimiter, validate(pushSubscribeSchema), h(push.subscribe));
 router.post('/push/unsubscribe', requireAuth, validate(pushUnsubscribeSchema), h(push.unsubscribe));
 router.put('/auth/profile', ...approved, sensitiveLimiter, validate(profileSchema), h(auth.updateProfile));
@@ -149,6 +154,7 @@ router.get('/admin/stats', ...adminOnly, h(admin.stats));
 router.get('/admin/users', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listUsers));
 router.get('/admin/users/categories', ...adminOnly, h(admin.userCategories));
 router.get('/admin/users/:id', ...adminOnly, h(admin.userOverview));
+router.patch('/admin/users/:id/founder', ...adminOnly, h(admin.setFounder));
 router.post('/admin/users/:id/reset-link', ...adminOnly, sensitiveLimiter, h(passwords.adminResetLink));
 router.patch('/admin/users/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setUserStatus));
 router.get('/admin/offers', ...adminOnly, validate(adminListQuerySchema, 'query'), h(admin.listOffers));

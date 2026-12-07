@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -6,6 +6,8 @@ import { Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import MapPicker from '../../components/maps/MapPicker.jsx';
 import { homePathFor } from '../../utils/format.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import { savedInviteCode, clearInviteCode } from '../../utils/invite.js';
+import { api } from '../../services/api.js';
 import VehicleFields, { toNumberOrEmpty } from '../../components/driver/VehicleFields.jsx';
 import Icon from '../../components/common/Icon.jsx';
 
@@ -28,7 +30,23 @@ export default function Register() {
   const { register } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const [role, setRole] = useState('contractor');
+  const [role, setRole] = useState(() => {
+    const r = new URLSearchParams(window.location.search).get('role');
+    return ['contractor', 'supplier', 'driver'].includes(r) ? r : 'contractor';
+  });
+  // Came from someone's invite link: show who invited them and link the accounts.
+  const [invite] = useState(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('ref');
+    return fromUrl && /^[A-Za-z0-9]{4,12}$/.test(fromUrl) ? fromUrl.toUpperCase() : savedInviteCode();
+  });
+  const [inviter, setInviter] = useState(null);
+  useEffect(() => {
+    if (!invite) return;
+    api
+      .get(`/public/invite/${invite}`)
+      .then((r) => (r.valid ? setInviter(r.name) : null))
+      .catch(() => null);
+  }, [invite]);
   const [form, setForm] = useState(EMPTY);
   const [location, setLocation] = useState(null);
   const [errors, setErrors] = useState({});
@@ -91,7 +109,9 @@ export default function Register() {
         payload.plate = vehicle.plate.trim();
         if (toNumberOrEmpty(vehicle.capacityTons) !== '') payload.capacityTons = toNumberOrEmpty(vehicle.capacityTons);
       }
+      if (invite) payload.ref = invite;
       const user = await register(payload);
+      clearInviteCode();
       navigate(homePathFor(user), { replace: true });
       toast.success('اتسجلت بنجاح! حسابك دلوقتي تحت المراجعة.');
     } catch (err) {
@@ -113,6 +133,11 @@ export default function Register() {
           التسجيل مجاني. الإدارة هتراجع حسابك وتفعّله في أقرب وقت.
         </p>
 
+        {inviter ? (
+          <p className="alert alert-success" data-testid="invited-by">
+            <Icon name="users" size={18} /> {inviter} عازمك على وصلة.
+          </p>
+        ) : null}
         <form className="form" onSubmit={submit} noValidate>
           <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="label mb-3">أنت مين؟</legend>

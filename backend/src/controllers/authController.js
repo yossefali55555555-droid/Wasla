@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import { User } from '../models/index.js';
 import { BCRYPT_ROUNDS } from '../services/bootstrapService.js';
-import { notifyAdmins } from '../services/notificationService.js';
+import { notifyAdmins, notifyUser } from '../services/notificationService.js';
 import { issueCsrfToken, rotateCsrfToken } from '../middleware/csrf.js';
 import { AppError, badRequest, notFound } from '../utils/AppError.js';
 import { toPoint } from '../utils/geo.js';
@@ -78,6 +78,13 @@ export async function register(req, res) {
     doc.vehicle = { type: data.vehicleType, plate: data.plate || '', capacityTons: data.capacityTons };
   }
 
+  // Signed up from someone's invite link: remember who brought them.
+  let inviter = null;
+  if (data.ref && /^[A-Z0-9]{4,12}$/.test(data.ref)) {
+    inviter = await User.findOne({ inviteCode: data.ref }).select('_id name').lean();
+    if (inviter) doc.invitedBy = inviter._id;
+  }
+
   let user;
   try {
     user = await User.create(doc);
@@ -89,7 +96,13 @@ export async function register(req, res) {
   }
 
   const roleLabel = { supplier: 'مورد', driver: 'سواق' }[user.role] || 'مقاول';
-  await notifyAdmins(`حساب ${roleLabel} جديد مستني المراجعة: ${user.name}${user.company ? ` (${user.company})` : ''}`, '/admin/accounts');
+  await notifyAdmins(
+    `حساب ${roleLabel} جديد مستني المراجعة: ${user.name}${user.company ? ` (${user.company})` : ''}${inviter ? `، جه عن طريق دعوة ${inviter.name}` : ''}`,
+    '/admin/accounts'
+  );
+  if (inviter) {
+    await notifyUser(inviter._id, `🎉 ${user.company || user.name} سجّل في وصلة من لينك دعوتك. شكرًا إنك بتنشر وصلة!`, '/profile#invite').catch(() => null);
+  }
 
   const csrfToken = await startSession(req, user);
   res.status(201).json({ user: user.toPublicJSON(), csrfToken });
@@ -183,4 +196,16 @@ export async function deleteSite(req, res) {
   site.deleteOne();
   await user.save();
   res.json({ user: user.toPublicJSON() });
+}
+
+
+/** My invite link and how many people signed up with it. */
+export async function myInvite(req, res) {
+  const user = await User.findById(req.user._id);
+  const code = await user.ensureInviteCode();
+  const [invited, approved] = await Promise.all([
+    User.countDocuments({ invitedBy: user._id }),
+    User.countDocuments({ invitedBy: user._id, status: 'approved' })
+  ]);
+  res.json({ code, invited, approved });
 }

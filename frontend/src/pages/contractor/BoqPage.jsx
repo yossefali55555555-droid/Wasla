@@ -8,6 +8,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { Spinner } from '../../components/common/Feedback.jsx';
 import Icon from '../../components/common/Icon.jsx';
 import { formatMoney, formatQty } from '../../utils/format.js';
+import { inviteUrl, whatsappUrl } from '../../utils/invite.js';
+import FounderBadge from '../../components/offers/FounderBadge.jsx';
 import { downloadBlob } from '../../utils/pdf.js';
 import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils/xlsxRead.js';
 import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
@@ -137,6 +139,35 @@ export default function BoqPage() {
   const remove = (index) => setLines((list) => list.filter((_, i) => i !== index));
 
   const ready = lines.filter((l) => l.chosen && l.quantity > 0);
+
+  // Send the plan to the owner / engineer on WhatsApp, with the user's invite link.
+  const shareOnWhatsApp = async (plan) => {
+    // Open the window first (inside the click) so phones don't block it.
+    const win = window.open('', '_blank');
+    let link = `${window.location.origin}/prices`;
+    try {
+      const { code } = await api.get('/auth/invite');
+      if (code) link = inviteUrl(code);
+    } catch {
+      /* the public prices link is fine */
+    }
+    const shown = plan.lines.slice(0, 25);
+    const text = [
+      `مقايسة متسعّرة على وصلة: خطة «${plan.title}»`,
+      `الإجمالي: ${formatMoney(plan.total)} من ${formatQty(plan.supplierCount)} ${plan.supplierCount === 1 ? 'مورد' : 'موردين'}`,
+      '',
+      ...shown.map((l) => `• ${l.itemName}: ${formatQty(l.quantity)} ${l.unit} × ${formatMoney(l.unitPrice)} = ${formatMoney(l.total)} (${l.supplier.company || l.supplier.name})`),
+      plan.lines.length > shown.length ? `و${formatQty(plan.lines.length - shown.length)} بند تاني.` : '',
+      '',
+      'الأسعار من عروض الموردين النهارده، ومن غير مصاريف النقل.',
+      `سعّر مقايستك انت كمان: ${link}`
+    ]
+      .filter((x, i, arr) => x !== '' || arr[i - 1] !== '')
+      .join('\n');
+    const url = whatsappUrl(text);
+    if (win) win.location.href = url;
+    else window.location.href = url;
+  };
   const counts = useMemo(
     () => ({
       high: lines.filter((l) => l.chosen && ['exact', 'high', 'manual'].includes(l.confidence)).length,
@@ -454,11 +485,16 @@ export default function BoqPage() {
               <div className="card mt-3" key={p.id}>
                 <div className="row-between">
                   <h3 className="mb-0">تفاصيل «{p.title}»</h3>
-                  {isContractor ? (
-                    <button type="button" className="btn btn-cta" onClick={() => toCart(p)} data-testid="boq-to-cart">
-                      <Icon name="cart" size={18} /> حطها في السلة
+                  <div className="btn-group">
+                    <button type="button" className="btn btn-outline" onClick={() => shareOnWhatsApp(p)} data-testid="boq-share">
+                      <Icon name="send" size={18} /> ابعتها على واتساب
                     </button>
-                  ) : null}
+                    {isContractor ? (
+                      <button type="button" className="btn btn-cta" onClick={() => toCart(p)} data-testid="boq-to-cart">
+                        <Icon name="cart" size={18} /> حطها في السلة
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="table-wrap mt-3">
                   <table className="table">
@@ -483,6 +519,7 @@ export default function BoqPage() {
                           </td>
                           <td>
                             {l.supplier.company || l.supplier.name}
+                            <FounderBadge show={l.supplier.founder} compact />
                             {l.distanceKm !== null ? <div className="xsmall muted">{formatQty(l.distanceKm)} كم</div> : null}
                           </td>
                           <td className="num">

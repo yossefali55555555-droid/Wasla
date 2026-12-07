@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 
 export const ROLES = ['contractor', 'supplier', 'admin', 'driver'];
@@ -87,6 +88,11 @@ const userSchema = new mongoose.Schema(
     },
     // Demo accounts created from the admin panel (removable in one click).
     isDemo: { type: Boolean, default: false, index: true },
+    // Invites: every account gets a short code; whoever signs up with it is linked.
+    inviteCode: { type: String, uppercase: true, trim: true },
+    invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    // Suppliers marked by the admin as founding suppliers (badge on their offers).
+    founder: { type: Boolean, default: false },
     // Bumped when the password is reset: every older session is signed out.
     sessionVersion: { type: Number, default: 0 },
     // Notifications by email (when email sending is set up). Users can turn it off.
@@ -99,6 +105,36 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ location: '2dsphere' });
 userSchema.index({ role: 1, status: 1 });
+
+userSchema.index({ inviteCode: 1 }, { unique: true, partialFilterExpression: { inviteCode: { $type: 'string' } } });
+
+// No 0/O or 1/I so the code is easy to read out on the phone.
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function newInviteCode() {
+  let code = '';
+  const bytes = crypto.randomBytes(6);
+  for (const b of bytes) code += CODE_ALPHABET[b % CODE_ALPHABET.length];
+  return code;
+}
+
+/** The user's invite code, created on first use. */
+userSchema.methods.ensureInviteCode = async function ensureInviteCode() {
+  if (this.inviteCode) return this.inviteCode;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = newInviteCode();
+    const res = await this.constructor.updateOne({ _id: this._id, inviteCode: { $exists: false } }, { $set: { inviteCode: code } }).catch((e) => {
+      if (e?.code === 11000) return null;
+      throw e;
+    });
+    if (res?.modifiedCount) {
+      this.inviteCode = code;
+      return code;
+    }
+    const fresh = await this.constructor.findById(this._id).select('inviteCode').lean();
+    if (fresh?.inviteCode) return (this.inviteCode = fresh.inviteCode);
+  }
+  throw new Error('could not create an invite code');
+};
 
 userSchema.methods.toPublicJSON = function toPublicJSON() {
   const location =
@@ -118,6 +154,7 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     address: this.address,
     emailNotifications: this.emailNotifications !== false,
     isDemo: Boolean(this.isDemo),
+    founder: this.role === 'supplier' ? Boolean(this.founder) : undefined,
     sites:
       this.role === 'contractor'
         ? (this.sites || []).map((site) => ({

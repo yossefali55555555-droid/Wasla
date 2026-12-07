@@ -1,3 +1,4 @@
+import InviteCard from '../../components/common/InviteCard.jsx';
 import VehicleFields, { toNumberOrEmpty } from '../../components/driver/VehicleFields.jsx';
 import { useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -90,6 +91,8 @@ export default function ProfilePage() {
         </div>
         <AccountStatus status={user.status} />
       </div>
+
+      {user.status === 'approved' ? <InviteCard role={user.role} /> : null}
 
       <form className="card form" onSubmit={submit} noValidate>
         <div className="form-grid two">

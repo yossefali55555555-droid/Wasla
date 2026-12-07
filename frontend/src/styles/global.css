@@ -2260,3 +2260,19 @@ button.stat-tile:hover { border-color: var(--color-primary); box-shadow: var(--s
 .admin-title { font-size: 1.6rem; margin: var(--space-4) 0 var(--space-4); }
 .card-attention { border-inline-start: 4px solid var(--brand-gold); }
 .main-nav .tab-count { margin-inline-start: .25rem; }
+
+/* Growth: founder badge, invite card, public prices */
+.founder-badge {
+  display: inline-flex; align-items: center; gap: .25rem; margin-inline-start: .4rem; padding: .05rem .55rem;
+  border-radius: var(--radius-pill); font-size: .78rem; font-weight: 800; white-space: nowrap;
+  background: color-mix(in srgb, var(--brand-gold, #fccc00) 25%, transparent); color: var(--color-heading);
+  border: 1px solid color-mix(in srgb, var(--brand-gold, #fccc00) 70%, transparent);
+}
+.invite-card { border-inline-start: 4px solid var(--color-success); margin-bottom: var(--space-4); }
+.invite-link { padding: .6rem .8rem; border-radius: var(--radius-sm); background: var(--color-surface-2); overflow-wrap: anywhere; user-select: all; margin: 0; }
+.invited-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+.prices-hero { display: flex; gap: 1rem; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin-top: var(--space-4); }
+.prices-hero h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.prices-group h2 { display: flex; gap: .4rem; align-items: center; }
+.prices-cta { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border-inline-start: 4px solid var(--brand-gold); }
+.row { display: flex; align-items: center; flex-wrap: wrap; }

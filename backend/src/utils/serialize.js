@@ -66,6 +66,7 @@ export function serializeOffer(offer, extra = {}) {
           company: supplier.company || '',
           address: supplier.address || '',
           rating: publicRating(supplier.rating),
+          founder: Boolean(supplier.founder),
           phone: extra.includeSupplierPhone ? supplier.phone || '' : undefined,
           status: extra.includeSupplierStatus ? supplier.status : undefined
         }

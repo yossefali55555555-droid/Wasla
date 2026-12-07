@@ -6,6 +6,7 @@ import Footer from '../components/layout/Footer.jsx';
 import AssistantWidget from '../components/assistant/AssistantWidget.jsx';
 import { PushPrompt } from '../components/common/PushNotifications.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { captureInviteCode } from '../utils/invite.js';
 
 export default function AppLayout() {
   const location = useLocation();
@@ -15,6 +16,10 @@ export default function AppLayout() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
+  // Invite links (?ref=CODE) are remembered until sign-up.
+  useEffect(() => {
+    captureInviteCode(location.search);
+  }, [location.search]);
 
   return (
     <div className="app-shell">

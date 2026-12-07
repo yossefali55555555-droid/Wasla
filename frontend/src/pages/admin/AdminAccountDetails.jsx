@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useToast } from '../../context/ToastContext.jsx';
+import { api } from '../../services/api.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -7,6 +9,7 @@ import { adminService } from '../../services/admin.js';
 import { Loading, ErrorState, EmptyState, AccountStatus, OrderStatus, OfferStatus, BackLink } from '../../components/common/Feedback.jsx';
 import { ROLE_LABELS, formatMoney, formatDateTime, linesText } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
+import FounderBadge from '../../components/offers/FounderBadge.jsx';
 import SupplierRating from '../../components/offers/SupplierRating.jsx';
 
 const n = (v) => Number(v || 0).toLocaleString('ar-EG');
@@ -61,6 +64,20 @@ export default function AdminAccountDetails() {
       return next;
     });
   const user = data?.user;
+  const toast = useToast();
+  const [founderBusy, setFounderBusy] = useState(false);
+  const toggleFounder = async () => {
+    setFounderBusy(true);
+    try {
+      await api.patch(`/admin/users/${user.id}/founder`, { founder: !user.founder });
+      toast.success(user.founder ? 'اتشالت العلامة.' : 'بقى «مورد مؤسس»، والعلامة ظاهرة على عروضه.');
+      await reload();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setFounderBusy(false);
+    }
+  };
   useDocumentTitle(user ? user.company || user.name : 'الحساب');
 
   const isSupplier = user?.role === 'supplier';
@@ -96,6 +113,19 @@ export default function AdminAccountDetails() {
               {ROLE_LABELS[user.role]} · <AccountStatus status={user.status} />
             </p>
             {isSupplier && user.status === 'approved' ? <SupplierRating rating={user.rating} /> : null}
+            {isSupplier ? (
+              <div className="row gap-2 mt-2">
+                <FounderBadge show={user.founder} />
+                <button type="button" className="btn btn-outline btn-sm" onClick={toggleFounder} disabled={founderBusy} data-testid="toggle-founder">
+                  {user.founder ? 'شيل علامة «مورد مؤسس»' : '🏅 اعمله «مورد مؤسس»'}
+                </button>
+              </div>
+            ) : null}
+            {data.invitedBy ? (
+              <p className="small mb-0 mt-2">
+                جه عن طريق دعوة <Link to={`/admin/accounts/${data.invitedBy.id}`}>{data.invitedBy.name}</Link>
+              </p>
+            ) : null}
             {user.role === 'driver' ? (
               <p className="small mb-0">
                 {[user.vehicle?.type, user.vehicle?.plate, user.vehicle?.capacityTons ? `${user.vehicle.capacityTons} طن` : ''].filter(Boolean).join(' · ')}
@@ -152,6 +182,23 @@ export default function AdminAccountDetails() {
             <span className="stat-tile__label">{isSupplier ? 'قيمة اللي سلّمه' : user.role === 'driver' ? 'قيمة اللي وصّله' : 'قيمة اللي استلمه'}</span>
           </div>
         </div>
+      ) : null}
+
+      {data.invited?.length ? (
+        <section className="card">
+          <h2 className="h3">سجّلوا من لينك دعوته ({n(data.invited.length)})</h2>
+          <ul className="invited-list">
+            {data.invited.map((u) => (
+              <li key={u.id}>
+                <Link to={`/admin/accounts/${u.id}`}>{u.name}</Link>
+                <span className="small muted">
+                  {' '}
+                  · {ROLE_LABELS[u.role]} · <AccountStatus status={u.status} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {data.departments.length ? (

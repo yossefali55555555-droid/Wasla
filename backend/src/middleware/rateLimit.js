@@ -111,3 +111,10 @@ export const uploadLimiter = buildLimiter({
   max: 30,
   message: 'رفعت صور كتير في وقت قصير، جرّب بعد شوية.'
 });
+
+export const publicLimiter = buildLimiter({
+  name: 'public',
+  windowMs: 60 * 1000,
+  max: 60,
+  message: 'طلبات كتير، جرّب بعد دقيقة.'
+});

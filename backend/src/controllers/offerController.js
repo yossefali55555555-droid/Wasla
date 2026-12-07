@@ -44,7 +44,7 @@ export async function createOffer(req, res) {
     '/admin/offers'
   );
 
-  const populated = await Offer.findById(offer._id).populate('masterItem', 'name').populate('category', 'name icon').populate('supplier', 'name company address').lean();
+  const populated = await Offer.findById(offer._id).populate('masterItem', 'name').populate('category', 'name icon').populate('supplier', 'name company address founder').lean();
   res.status(201).json({ offer: serializeOffer(populated) });
 }
 
@@ -52,7 +52,7 @@ export async function listMyOffers(req, res) {
   const offers = await Offer.find({ supplier: req.user._id })
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address rating')
+    .populate('supplier', 'name company address rating founder')
     .sort({ createdAt: -1 })
     .lean();
   res.json({ offers: offers.map((offer) => serializeOffer(offer)) });
@@ -114,7 +114,7 @@ export async function requestPriceChange(req, res) {
   const populated = await Offer.findById(offer._id)
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address rating')
+    .populate('supplier', 'name company address rating founder')
     .lean();
   res.json({ offer: serializeOffer(populated) });
 }
@@ -176,7 +176,7 @@ export async function bulkPriceChange(req, res) {
   const offers = await Offer.find({ supplier: req.user._id })
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address rating')
+    .populate('supplier', 'name company address rating founder')
     .sort({ createdAt: -1 })
     .lean();
   res.json({ result, offers: offers.map((offer) => serializeOffer(offer)) });
@@ -357,7 +357,7 @@ export async function browseOffers(req, res) {
   const rawOffers = await Offer.find(filter)
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address status rating')
+    .populate('supplier', 'name company address status rating founder')
     .lean();
 
   let offers = rawOffers

@@ -85,7 +85,14 @@ export const registerSchema = z
     accountNumber: optionalText(60, 'رقم الحساب البنكي طويل زيادة.'),
     vehicleType: vehicleType.optional(),
     plate: optionalText(20, 'رقم العربية طويل زيادة.'),
-    capacityTons: capacityTons.optional()
+    capacityTons: capacityTons.optional(),
+    // Invite code from a ?ref= link (ignored if unknown).
+    ref: z
+      .string()
+      .trim()
+      .max(20)
+      .optional()
+      .transform((v) => (v ? v.toUpperCase() : undefined))
   })
   .superRefine((data, ctx) => {
     if (data.role === 'driver' && !data.vehicleType) {

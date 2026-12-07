@@ -100,7 +100,7 @@ export async function priceBoq(lines, { location, classType } = {}) {
   if (classType) offerFilter.classType = classType;
   const offers = (
     await Offer.find(offerFilter)
-      .populate('supplier', 'name company status location address rating')
+      .populate('supplier', 'name company status location address rating founder')
       .populate('masterItem', 'name defaultUnit')
       .lean()
   ).filter((o) => o.supplier && o.supplier.status === 'approved' && o.masterItem);
@@ -133,7 +133,8 @@ export async function priceBoq(lines, { location, classType } = {}) {
       id: offer.supplier._id.toString(),
       name: offer.supplier.name,
       company: offer.supplier.company || '',
-      rating: offer.supplier.rating?.score ?? null
+      rating: offer.supplier.rating?.score ?? null,
+      founder: Boolean(offer.supplier.founder)
     },
     distanceKm: distanceOf(offer) === null ? null : roundKm(distanceOf(offer))
   });
