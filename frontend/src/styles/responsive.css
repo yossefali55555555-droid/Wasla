@@ -116,3 +116,100 @@
   .btn { display: none !important; }
   body { background: #ffffff; }
 }
+
+/* ───────────── Mobile polish (checked at 320 / 360 / 390 / 768 px) ───────────── */
+
+/* Grid and flex children may shrink below their content (a wide table used to
+   stretch the whole page sideways on phones). */
+.grid { grid-template-columns: minmax(0, 1fr); }
+.grid > *, .stack > *, .card { min-width: 0; }
+.table-wrap, .scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Long words, emails and phone numbers wrap instead of pushing the layout. */
+h1, h2, h3, p, dd, td, li, .alert { overflow-wrap: anywhere; }
+
+/* Money: readable minimum sizes for the currency and piasters. */
+.money__cur { font-size: max(.62em, 12px); }
+.money__cents { font-size: max(.68em, 12px); }
+.badge-count { font-size: 11px; min-width: 18px; }
+
+/* Stat tiles: big amounts shrink to fit instead of overflowing. */
+.stat-card { min-width: 0; }
+.stat-card__label, .stat-card__value { min-width: 0; }
+.stat-card__value .money__line { flex-wrap: wrap; row-gap: 0; }
+@media (max-width: 560px) {
+  /* Icon on top, then label, then the figure: the figure gets the full tile width. */
+  .stat-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'icon' 'label' 'value'; row-gap: var(--space-2); padding: var(--space-3); }
+  .stat-card__value { font-size: clamp(1.1rem, 5.4vw, 1.45rem); }
+}
+
+/* Alerts: their buttons may wrap to full width on phones. */
+.alert > div, .alert > span { min-width: 0; flex: 1; }
+@media (max-width: 480px) {
+  .alert .btn { white-space: normal; height: auto; min-height: 44px; text-align: center; }
+}
+
+/* Header on small phones: everything fits in one row. */
+@media (max-width: 420px) {
+  .site-header__inner { padding: 0 var(--space-2); gap: 2px; }
+  .header-actions { gap: 0; }
+  .icon-btn { min-width: 38px; padding: 0 4px; }
+  .brand__name span { display: none; }
+  .brand__name { font-size: 1.15rem; }
+  .header-actions .btn-sm { padding: 0 10px; font-size: .85rem; }
+}
+@media (max-width: 360px) {
+  .brand__name { display: none; }
+  .icon-btn { min-width: 36px; }
+}
+
+/* Tabs that share the width (driver, BOQ, account pages). */
+@media (max-width: 480px) {
+  .seg-tabs { display: flex; width: 100%; }
+  .seg-tabs button { flex: 1 1 0; min-width: 0; padding: .4rem .35rem; font-size: .88rem; justify-content: center; white-space: normal; line-height: 1.25; }
+  .chip-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chip-tabs::-webkit-scrollbar { display: none; }
+  .chip-tab { flex: none; }
+}
+
+/* Tables become stacked cards on phones: the first cell is the card title,
+   every other cell shows its column name (data-label, set by tableLabels.js).
+   Add .table-keep to a table that should keep scrolling sideways instead. */
+@media (max-width: 560px) {
+  :is(.table, .lines-table, .report-table):not(.table-keep) { min-width: 0 !important; width: 100% !important; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) thead { display: none; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) :is(tbody, tfoot, tr) { display: block; width: 100%; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) tr { padding: .65rem .25rem; border-bottom: 1px solid var(--color-border); }
+  :is(.table, .lines-table, .report-table):not(.table-keep) tbody tr:last-child { border-bottom: 0; }
+  /* Label on the start side (float), the cell's own content flows on the end side. */
+  :is(.table, .lines-table, .report-table):not(.table-keep) :is(td, th) {
+    display: block; padding: .25rem .4rem; border: 0; text-align: end; white-space: normal; overflow: hidden;
+  }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td::before {
+    content: attr(data-label); float: right; margin-inline-end: .75rem; max-width: 48%;
+    color: var(--color-text-muted); font-size: .85rem; font-weight: 500; text-align: start;
+  }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td .money { display: inline-flex; vertical-align: baseline; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td:not([data-label])::before,
+  :is(.table, .lines-table, .report-table):not(.table-keep) td[data-label='']::before { content: none; }
+  /* First cell = title of the card */
+  :is(.table, .lines-table, .report-table):not(.table-keep) td:first-child { font-size: 1rem; font-weight: 700; padding-bottom: .35rem; text-align: start; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td:first-child::before { content: none; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td:first-child > * { text-align: start; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td .money { align-items: flex-end; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td .btn { display: inline-flex; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) td:empty { display: none; }
+  :is(.table, .lines-table, .report-table):not(.table-keep) :is(td.nowrap, td .nowrap) { white-space: normal; }
+  .table-wrap:has(> :is(.table, .lines-table, .report-table):not(.table-keep)) { overflow-x: visible; }
+}
+
+/* Comfortable reading width for forms and text on large screens. */
+@media (min-width: 1600px) {
+  :root { --container: 1360px; }
+}
+
+/* Numbers, phones, emails and account numbers stay in one piece; the row wraps instead. */
+.ltr, a[href^='tel:'], .kv dd.ltr { overflow-wrap: normal; word-break: keep-all; }
+.kv div { flex-wrap: wrap; column-gap: .75rem; }
+.kv dd { margin-inline-start: auto; }
+.chat-msg__time { font-size: 12px; }

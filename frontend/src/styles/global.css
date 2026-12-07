@@ -649,7 +649,12 @@ textarea {
 .checkbox input { width: 20px; height: 20px; accent-color: var(--color-primary); flex-shrink: 0; }
 
 .role-picker { display: grid; gap: var(--space-3); grid-template-columns: repeat(3, 1fr); }
-@media (max-width: 480px) { .role-picker { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .role-picker { gap: var(--space-2); }
+  .role-option { align-items: center; text-align: center; min-height: 92px; padding: var(--space-3) var(--space-2); }
+  .role-option .role-icon { margin-bottom: 4px; }
+  .role-option span:not(.role-icon) { font-size: .78rem; line-height: 1.35; }
+}
 
 .role-option {
   position: relative;
