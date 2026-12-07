@@ -6,8 +6,8 @@ const kmFormatter = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 })
 
 // In Arabic fonts the thousands separator (٬) and the decimal mark (٫) look
 // almost the same, so «٣٩٦٫١٣» could be read as 396 thousand. Thousands are
-// grouped with a thin space instead; the comma-like mark only means decimals.
-const GROUP = '\u202F';
+// grouped with a (no-break) space instead; the comma-like mark only means decimals.
+const GROUP = '\u00A0';
 function withClearGroups(formatter, value) {
   return formatter
     .formatToParts(value)
