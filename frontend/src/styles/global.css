@@ -2328,8 +2328,34 @@ td.ltr, th.ltr { display: table-cell; }
 .calc-cost { display: grid; gap: .2rem; justify-items: start; margin: 0; padding: .7rem .9rem; border-radius: var(--radius-md); background: var(--color-bg); border-inline-start: 4px solid var(--brand-gold); }
 .calc-assumptions summary { cursor: pointer; font-weight: 700; min-height: var(--touch-min); display: flex; align-items: center; }
 .calc-assumptions ul { margin: .5rem 0; padding-inline-start: 1.2rem; display: grid; gap: .35rem; }
-.calc-handoff { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
-.calc-handoff span { flex: 1 1 200px; }
+/* Calculator quantities waiting on the contractor's home */
+.calc-handoff {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center;
+  margin-bottom: 1.25rem; padding: 1rem 1.25rem; border-radius: var(--radius-lg, 14px);
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-inline-start: 4px solid var(--brand-gold);
+}
+.calc-handoff__icon {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px;
+  background: color-mix(in srgb, var(--brand-gold) 16%, transparent); color: var(--brand-gold);
+}
+.calc-handoff__body { display: grid; gap: .35rem; min-width: 0; }
+.calc-handoff__title { margin: 0; font-size: 1.1rem; color: var(--color-heading); }
+.calc-handoff__meta { margin: 0; font-size: .9rem; color: var(--color-text-muted); }
+.calc-handoff__chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.calc-handoff__chips li {
+  padding: .25rem .65rem; border-radius: 999px; font-size: .85rem; white-space: nowrap;
+  background: var(--color-bg); border: 1px solid var(--color-border); color: var(--color-text-muted);
+}
+.calc-handoff__chips li span { color: var(--color-text); font-weight: 700; }
+.calc-handoff__chips li bdi { color: var(--color-heading); font-weight: 800; }
+.calc-handoff__actions { display: flex; gap: .5rem; align-items: center; }
+.calc-handoff__close { color: var(--color-text-muted); }
+@media (max-width: 640px) {
+  .calc-handoff { grid-template-columns: auto minmax(0, 1fr); }
+  .calc-handoff__actions { grid-column: 1 / -1; }
+  .calc-handoff__actions .btn { flex: 1; justify-content: center; }
+}
 .prices-hero > div:first-child { flex: 1 1 260px; min-width: 0; }
 .prices-hero .btn-group { flex-wrap: wrap; }
 @media (max-width: 420px) { .prices-hero .nowrap { white-space: normal; } }

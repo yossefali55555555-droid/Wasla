@@ -204,6 +204,22 @@ export function saveHandoff(lines) {
     /* storage may be blocked */
   }
 }
+export function peekHandoff() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CALC_HANDOFF_KEY) || 'null');
+    if (!raw?.lines?.length || Date.now() - raw.at > 14 * 24 * 3600 * 1000) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+export function clearHandoff() {
+  try {
+    localStorage.removeItem(CALC_HANDOFF_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 export function hasHandoff() {
   try {
     const raw = JSON.parse(localStorage.getItem(CALC_HANDOFF_KEY) || 'null');
