@@ -18,10 +18,20 @@ export function lineTotal(unitPrice, quantity) {
   return Math.round((piastres * milliQuantity) / 1000) / 100;
 }
 
+// Arabic thousands (٬) and decimal (٫) marks look alike in most fonts, so
+// thousands are grouped with a thin space: «٣٨ ٥٠٠» vs «٣٩٦٫١٣».
+const moneyFmt = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const qtyFmt = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 3 });
+const clear = (fmt, value) =>
+  fmt
+    .formatToParts(value)
+    .map((p) => (p.type === 'group' ? '\u202F' : p.value))
+    .join('');
+
 export function formatEGP(value) {
-  return `${roundMoney(value).toLocaleString('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ج.م`;
+  return `${clear(moneyFmt, roundMoney(value))} ج.م`;
 }
 
 export function formatQuantity(value) {
-  return roundQuantity(value).toLocaleString('ar-EG', { maximumFractionDigits: 3 });
+  return clear(qtyFmt, roundQuantity(value));
 }

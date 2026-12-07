@@ -4,19 +4,30 @@ const moneyFormatter = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0
 const qtyFormatter = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 3 });
 const kmFormatter = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 });
 
+// In Arabic fonts the thousands separator (٬) and the decimal mark (٫) look
+// almost the same, so «٣٩٦٫١٣» could be read as 396 thousand. Thousands are
+// grouped with a thin space instead; the comma-like mark only means decimals.
+const GROUP = '\u202F';
+function withClearGroups(formatter, value) {
+  return formatter
+    .formatToParts(value)
+    .map((p) => (p.type === 'group' ? GROUP : p.value))
+    .join('');
+}
+
 export function formatMoney(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
-  return `${moneyFormatter.format(Number(value))} ج.م`;
+  return `${withClearGroups(moneyFormatter, Number(value))} ج.م`;
 }
 
 export function formatQty(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
-  return qtyFormatter.format(Number(value));
+  return withClearGroups(qtyFormatter, Number(value));
 }
 
 export function formatKm(value) {
   if (value === null || value === undefined) return '';
-  return `${kmFormatter.format(Number(value))} كم من موقعك`;
+  return `${withClearGroups(kmFormatter, Number(value))} كم من موقعك`;
 }
 
 export function formatDateTime(value) {

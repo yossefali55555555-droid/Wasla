@@ -2276,3 +2276,4 @@ button.stat-tile:hover { border-color: var(--color-primary); box-shadow: var(--s
 .prices-group h2 { display: flex; gap: .4rem; align-items: center; }
 .prices-cta { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border-inline-start: 4px solid var(--brand-gold); }
 .row { display: flex; align-items: center; flex-wrap: wrap; }
+.boq-plan-grid.is-single { grid-template-columns: minmax(0, 460px); }

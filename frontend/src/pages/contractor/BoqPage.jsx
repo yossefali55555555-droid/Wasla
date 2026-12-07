@@ -140,6 +140,23 @@ export default function BoqPage() {
 
   const ready = lines.filter((l) => l.chosen && l.quantity > 0);
 
+  // Plans that pick the very same offers are shown as one card.
+  const planGroups = useMemo(() => {
+    const groups = [];
+    (result?.plans || []).forEach((p) => {
+      const sig = p.lines
+        .map((l) => `${l.masterItemId}:${l.offerId}`)
+        .sort()
+        .join('|');
+      const same = groups.find((g) => g.sig === sig);
+      if (same) {
+        same.titles.push(p.title);
+        same.ids.push(p.id);
+      } else groups.push({ sig, plan: p, titles: [p.title], ids: [p.id] });
+    });
+    return groups;
+  }, [result]);
+
   // Send the plan to the owner / engineer on WhatsApp, with the user's invite link.
   const shareOnWhatsApp = async (plan) => {
     // Open the window first (inside the click) so phones don't block it.
@@ -450,25 +467,37 @@ export default function BoqPage() {
               <Icon name="alert" size={18} /> مفيش موردين عندهم البنود دي دلوقتي{classType ? ` في فئة ${classType}` : ''}.
             </div>
           ) : (
-            <div className="boq-plan-grid">
-              {result.plans.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`card boq-plan ${openPlan === p.id ? 'selected' : ''}`}
-                  onClick={() => setOpenPlan(p.id)}
-                  aria-pressed={openPlan === p.id}
-                  data-testid={`plan-${p.id}`}
-                >
-                  <span className="boq-plan__title">{p.title}</span>
-                  <span className="boq-plan__total">{formatMoney(p.total)}</span>
-                  <span className="small">
-                    {formatQty(p.supplierCount)} {p.supplierCount === 1 ? 'مورد' : 'موردين'}
-                    {p.maxDistanceKm !== null ? `، أبعد مورد ${formatQty(Math.round(p.maxDistanceKm))} كم` : ''}
-                  </span>
-                  <span className="xsmall muted">{p.description}</span>
-                </button>
-              ))}
+            <div className={`boq-plan-grid ${planGroups.length === 1 ? 'is-single' : ''}`}>
+              {planGroups.map((g) => {
+                const p = g.plan;
+                const merged = g.titles.length > 1;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`card boq-plan ${g.ids.includes(openPlan) ? 'selected' : ''}`}
+                    onClick={() => setOpenPlan(p.id)}
+                    aria-pressed={g.ids.includes(openPlan)}
+                    data-testid={`plan-${p.id}`}
+                  >
+                    <span className="boq-plan__title">{g.titles.join(' و')}</span>
+                    <span className="boq-plan__total">{formatMoney(p.total)}</span>
+                    <span className="small">
+                      {formatQty(p.supplierCount)} {p.supplierCount === 1 ? 'مورد' : 'موردين'}
+                      {p.maxDistanceKm !== null ? `، أبعد مورد ${formatQty(Math.round(p.maxDistanceKm))} كم` : ''}
+                    </span>
+                    <span className="xsmall muted">
+                      {planGroups.length === 1 && merged
+                        ? p.supplierCount === 1
+                          ? 'مورد واحد بس عنده البنود دي، فكل الطرق طلعت نفس النتيجة.'
+                          : 'كل الطرق طلعت نفس النتيجة: نفس الموردين ونفس السعر.'
+                        : merged
+                          ? 'الطريقتين طلعوا نفس النتيجة بالظبط.'
+                          : p.description}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -484,7 +513,7 @@ export default function BoqPage() {
             .map((p) => (
               <div className="card mt-3" key={p.id}>
                 <div className="row-between">
-                  <h3 className="mb-0">تفاصيل «{p.title}»</h3>
+                  <h3 className="mb-0">تفاصيل «{(planGroups.find((g) => g.ids.includes(p.id))?.titles || [p.title]).join(' و')}»</h3>
                   <div className="btn-group">
                     <button type="button" className="btn btn-outline" onClick={() => shareOnWhatsApp(p)} data-testid="boq-share">
                       <Icon name="send" size={18} /> ابعتها على واتساب
