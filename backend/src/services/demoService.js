@@ -59,6 +59,9 @@ function basePrice(item) {
   const u = String(item.defaultUnit || '');
   const r = unit01(`base:${item._id}`);
   const range = (min, max) => min + (max - min) * r;
+  const name = String(item.name || '');
+  if (/اسمنت|أسمنت/.test(name) && /طن/.test(u)) return range(3500, 4300);
+  if (/طوب/.test(name)) return range(1.8, 3.5);
   if (/طن/.test(u)) return range(36000, 46000);
   if (/شيكار|كيس/.test(u)) return range(85, 140);
   if (/م³|مكعب/.test(u)) return range(280, 650);

@@ -140,31 +140,76 @@ export async function priceBoq(lines, { location, classType } = {}) {
 
   const missing = lines.filter((l) => !byItem.has(l.masterItemId)).map((l) => ({ masterItemId: l.masterItemId, text: l.text || '' }));
   const available = lines.filter((l) => byItem.has(l.masterItemId));
-  const cheapest = (list) => [...list].sort((a, b) => a.price - b.price)[0];
+  // Same price: the nearer supplier wins (when a site is set).
+  const cheapest = (list) => [...list].sort((a, b) => a.price - b.price || (distanceOf(a) ?? Infinity) - (distanceOf(b) ?? Infinity))[0];
 
   // 1) Cheapest: every line from its cheapest offer.
   const cheapestLines = available.map((l) => pick(l, cheapest(byItem.get(l.masterItemId))));
 
-  // 2) Fewest suppliers: greedy cover (most lines first, then lower cost),
-  //    then each line from the cheapest offer among the chosen suppliers.
-  const chosen = new Set();
-  let uncovered = new Set(available.map((l) => l.masterItemId));
-  while (uncovered.size) {
-    const tally = new Map();
-    uncovered.forEach((itemId) =>
-      byItem.get(itemId).forEach((o) => {
-        const sid = o.supplier._id.toString();
-        const t = tally.get(sid) || { count: 0, cost: 0 };
-        t.count += 1;
-        t.cost += o.price;
-        tally.set(sid, t);
-      })
-    );
-    const [best] = [...tally.entries()].sort((a, b) => b[1].count - a[1].count || a[1].cost - b[1].cost);
-    if (!best) break;
-    chosen.add(best[0]);
-    uncovered = new Set([...uncovered].filter((itemId) => !byItem.get(itemId).some((o) => chosen.has(o.supplier._id.toString()))));
+  // 2) Fewest suppliers, then the lowest real total (price × quantity).
+  //    Each supplier's best price per line (several classes of the same item
+  //    count once). Up to 14 candidate suppliers every combination is tried,
+  //    smallest first, so the result is exact; beyond that a greedy cover.
+  const bestPrice = new Map(); // supplierId -> Map(itemId -> lowest price)
+  available.forEach((l) =>
+    byItem.get(l.masterItemId).forEach((o) => {
+      const sid = o.supplier._id.toString();
+      if (!bestPrice.has(sid)) bestPrice.set(sid, new Map());
+      const m = bestPrice.get(sid);
+      if (!m.has(l.masterItemId) || o.price < m.get(l.masterItemId)) m.set(l.masterItemId, o.price);
+    })
+  );
+  const candidates = [...bestPrice.keys()];
+  const costWith = (set) => {
+    let total = 0;
+    for (const l of available) {
+      let best = Infinity;
+      for (const sid of set) {
+        const p = bestPrice.get(sid).get(l.masterItemId);
+        if (p !== undefined && p < best) best = p;
+      }
+      if (best === Infinity) return Infinity;
+      total += best * l.quantity;
+    }
+    return total;
+  };
+  let chosenList = [];
+  if (available.length && candidates.length <= 14) {
+    let bestCost = Infinity;
+    const combo = (start, size, acc) => {
+      if (acc.length === size) {
+        const cost = costWith(acc);
+        if (cost < bestCost) {
+          bestCost = cost;
+          chosenList = [...acc];
+        }
+        return;
+      }
+      for (let i = start; i < candidates.length; i += 1) {
+        acc.push(candidates[i]);
+        combo(i + 1, size, acc);
+        acc.pop();
+      }
+    };
+    for (let size = 1; size <= candidates.length && bestCost === Infinity; size += 1) combo(0, size, []);
+  } else if (available.length) {
+    let uncovered = available.map((l) => l.masterItemId);
+    while (uncovered.length) {
+      let best = null;
+      for (const sid of candidates) {
+        if (chosenList.includes(sid)) continue;
+        const prices = bestPrice.get(sid);
+        const covered = uncovered.filter((id) => prices.has(id));
+        if (!covered.length) continue;
+        const cost = covered.reduce((sum, id) => sum + prices.get(id) * available.find((l) => l.masterItemId === id).quantity, 0);
+        if (!best || covered.length > best.count || (covered.length === best.count && cost < best.cost)) best = { sid, count: covered.length, cost };
+      }
+      if (!best) break;
+      chosenList.push(best.sid);
+      uncovered = uncovered.filter((id) => !bestPrice.get(best.sid).has(id));
+    }
   }
+  const chosen = new Set(chosenList);
   const fewestLines = available.map((l) =>
     pick(l, cheapest(byItem.get(l.masterItemId).filter((o) => chosen.has(o.supplier._id.toString()))))
   );
