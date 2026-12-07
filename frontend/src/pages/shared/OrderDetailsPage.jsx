@@ -221,7 +221,11 @@ export default function OrderDetailsPage() {
       {isContractor && order.status === 'confirmed' ? (
         <div className="card mb-4 action-panel">
           <h2>البضاعة وصلت؟</h2>
-          <p className="muted">لما السواق يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، اسمه، الكمية اللي وصلت، وتوقيعه.</p>
+          <p className="muted">
+            {['accepted', 'picked_up'].includes(order.dispatch?.state)
+              ? `لما ${order.dispatch.driver?.name || 'السواق'} يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، الكمية اللي وصلت، وتوقيعه.`
+              : 'لما السواق يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، اسمه، الكمية اللي وصلت، وتوقيعه.'}
+          </p>
           <button type="button" className="btn btn-cta btn-lg" onClick={() => setModal('deliver')} data-testid="open-delivery">
             <Icon name="pen" size={18} /> أكّد الاستلام دلوقتي
           </button>

@@ -20,7 +20,9 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
   const toast = useToast();
   const signatureRef = useRef(null);
   // The driver who accepted the job, when there is one (still editable).
-  const [driverName, setDriverName] = useState(['accepted', 'picked_up'].includes(order.dispatch?.state) ? order.dispatch?.driver?.name || '' : '');
+  // A Wasla driver took the order: no name to type, the code and signature are enough.
+  const waslaDriver = ['accepted', 'picked_up'].includes(order.dispatch?.state) ? order.dispatch?.driver : null;
+  const [driverName, setDriverName] = useState('');
   const [pin, setPin] = useState('');
   // Device location at confirmation: 'locating' | 'ok' | 'denied' | 'unavailable'
   const [geo, setGeo] = useState({ state: 'locating', coords: null });
@@ -120,7 +122,7 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
     event.preventDefault();
     const nextErrors = {};
     if (!/^\d{4}$/.test(pin)) nextErrors.deliveryPin = 'اكتب كود التسليم (٤ أرقام) اللي مع السواق.';
-    if (driverName.trim().length < 2) nextErrors.driverName = 'اكتب اسم السواق.';
+    if (!waslaDriver && driverName.trim().length < 2) nextErrors.driverName = 'اكتب اسم السواق.';
     lines.forEach((l, index) => {
       const q = qtyOf(l);
       if (!(q >= 0) || q > l.quantity) {
@@ -139,7 +141,7 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
     try {
       const signatureBlob = await signatureRef.current.toBlob();
       const formData = new FormData();
-      formData.append('driverName', driverName.trim());
+      if (!waslaDriver) formData.append('driverName', driverName.trim());
       formData.append('deliveryPin', pin);
       if (geo.coords) {
         formData.append('lat', String(geo.coords.lat));
@@ -219,21 +221,36 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
           <FieldError message={errors.deliveryPin} />
         </div>
 
-        <div className="field">
-          <label htmlFor="driver-name">
-            اسم السواق<span className="required">*</span>
-          </label>
-          <input
-            id="driver-name"
-            className={`input ${errors.driverName ? 'invalid' : ''}`}
-            value={driverName}
-            onChange={(e) => setDriverName(e.target.value)}
-            maxLength={100}
-            autoComplete="off"
-            required
-          />
-          <FieldError message={errors.driverName} />
-        </div>
+        {waslaDriver ? (
+          <div className="driver-line card-muted" style={{ padding: '.75rem', borderRadius: 'var(--radius-md)' }} data-testid="wasla-driver">
+            <span className="driver-line__avatar" aria-hidden="true">
+              <Icon name="truck" size={20} />
+            </span>
+            <div>
+              <span className="small muted">السواق</span>
+              <div>
+                <strong>{waslaDriver.name}</strong>
+                {waslaDriver.vehicleType ? <span className="small muted"> · {waslaDriver.vehicleType}</span> : null}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="field">
+            <label htmlFor="driver-name">
+              اسم السواق<span className="required">*</span>
+            </label>
+            <input
+              id="driver-name"
+              className={`input ${errors.driverName ? 'invalid' : ''}`}
+              value={driverName}
+              onChange={(e) => setDriverName(e.target.value)}
+              maxLength={100}
+              autoComplete="off"
+              required
+            />
+            <FieldError message={errors.driverName} />
+          </div>
+        )}
 
         {multi ? (
           <div className="delivery-lines">

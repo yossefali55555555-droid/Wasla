@@ -277,7 +277,13 @@ const optionalCoord = (min, max) =>
 
 // Multipart text fields always arrive as strings.
 export const deliveryFieldsSchema = z.object({
-  driverName: trimmed(2, 100, 'اكتب اسم السواق.', 'اسم السواق طويل زيادة.'),
+  // Optional: when a Wasla driver took the order the server uses their name.
+  driverName: z
+    .string()
+    .trim()
+    .max(100, 'اسم السواق طويل زيادة.')
+    .optional()
+    .transform((v) => (v ? v : undefined)),
   // Single-line orders may send deliveredQuantity; cart orders send `items` as a
   // JSON string: [{ "id": "<line id>", "deliveredQuantity": 7 }, ...].
   deliveredQuantity: z

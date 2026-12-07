@@ -46,9 +46,10 @@ export default function AdminOverview() {
         )}
       </section>
 
-      <div className="stats-grid six" data-testid="admin-stats">
+      <div className="stats-grid six seven" data-testid="admin-stats">
         <StatLink to="/admin/accounts?role=contractor" icon="hardhat" label="المقاولين" value={s.contractors} accent="blue" hint="كل المقاولين" />
         <StatLink to="/admin/accounts?role=supplier" icon="store" label="الموردين" value={s.suppliers} accent="sky" hint="كل الموردين" />
+        <StatLink to="/admin/accounts?role=driver" icon="truck" label="السواقين" value={s.drivers ?? 0} accent="blue" hint="كل السواقين" valueTestId="drivers-count" />
         <StatLink to="/admin/offers?status=approved" icon="tag" label="عروض معتمدة" value={s.approvedOffers} accent="success" hint="كل العروض" />
         <StatLink to="/admin/orders" icon="receipt" label="كل الطلبات" value={s.totalOrders} accent="gold" hint="كل الطلبات" />
         <StatLink

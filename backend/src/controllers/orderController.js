@@ -314,7 +314,15 @@ export async function confirmDelivery(req, res) {
     });
     throw badRequest(Object.values(fields)[0], { fields });
   }
-  const { driverName, deliveryNote, deliveryPin, lat, lng, accuracy } = parsed.data;
+  const { deliveryNote, deliveryPin, lat, lng, accuracy } = parsed.data;
+  // A Wasla driver who took the order: their name comes from their account.
+  // Otherwise (the supplier's own truck) the contractor types it.
+  let driverName = parsed.data.driverName;
+  if (order.dispatch?.driver && ['accepted', 'picked_up'].includes(order.dispatch.state)) {
+    const driver = await User.findById(order.dispatch.driver).select('name').lean();
+    if (driver?.name) driverName = driver.name;
+  }
+  if (!driverName || driverName.length < 2) throw badRequest('اكتب اسم السواق.', { fields: { driverName: 'اكتب اسم السواق.' } });
 
   // Delivered quantity per line; single-line orders may send one deliveredQuantity.
   const lines = orderLines(order).map((l) => (l.toObject ? l.toObject() : { ...l }));

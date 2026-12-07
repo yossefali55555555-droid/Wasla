@@ -76,6 +76,11 @@
 @media (min-width: 1280px) {
   .stats-grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .stats-grid.six .stat-card { grid-template-columns: 1fr; grid-template-areas: 'icon' 'label' 'value'; row-gap: var(--space-2); }
+  .stats-grid.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .stats-grid.seven .stat-card { grid-template-columns: 1fr; grid-template-areas: 'icon' 'label' 'value'; row-gap: var(--space-2); }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .stats-grid.seven { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Small phones: tighten header so nothing overflows at 375px */
