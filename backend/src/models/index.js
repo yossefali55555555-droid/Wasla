@@ -10,3 +10,4 @@ export { PushSubscription } from './PushSubscription.js';
 export { AppSetting } from './AppSetting.js';
 export { PasswordReset } from './PasswordReset.js';
 export { OrderMessage } from './OrderMessage.js';
+export { WaDraft } from './WaDraft.js';

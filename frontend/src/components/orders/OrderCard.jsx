@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { OrderStatus } from '../common/Feedback.jsx';
+import { OrderStatus, WhatsappBadge } from '../common/Feedback.jsx';
 import { formatQty, formatDateTime, formatDateLong, linesText } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 import Money from '../common/Money.jsx';
@@ -25,6 +25,7 @@ export default function OrderCard({ order, viewerRole, actions }) {
               <Icon name="chat" size={14} /> {order.unreadMessages.toLocaleString('ar-EG')}
             </span>
           ) : null}
+          <WhatsappBadge order={order} />
           <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
         </span>
       </div>

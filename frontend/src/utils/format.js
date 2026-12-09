@@ -93,7 +93,8 @@ export const ROLE_LABELS = {
   contractor: 'مقاول',
   supplier: 'مورد',
   admin: 'أدمن',
-  driver: 'سواق'
+  driver: 'سواق',
+  staff: 'فريق وصلة'
 };
 
 export const BADGE_LABELS = {
@@ -110,6 +111,7 @@ export function homePathFor(user) {
   if (user.role === 'admin') return '/admin';
   if (user.role === 'supplier') return '/supplier';
   if (user.role === 'driver') return '/driver';
+  if (user.role === 'staff') return '/team';
   return '/contractor';
 }
 

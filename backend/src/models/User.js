@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 
-export const ROLES = ['contractor', 'supplier', 'admin', 'driver'];
+// staff: Wasla team members who enter WhatsApp orders for contractors (added by an admin).
+export const ROLES = ['contractor', 'supplier', 'admin', 'driver', 'staff'];
 export const VEHICLE_TYPES = ['ربع نقل', 'نص نقل', 'نقل جامبو', 'تريلا', 'قلاب', 'تروسيكل', 'تاني'];
 export const ACCOUNT_STATUSES = ['pending', 'approved', 'rejected'];
 

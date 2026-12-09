@@ -21,7 +21,13 @@ import * as notifications from '../controllers/notificationController.js';
 import * as uploads from '../controllers/uploadController.js';
 import * as admin from '../controllers/adminController.js';
 import * as assistant from '../controllers/assistantController.js';
+import * as whatsapp from '../controllers/whatsappController.js';
 import {
+  whatsappNumberSchema,
+  waDraftSchema,
+  staffSchema,
+  waContractorSchema,
+  waOrdersSchema,
   registerSchema,
   loginSchema,
   profileSchema,
@@ -62,6 +68,8 @@ const contractor = [...approved, requireRole('contractor')];
 const supplier = [...approved, requireRole('supplier')];
 const adminOnly = [...approved, requireRole('admin')];
 const driverOnly = [...approved, requireRole('driver')];
+// Wasla team: admins and staff (WhatsApp orders for contractors).
+const team = [...approved, requireRole('admin', 'staff')];
 
 // ── Health ─────────────────────────────────────────────
 router.get('/health', (req, res) => res.json({ ok: true, service: 'wasla-api', time: new Date().toISOString() }));
@@ -80,6 +88,18 @@ router.get('/push/public-key', h(push.publicKey));
 // Public (no sign-in)
 router.get('/public/prices', publicLimiter, h(publicApi.dailyPrices));
 router.get('/public/invite/:code', publicLimiter, h(publicApi.inviteInfo));
+router.get('/public/whatsapp', publicLimiter, h(whatsapp.publicWhatsapp));
+router.post('/public/wa-drafts', publicLimiter, validate(waDraftSchema), h(whatsapp.createDraft));
+
+// ── WhatsApp orders entered by the Wasla team ──────────
+router.get('/assist/drafts/:code', ...team, h(whatsapp.getDraft));
+router.get('/assist/contractors', ...team, h(whatsapp.searchContractors));
+router.post('/assist/contractors', ...team, sensitiveLimiter, validate(waContractorSchema), h(whatsapp.createContractor));
+router.get('/assist/orders', ...team, h(whatsapp.listWhatsappOrders));
+router.post('/assist/orders', ...team, sensitiveLimiter, validate(waOrdersSchema), h(whatsapp.createWhatsappOrders));
+router.put('/admin/settings/whatsapp', ...adminOnly, validate(whatsappNumberSchema), h(whatsapp.setWhatsappNumber));
+router.get('/admin/staff', ...adminOnly, h(whatsapp.listStaff));
+router.post('/admin/staff', ...adminOnly, sensitiveLimiter, validate(staffSchema), h(whatsapp.createStaff));
 router.post('/push/subscribe', ...approved, sensitiveLimiter, validate(pushSubscribeSchema), h(push.subscribe));
 router.post('/push/unsubscribe', requireAuth, validate(pushUnsubscribeSchema), h(push.unsubscribe));
 router.put('/auth/profile', ...approved, sensitiveLimiter, validate(profileSchema), h(auth.updateProfile));
@@ -92,7 +112,7 @@ router.get('/catalog/categories', ...approved, h(catalog.listCategories));
 router.get('/catalog/items', ...approved, h(catalog.listMasterItems));
 
 // ── Offers ─────────────────────────────────────────────
-router.get('/offers', ...contractor, validate(browseQuerySchema, 'query'), h(offers.browseOffers));
+router.get('/offers', ...approved, requireRole('contractor', 'admin', 'staff'), validate(browseQuerySchema, 'query'), h(offers.browseOffers));
 router.get('/offers/mine', ...supplier, h(offers.listMyOffers));
 router.get('/supplier/summary', ...supplier, h(offers.supplierSummary));
 // Bill of quantities (contractors; admins can try it too)

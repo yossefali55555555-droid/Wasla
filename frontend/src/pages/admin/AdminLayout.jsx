@@ -11,7 +11,8 @@ const TITLES = [
   ['/admin/shortages', 'الطلبات اللي اتسلمت بعجز'],
   ['/admin/reports', 'التقارير'],
   ['/admin/boq', 'جرّب المقايسة'],
-  ['/admin/catalog', 'الكتالوج']
+  ['/admin/catalog', 'الكتالوج'],
+  ['/admin/whatsapp', 'طلبات واتساب']
 ];
 
 export default function AdminLayout() {

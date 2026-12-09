@@ -97,3 +97,13 @@ export function BackLink({ to, children = 'رجوع' }) {
     </Link>
   );
 }
+
+/** Marks an order a Wasla team member entered from a WhatsApp chat. */
+export function WhatsappBadge({ order }) {
+  if (order?.createdVia !== 'whatsapp') return null;
+  return (
+    <span className="wa-badge" title="الطلب ده اتسجل من محادثة واتساب مع فريق وصلة" data-testid="wa-badge">
+      اتعمل من واتساب
+    </span>
+  );
+}

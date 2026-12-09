@@ -5,6 +5,7 @@ import { useAsync } from '../hooks/useAsync.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Loading, ErrorState, EmptyState } from '../components/common/Feedback.jsx';
+import WhatsappOrderButton from '../components/common/WhatsappOrderButton.jsx';
 import Icon from '../components/common/Icon.jsx';
 import Money from '../components/common/Money.jsx';
 
@@ -50,6 +51,7 @@ export default function PublicPrices() {
           </p>
         </div>
         <div className="btn-group">
+          <WhatsappOrderButton source="prices" intro="السلام عليكم، شفت أسعار اليوم على وصلة وعايز أطلب:" />
           <Link to="/calculator" className="btn btn-outline">
             <Icon name="clipboard" size={18} /> احسب كمياتك
           </Link>

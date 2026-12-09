@@ -4,7 +4,7 @@ import { useUrlParam } from '../../hooks/useUrlParam.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { adminService } from '../../services/admin.js';
-import { Loading, ErrorState, EmptyState, OrderStatus } from '../../components/common/Feedback.jsx';
+import { Loading, ErrorState, EmptyState, OrderStatus, WhatsappBadge } from '../../components/common/Feedback.jsx';
 import { formatQty, formatDateTime, linesText } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
 
@@ -84,7 +84,10 @@ export default function AdminOrders() {
                     )}
                   </td>
                   <td>
-                    <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
+                    <span className="stack-xs">
+                      <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
+                      <WhatsappBadge order={order} />
+                    </span>
                   </td>
                   <td>
                     <Link to={`/orders/${order.id}`} className="btn btn-outline btn-sm">

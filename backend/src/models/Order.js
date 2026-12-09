@@ -140,6 +140,11 @@ const orderSchema = new mongoose.Schema(
       default: undefined
     },
 
+    // How the order came in: the contractor in the app, or a Wasla team member
+    // (admin or staff) entering it from a WhatsApp chat on the contractor's behalf.
+    createdVia: { type: String, enum: ['app', 'whatsapp'], default: 'app', index: true },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+
     // Final invoice = Σ unitPrice × deliveredQuantity (server-computed only).
     finalInvoice: { type: Number, min: 0 },
     hasShortage: { type: Boolean, default: false, index: true },

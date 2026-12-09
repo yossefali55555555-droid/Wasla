@@ -47,15 +47,22 @@ async function loadAuthorizedOrder(req, { populate = true } = {}) {
   const userId = req.user._id.toString();
   const contractorId = (order.contractor._id || order.contractor).toString();
   const supplierId = (order.supplier._id || order.supplier).toString();
-  const allowed = req.user.role === 'admin' || contractorId === userId || supplierId === userId;
+  // Staff follow up the WhatsApp orders they enter for contractors.
+  const staffCase = req.user.role === 'staff' && order.createdVia === 'whatsapp';
+  const allowed = req.user.role === 'admin' || staffCase || contractorId === userId || supplierId === userId;
   if (!allowed) throw forbidden('الطلب ده مش تبعك.');
   return order;
 }
 
-export async function createOrder(req, res) {
-  const { note, deliveryLocation, deliveryAddress } = req.body;
+/**
+ * Creates one order for `contractor` from offers of a single supplier.
+ * body: { items?[{offerId, quantity}] | offerId+quantity, note, deliveryLocation, deliveryAddress, siteId? }
+ * via/by: 'whatsapp' + the team member when the order is entered for the contractor.
+ */
+export async function placeOrder(contractor, body, { via = 'app', by = null } = {}) {
+  const { note, deliveryLocation, deliveryAddress } = body;
   // Single-offer orders (offerId + quantity) and cart orders (items[]) share one path.
-  const requested = req.body.items?.length ? req.body.items : [{ offerId: req.body.offerId, quantity: req.body.quantity }];
+  const requested = body.items?.length ? body.items : [{ offerId: body.offerId, quantity: body.quantity }];
 
   const ids = requested.map((r) => r.offerId);
   const offers = await Offer.find({ _id: { $in: ids } })
@@ -68,7 +75,7 @@ export async function createOrder(req, res) {
   let supplier = null;
   requested.forEach((r, index) => {
     const offer = byId.get(String(r.offerId));
-    const field = req.body.items?.length ? `items.${index}.offerId` : 'offerId';
+    const field = body.items?.length ? `items.${index}.offerId` : 'offerId';
     if (!offer || !offer.masterItem || !offer.supplier) {
       throw notFound('منتج من اللي في الطلب مبقاش موجود. شيله من السلة وجرّب تاني.');
     }
@@ -101,9 +108,9 @@ export async function createOrder(req, res) {
 
   // Optional saved project site (must be one of the contractor's own).
   let siteRef = {};
-  if (req.body.siteId) {
-    const me = await User.findById(req.user._id).select('sites').lean();
-    const site = (me?.sites || []).find((s) => s._id.toString() === req.body.siteId);
+  if (body.siteId) {
+    const me = await User.findById(contractor._id).select('sites').lean();
+    const site = (me?.sites || []).find((s) => s._id.toString() === body.siteId);
     if (site) siteRef = { site: site._id, siteName: site.name };
   }
 
@@ -121,23 +128,38 @@ export async function createOrder(req, res) {
     categoryName: single ? single.categoryName : lines.length > 1 ? 'أكتر من منتج' : '',
     masterItemId: single?.masterItemId,
     quantity: single?.quantity,
-    contractor: req.user._id,
+    contractor: contractor._id,
     supplier: supplier._id,
     note,
     deliveryLocation: toPoint(deliveryLocation),
     deliveryAddress,
     ...siteRef,
     originalTotal,
-    status: 'pending'
+    status: 'pending',
+    createdVia: via,
+    ...(by ? { createdBy: by } : {})
   });
 
+  const fromWhatsapp = via === 'whatsapp' ? ' (اتسجل من واتساب)' : '';
   await notifyUser(
     supplier._id,
-    `طلب جديد من ${req.user.company || req.user.name}: ${linesText(lines)} بإجمالي ${formatEGP(originalTotal)}. أكّد الطلب وحدد ميعاد التسليم.`,
+    `طلب جديد من ${contractor.company || contractor.name}${fromWhatsapp}: ${linesText(lines)} بإجمالي ${formatEGP(originalTotal)}. أكّد الطلب وحدد ميعاد التسليم.`,
     `/orders/${order._id}`
   );
+  if (via === 'whatsapp') {
+    await notifyUser(
+      contractor._id,
+      `سجّلنالك طلب من واتساب: ${linesText(lines)} بإجمالي ${formatEGP(originalTotal)}. هنبلغك أول ما المورد يأكده.`,
+      `/orders/${order._id}`
+    );
+  }
 
   await order.populate(ORDER_POPULATE);
+  return order;
+}
+
+export async function createOrder(req, res) {
+  const order = await placeOrder(req.user, req.body);
   res.status(201).json({ order: serializeOrder(order, req.user) });
 }
 
@@ -146,6 +168,7 @@ export async function listOrders(req, res) {
   const filter = {};
   if (req.user.role === 'contractor') filter.contractor = req.user._id;
   else if (req.user.role === 'supplier') filter.supplier = req.user._id;
+  else if (req.user.role === 'staff') filter.createdVia = 'whatsapp';
   else if (req.user.role !== 'admin') throw forbidden();
   if (q.status) filter.status = q.status;
 

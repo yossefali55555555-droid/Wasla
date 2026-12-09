@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
 import { formatQty, previewTotal } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
+import WhatsappOrderButton from '../../components/common/WhatsappOrderButton.jsx';
 
 const supplierLabel = (s) => s.company || s.name;
 const groupTotal = (lines) => Math.round(lines.reduce((sum, l) => sum + previewTotal(l.price, l.quantity), 0) * 100) / 100;
@@ -93,6 +94,19 @@ export default function CartPage() {
           </section>
         ))
       )}
+
+      {cart.groups.length ? (
+        <section className="card wa-order-card" aria-labelledby="cart-wa-title">
+          <div>
+            <h2 id="cart-wa-title" className="h3 mb-0">تحب تكمّل الطلب على واتساب؟</h2>
+            <p className="muted small mb-0">ابعت السلة دي لفريق وصلة على واتساب، وإحنا نسجّل الطلب في حسابك ونبلغك أول ما المورد يأكده.</p>
+          </div>
+          <WhatsappOrderButton
+            source="cart"
+            lines={cart.groups.flatMap((g) => g.lines.map((l) => ({ name: `${l.itemName} (${supplierLabel(g.supplier)})`, quantity: l.quantity, unit: l.unit, offerId: l.offerId })))}
+          />
+        </section>
+      ) : null}
 
       {group ? <CheckoutModal group={group} onClose={() => setCheckout(null)} /> : null}
     </div>

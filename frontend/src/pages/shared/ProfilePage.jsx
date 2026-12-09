@@ -92,7 +92,7 @@ export default function ProfilePage() {
         <AccountStatus status={user.status} />
       </div>
 
-      {user.status === 'approved' ? <InviteCard role={user.role} /> : null}
+      {user.status === 'approved' && user.role !== 'staff' ? <InviteCard role={user.role} /> : null}
 
       <form className="card form" onSubmit={submit} noValidate>
         <div className="form-grid two">

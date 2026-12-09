@@ -127,7 +127,13 @@ export async function userOverview(req, res) {
       : [],
     user.role === 'admin'
       ? []
-      : Order.find(user.role === 'driver' ? { 'dispatch.driver': user._id } : { [side]: user._id })
+      : Order.find(
+          user.role === 'driver'
+            ? { 'dispatch.driver': user._id }
+            : user.role === 'staff'
+              ? { createdVia: 'whatsapp', createdBy: user._id }
+              : { [side]: user._id }
+        )
           .populate(ORDER_POPULATE)
           .sort({ createdAt: -1 })
           .limit(1000),

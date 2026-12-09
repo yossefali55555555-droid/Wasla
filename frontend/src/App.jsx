@@ -31,6 +31,7 @@ import AdminOverview from './pages/admin/AdminOverview.jsx';
 import AdminAccounts from './pages/admin/AdminAccounts.jsx';
 import AdminAccountDetails from './pages/admin/AdminAccountDetails.jsx';
 import DriverHome from './pages/driver/DriverHome.jsx';
+import WhatsappOrdersPage from './pages/team/WhatsappOrdersPage.jsx';
 import PublicPrices from './pages/PublicPrices.jsx';
 import QuantityCalculator from './pages/QuantityCalculator.jsx';
 import DriverOrderPage from './pages/driver/DriverOrderPage.jsx';
@@ -98,7 +99,11 @@ export default function App() {
                       <Route path="driver/orders/:id" element={<DriverOrderPage />} />
                     </Route>
 
-                    <Route element={<ProtectedRoute roles={['contractor', 'supplier', 'driver']} />}>
+                    <Route element={<ProtectedRoute roles={['staff']} />}>
+                      <Route path="team" element={<WhatsappOrdersPage />} />
+                    </Route>
+
+                    <Route element={<ProtectedRoute roles={['contractor', 'supplier', 'driver', 'staff']} />}>
                       <Route path="profile" element={<ProfilePage />} />
                     </Route>
 
@@ -114,6 +119,7 @@ export default function App() {
                         <Route path="reports" element={<AdminReports />} />
                         <Route path="boq" element={<BoqPage />} />
                         <Route path="catalog" element={<AdminCatalog />} />
+                        <Route path="whatsapp" element={<WhatsappOrdersPage />} />
                       </Route>
                     </Route>
 

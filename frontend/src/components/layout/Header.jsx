@@ -35,11 +35,16 @@ const NAV_BY_ROLE = {
     { to: '/driver?view=done', label: 'اللي سلّمته', icon: 'checkCircle' },
     { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
+  staff: [
+    { to: '/team', label: 'طلبات واتساب', icon: 'chat', end: true },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
+  ],
   admin: [
     { to: '/admin', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/admin/accounts', label: 'الحسابات', icon: 'users', countKey: ['pendingAccounts'] },
     { to: '/admin/offers', label: 'العروض', icon: 'tag', countKey: ['pendingOffers', 'pendingPriceChanges'] },
     { to: '/admin/orders', label: 'الطلبات', icon: 'receipt' },
+    { to: '/admin/whatsapp', label: 'واتساب', icon: 'chat' },
     { to: '/admin/catalog', label: 'الكتالوج', icon: 'layers' },
     { to: '/admin/reports', label: 'التقارير', icon: 'chart' }
   ]

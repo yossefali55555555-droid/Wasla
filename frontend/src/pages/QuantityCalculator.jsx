@@ -5,6 +5,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Icon from '../components/common/Icon.jsx';
 import Money from '../components/common/Money.jsx';
+import WhatsappOrderButton from '../components/common/WhatsappOrderButton.jsx';
 import { formatQty } from '../utils/format.js';
 import {
   SYSTEMS,
@@ -256,8 +257,9 @@ export default function QuantityCalculator() {
                 <button type="button" className="btn btn-cta" onClick={order} data-testid="calc-order">
                   <Icon name="cart" size={18} /> {user?.role === 'contractor' || user?.role === 'admin' ? 'قارن أسعار الكميات دي' : 'سجّل وقارن أسعار الكميات دي'}
                 </button>
+                <WhatsappOrderButton source="calculator" lines={toBoqLines(result).map((l) => ({ name: l.name, quantity: l.quantity, unit: l.unit }))} />
                 <a className="btn btn-outline" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
-                  <Icon name="send" size={18} /> ابعتها على واتساب
+                  <Icon name="send" size={18} /> ابعتها لحد
                 </a>
                 <button type="button" className="btn btn-outline" onClick={copy}>
                   <Icon name={copied ? 'check' : 'share'} size={18} /> {copied ? 'اتنسخ' : 'انسخ اللينك'}

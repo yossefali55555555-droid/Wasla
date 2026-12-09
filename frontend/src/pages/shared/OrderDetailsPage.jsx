@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
-import { Loading, ErrorState, OrderStatus, BackLink, Spinner } from '../../components/common/Feedback.jsx';
+import { Loading, ErrorState, OrderStatus, BackLink, Spinner, WhatsappBadge } from '../../components/common/Feedback.jsx';
 import OrderTimeline from '../../components/orders/OrderTimeline.jsx';
 import OrderChat from '../../components/orders/OrderChat.jsx';
 import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.jsx';
@@ -21,6 +21,8 @@ import Money from '../../components/common/Money.jsx';
 function backPathFor(role) {
   if (role === 'admin') return '/admin/orders';
   if (role === 'supplier') return '/supplier/orders';
+  if (role === 'staff') return '/team';
+  if (role === 'driver') return '/driver';
   return '/contractor/orders';
 }
 
@@ -171,6 +173,7 @@ export default function OrderDetailsPage() {
               <Icon name="receipt" size={16} /> {order.status === 'completed' ? 'الفاتورة PDF' : 'الفاتورة المبدئية'}
             </Link>
           ) : null}
+          <WhatsappBadge order={order} />
           <OrderStatus status={order.status} cancelled={order.cancelledBy === 'contractor'} />
         </div>
       </div>

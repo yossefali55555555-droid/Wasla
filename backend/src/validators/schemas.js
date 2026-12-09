@@ -384,7 +384,7 @@ export const masterItemUpdateSchema = z
 
 export const adminListQuerySchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
-  role: z.enum(['contractor', 'supplier', 'admin', 'driver']).optional().or(z.literal('').transform(() => undefined)),
+  role: z.enum(['contractor', 'supplier', 'admin', 'driver', 'staff']).optional().or(z.literal('').transform(() => undefined)),
   // Department (catalog category): suppliers with offers in it / contractors who ordered from it.
   category: z
     .string()
@@ -442,3 +442,61 @@ export const boqPriceSchema = z.object({
   location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
   classType: z.enum(['A', 'B', 'C']).optional()
 });
+
+// ── WhatsApp ordering ─────────────────────────────────
+export const whatsappNumberSchema = z.object({
+  number: z.string().trim().max(30, 'الرقم طويل زيادة.').optional().default('')
+});
+
+export const waDraftSchema = z.object({
+  source: z.enum(['cart', 'boq', 'calculator', 'prices', 'other']).optional().default('other'),
+  lines: z
+    .array(
+      z.object({
+        offerId: objectId('العرض مش صحيح.').optional(),
+        masterItemId: objectId('المنتج مش صحيح.').optional(),
+        name: trimmed(1, 200, 'اسم المنتج مطلوب.', 'اسم المنتج طويل زيادة.'),
+        quantity,
+        unit: optionalText(40, 'الوحدة طويلة زيادة.')
+      })
+    )
+    .max(60, 'أقصى عدد بنود ٦٠.')
+    .optional()
+    .default([]),
+  location: latLng.optional().nullable(),
+  address: optionalText(300, 'العنوان طويل زيادة.'),
+  note: optionalText(500, 'الملاحظة طويلة زيادة.')
+});
+
+export const staffSchema = z.object({
+  name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
+  phone,
+  email
+});
+
+export const waContractorSchema = z.object({
+  name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
+  phone,
+  email,
+  company: optionalText(150, 'اسم الشركة طويل زيادة.')
+});
+
+export const waOrdersSchema = z
+  .object({
+    contractorId: objectId('اختار المقاول.'),
+    items: z
+      .array(z.object({ offerId: objectId('العرض مش صحيح.'), quantity }))
+      .min(1, 'اختار منتج واحد على الأقل.')
+      .max(60, 'أقصى عدد منتجات ٦٠.'),
+    deliveryLocation: latLng,
+    deliveryAddress: optionalText(300, 'العنوان طويل زيادة.'),
+    note: optionalText(500, 'الملاحظة طويلة زيادة.'),
+    draftCode: z.string().trim().max(20).optional()
+  })
+  .superRefine((value, ctx) => {
+    const seen = new Set();
+    value.items.forEach((item, index) => {
+      if (seen.has(item.offerId)) ctx.addIssue({ code: 'custom', path: ['items', index, 'offerId'], message: 'العرض ده متكرر.' });
+      seen.add(item.offerId);
+    });
+  });

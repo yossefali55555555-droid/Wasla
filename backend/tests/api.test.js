@@ -1294,3 +1294,106 @@ test('growth: public prices, invite links and the founding-supplier badge', asyn
   const own = res.body.offers.filter((o) => o.supplier.id === String(supplierDoc._id));
   assert.ok(own.length && own.every((o) => o.supplier.founder === true));
 });
+
+test('whatsapp ordering: number setting, drafts, staff accounts, orders entered for a contractor', async () => {
+  const guest = await createClient(app);
+  // No number yet: the site hides the button
+  let res = await guest.get('/api/public/whatsapp');
+  assert.equal(res.status, 200);
+  res = await ctx.contractor.put('/api/admin/settings/whatsapp', { number: '01012345678' });
+  assert.equal(res.status, 403);
+  res = await ctx.admin.put('/api/admin/settings/whatsapp', { number: '0101 234 5678' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.number, '201012345678');
+  res = await ctx.admin.put('/api/admin/settings/whatsapp', { number: '123' });
+  assert.equal(res.status, 400);
+  res = await guest.get('/api/public/whatsapp');
+  assert.equal(res.body.number, '201012345678');
+
+  // Anyone can leave a draft; the code is what goes in the WhatsApp message
+  const offer = await models.Offer.findOne({ status: 'approved', active: true }).populate('supplier masterItem').lean();
+  assert.ok(offer, 'an approved offer exists from earlier tests');
+  res = await guest.post('/api/public/wa-drafts', {
+    source: 'calculator',
+    lines: [
+      { name: offer.masterItem.name, quantity: 3, unit: offer.unit, offerId: offer._id.toString() },
+      { name: 'حاجة مش في الكتالوج خالص', quantity: 2 }
+    ],
+    location: { lat: 30.05, lng: 31.3 },
+    address: 'مدينة نصر'
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const { code } = res.body;
+  assert.match(code, /^WS-[A-Z2-9]{5}$/);
+
+  // Only the team opens drafts
+  res = await ctx.contractor.get(`/api/assist/drafts/${code}`);
+  assert.equal(res.status, 403);
+  res = await ctx.admin.get(`/api/assist/drafts/${code.toLowerCase()}`);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.draft.lines[0].offerId, offer._id.toString());
+  assert.equal(res.body.draft.lines[0].masterItem.id, offer.masterItem._id.toString());
+  assert.deepEqual(res.body.draft.location, { lat: 30.05, lng: 31.3 });
+
+  // Admin adds a staff member; staff sign in through the set-password link
+  res = await ctx.admin.post('/api/admin/staff', { name: 'موظفة واتساب', phone: '01077777777', email: `staff-${unique}@wasla.test` });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.user.role, 'staff');
+  const token = new URL(res.body.setPasswordUrl).searchParams.get('token');
+  const staff = await createClient(app);
+  res = await staff.post('/api/auth/reset-password', { token, password: 'Staff12345' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await staff.post('/api/auth/login', { email: `staff-${unique}@wasla.test`, password: 'Staff12345' });
+  assert.equal(res.status, 200);
+  res = await staff.get('/api/admin/stats');
+  assert.equal(res.status, 403, 'staff do not get the admin panel');
+
+  // Staff find the contractor, or add a new one (active, password by link)
+  res = await staff.get(`/api/assist/contractors?q=${encodeURIComponent(contractorData.phone.slice(-6))}`);
+  assert.ok(res.body.contractors.some((c) => c.id === ctx.contractorId));
+  res = await staff.post('/api/assist/contractors', { name: 'مقاول من واتساب', phone: '01088888888', email: `wa-contractor-${unique}@wasla.test` });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.contractor.status, 'approved');
+  assert.match(res.body.setPasswordUrl, /reset-password\?token=/);
+
+  // Staff place the order in the contractor's account; it waits for the supplier as usual
+  res = await staff.post('/api/assist/orders', {
+    contractorId: ctx.contractorId,
+    items: [{ offerId: offer._id.toString(), quantity: 3 }],
+    deliveryLocation: { lat: 30.05, lng: 31.3 },
+    deliveryAddress: 'مدينة نصر',
+    draftCode: code
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.orders.length, 1);
+  const placed = res.body.orders[0];
+  assert.equal(placed.status, 'pending');
+  assert.equal(placed.createdVia, 'whatsapp');
+  assert.equal(placed.contractor.id, ctx.contractorId);
+
+  // The contractor sees it in their account, marked, and was notified
+  res = await ctx.contractor.get(`/api/orders/${placed.id}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.order.createdVia, 'whatsapp');
+  res = await ctx.contractor.get('/api/notifications');
+  assert.ok(res.body.notifications.some((n) => n.message.includes('واتساب')));
+
+  // Staff follow their WhatsApp orders only
+  res = await staff.get('/api/assist/orders');
+  assert.ok(res.body.orders.some((o) => o.id === placed.id));
+  res = await staff.get(`/api/orders/${placed.id}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.order.deliveryPin, null, 'staff never see the delivery code');
+  const appOrder = await models.Order.findOne({ createdVia: { $ne: 'whatsapp' } }).select('_id').lean();
+  res = await staff.get(`/api/orders/${appOrder._id}`);
+  assert.equal(res.status, 403);
+
+  // The draft remembers it was used
+  res = await staff.get(`/api/assist/drafts/${code}`);
+  assert.ok(res.body.draft.usedAt);
+  assert.deepEqual(res.body.draft.orderIds, [placed.id]);
+
+  // Contractors cannot use the team endpoints
+  res = await ctx.contractor.post('/api/assist/orders', { contractorId: ctx.contractorId, items: [{ offerId: offer._id.toString(), quantity: 1 }], deliveryLocation: { lat: 30, lng: 31 } });
+  assert.equal(res.status, 403);
+});

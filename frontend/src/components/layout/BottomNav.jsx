@@ -29,6 +29,10 @@ const ITEMS = {
     { to: '/driver?view=done', label: 'سلّمتها', icon: 'checkCircle' },
     { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
+  staff: [
+    { to: '/team', label: 'واتساب', icon: 'chat', end: true },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
+  ],
   admin: [
     { to: '/admin', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/admin/accounts', label: 'الحسابات', icon: 'users' },

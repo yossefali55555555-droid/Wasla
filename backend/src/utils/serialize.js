@@ -87,7 +87,8 @@ export function serializeOrder(order, viewer) {
   const isAdmin = viewer.role === 'admin';
   const isContractor = viewer.role === 'contractor';
   const isSupplier = viewer.role === 'supplier';
-  const supplierDetailsVisible = isAdmin || isSupplier || ['confirmed', 'completed'].includes(order.status);
+  const isStaff = viewer.role === 'staff';
+  const supplierDetailsVisible = isAdmin || isStaff || isSupplier || ['confirmed', 'completed'].includes(order.status);
 
   const contractor = order.contractor && order.contractor._id ? order.contractor : null;
   const supplier = order.supplier && order.supplier._id ? order.supplier : null;
@@ -123,6 +124,7 @@ export function serializeOrder(order, viewer) {
     deliveryAddress: order.deliveryAddress || '',
     originalTotal: order.originalTotal,
     status: order.status,
+    createdVia: order.createdVia || 'app',
     expectedDelivery: order.expectedDelivery || null,
     confirmedAt: order.confirmedAt || null,
     rejectedAt: order.rejectedAt || null,
@@ -161,7 +163,7 @@ export function serializeOrder(order, viewer) {
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     contractor: contractor
-      ? serializeUserSummary(contractor, { includeContact: isSupplier || isAdmin || isContractor })
+      ? serializeUserSummary(contractor, { includeContact: isSupplier || isAdmin || isStaff || isContractor })
       : { id: idOf(order.contractor) },
     supplier: supplier
       ? serializeUserSummary(supplier, {

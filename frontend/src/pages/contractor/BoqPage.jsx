@@ -15,6 +15,7 @@ import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils
 import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
 import Money from '../../components/common/Money.jsx';
 import { takeHandoff, linesFromCalc, inferKind } from '../../utils/quantityCalc.js';
+import WhatsappOrderButton from '../../components/common/WhatsappOrderButton.jsx';
 
 const DRAFT_KEY = (user) => `wasla-boq-${user.id}`;
 const CONF = {
@@ -547,6 +548,14 @@ export default function BoqPage() {
                     <button type="button" className="btn btn-outline" onClick={() => shareOnWhatsApp(p)} data-testid="boq-share">
                       <Icon name="send" size={18} /> ابعتها على واتساب
                     </button>
+                    {isContractor ? (
+                      <WhatsappOrderButton
+                        source="boq"
+                        className="btn btn-success"
+                        lines={p.lines.map((l) => ({ name: `${l.itemName} (${l.supplier.company || l.supplier.name})`, quantity: l.quantity, unit: l.unit, offerId: l.offerId }))}
+                        location={site?.location || null}
+                      />
+                    ) : null}
                     {isContractor ? (
                       <button type="button" className="btn btn-cta" onClick={() => toCart(p)} data-testid="boq-to-cart">
                         <Icon name="cart" size={18} /> حطها في السلة
