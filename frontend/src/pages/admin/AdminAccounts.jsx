@@ -11,6 +11,7 @@ import Icon from '../../components/common/Icon.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import SupplierRating from '../../components/offers/SupplierRating.jsx';
 import AddDriverModal from '../../components/admin/AddDriverModal.jsx';
+import AddSupplierModal from '../../components/admin/AddSupplierModal.jsx';
 
 function PendingAccountCard({ user, onDecide, busy }) {
   return (
@@ -116,6 +117,7 @@ export default function AdminAccounts() {
   const [busyId, setBusyId] = useState(null);
   const [resetFor, setResetFor] = useState(null); // { user, url, expiresAt }
   const [addDriver, setAddDriver] = useState(false);
+  const [addSupplier, setAddSupplier] = useState(false);
 
   const makeResetLink = async (user) => {
     setBusyId(user.id);
@@ -221,6 +223,14 @@ export default function AdminAccounts() {
             <p className="small muted mb-0">السواقين بيشوفوا الطلبات بعد ما المورد يأكدها، وأول واحد يقبل بياخدها. والمورد أو الأدمن يقدروا يبعتوا الطلب لسواق بعينه.</p>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddDriver(true)} data-testid="add-driver">
               <Icon name="plus" size={16} /> ضيف سواق
+            </button>
+          </div>
+        ) : null}
+        {roleFilter === 'supplier' ? (
+          <div className="row-between wrap gap-2 mb-3">
+            <p className="small muted mb-0">مورد اتكلمت معاه في التليفون أو قابلته؟ اعمله حساب مفعّل وابعتله لينك يختار منه كلمة السر.</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddSupplier(true)} data-testid="add-supplier">
+              <Icon name="plus" size={16} /> ضيف مورد
             </button>
           </div>
         ) : null}
@@ -349,6 +359,7 @@ export default function AdminAccounts() {
         ) : null}
       </section>
       <AddDriverModal open={addDriver} onClose={() => setAddDriver(false)} onCreated={() => all.reload()} />
+      <AddSupplierModal open={addSupplier} onClose={() => setAddSupplier(false)} onCreated={() => all.reload()} />
       {resetFor ? (
         <Modal
           open

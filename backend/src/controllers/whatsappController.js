@@ -265,6 +265,25 @@ export async function createStaff(req, res) {
   res.status(201).json({ user: user.toPublicJSON(), setPasswordUrl: link.url, expiresAt: link.expiresAt });
 }
 
+/** Admin adds a supplier met by phone or in person: active at once, password by link. */
+export async function createSupplier(req, res) {
+  const { name, company, phone, email, address } = req.body;
+  if (await User.exists({ email })) throw badRequest('الإيميل ده متسجل قبل كده.', { fields: { email: 'الإيميل ده متسجل قبل كده.' } });
+  const user = await User.create({
+    role: 'supplier',
+    name,
+    company: company || '',
+    phone,
+    email,
+    address: address || '',
+    status: 'approved',
+    statusChangedAt: new Date(),
+    passwordHash: await bcrypt.hash(crypto.randomBytes(24).toString('base64url'), BCRYPT_ROUNDS)
+  });
+  const link = await createResetLink(user._id, 'admin', ADMIN_LINK_TTL_MS);
+  res.status(201).json({ user: user.toPublicJSON(), setPasswordUrl: link.url, expiresAt: link.expiresAt });
+}
+
 export async function listStaff(req, res) {
   const staff = await User.find({ role: 'staff' }).select('name phone email status createdAt').sort({ createdAt: -1 }).lean();
   const counts = await Order.aggregate([

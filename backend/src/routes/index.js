@@ -28,6 +28,7 @@ import {
   staffSchema,
   waContractorSchema,
   waOrdersSchema,
+  adminSupplierSchema,
   registerSchema,
   loginSchema,
   profileSchema,
@@ -99,6 +100,7 @@ router.get('/assist/orders', ...team, h(whatsapp.listWhatsappOrders));
 router.post('/assist/orders', ...team, sensitiveLimiter, validate(waOrdersSchema), h(whatsapp.createWhatsappOrders));
 router.put('/admin/settings/whatsapp', ...adminOnly, validate(whatsappNumberSchema), h(whatsapp.setWhatsappNumber));
 router.get('/admin/staff', ...adminOnly, h(whatsapp.listStaff));
+router.post('/admin/suppliers', ...adminOnly, sensitiveLimiter, validate(adminSupplierSchema), h(whatsapp.createSupplier));
 router.post('/admin/staff', ...adminOnly, sensitiveLimiter, validate(staffSchema), h(whatsapp.createStaff));
 router.post('/push/subscribe', ...approved, sensitiveLimiter, validate(pushSubscribeSchema), h(push.subscribe));
 router.post('/push/unsubscribe', requireAuth, validate(pushUnsubscribeSchema), h(push.unsubscribe));

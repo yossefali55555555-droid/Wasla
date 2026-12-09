@@ -501,3 +501,11 @@ export const waOrdersSchema = z
       seen.add(item.offerId);
     });
   });
+
+export const adminSupplierSchema = z.object({
+  name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
+  company: optionalText(150, 'اسم الشركة طويل زيادة.'),
+  phone,
+  email,
+  address: optionalText(300, 'العنوان طويل زيادة.')
+});
