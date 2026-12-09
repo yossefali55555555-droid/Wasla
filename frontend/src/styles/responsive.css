@@ -215,3 +215,10 @@ h1, h2, h3, p, dd, li, .alert { overflow-wrap: break-word; }
 .kv div { flex-wrap: wrap; column-gap: .75rem; }
 .kv dd { margin-inline-start: auto; }
 .chat-msg__time { font-size: 12px; }
+
+/* Prices page: on phones the order button spans the card, without a column label. */
+@media (max-width: 820px) {
+  .table td.prices-order { width: auto; padding-top: .5rem; }
+  .table td.prices-order::before { content: none; }
+  .table td.prices-order .btn { display: flex; width: 100%; justify-content: center; min-height: var(--touch-min); }
+}

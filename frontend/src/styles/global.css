@@ -2395,3 +2395,4 @@ td.ltr, th.ltr { display: table-cell; }
 
 /* Long role menus (admin): icons off on narrower desktops so labels fit */
 @media (min-width: 1024px) and (max-width: 1365px) { .main-nav a .icon, .main-nav a svg { display: none; } }
+.prices-order { width: 1%; white-space: nowrap; text-align: end; }

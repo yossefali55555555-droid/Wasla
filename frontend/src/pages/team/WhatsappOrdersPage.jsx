@@ -80,7 +80,7 @@ export default function WhatsappOrdersPage() {
       setPlaced(null);
       setLines(
         d.lines.length
-          ? d.lines.map((l) => newLine({ name: l.name, quantity: String(l.quantity), unit: l.unit, itemId: l.masterItem?.id || '', wantedOfferId: l.offerId || '', confidence: l.confidence }))
+          ? d.lines.map((l) => newLine({ name: l.name, said: l.quantity > 0 ? `${formatQty(l.quantity)} ${l.unit}` : '', quantity: l.quantity > 0 ? String(l.quantity) : '', unit: l.unit, itemId: l.masterItem?.id || '', wantedOfferId: l.offerId || '', confidence: l.confidence }))
           : [newLine()]
       );
       setContractor(d.contractor);
@@ -445,12 +445,7 @@ function LineRow({ line, catalog, location, error, onChange, onRemove }) {
           {line.name ? (
             <>
               <span className="xsmall muted">المقاول كاتب</span> <strong>{line.name}</strong>
-              {line.quantity ? (
-                <span className="muted small">
-                  {' '}
-                  ({line.quantity} {line.unit})
-                </span>
-              ) : null}
+              <span className="muted small"> ({line.said || 'من غير كمية، اسأله'})</span>
             </>
           ) : (
             <span className="muted small">بند جديد</span>

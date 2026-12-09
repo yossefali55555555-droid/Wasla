@@ -37,6 +37,8 @@ export default function PublicPrices() {
   const updated = data
     ? new Date(data.updatedAt).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
     : '';
+  // Ordering and sharing only make sense once there are prices to show.
+  const hasPrices = Boolean(data?.categories?.length);
   const shareUrl = `${window.location.origin}/prices`;
   const shareText = `أسعار الحديد والأسمنت ومواد البناء النهارده من موردين وصلة:\n${shareUrl}`;
 
@@ -51,13 +53,15 @@ export default function PublicPrices() {
           </p>
         </div>
         <div className="btn-group">
-          <WhatsappOrderButton source="prices" intro="السلام عليكم، شفت أسعار اليوم على وصلة وعايز أطلب:" />
+          {hasPrices ? <WhatsappOrderButton source="prices" intro="السلام عليكم، شفت أسعار اليوم على وصلة وعايز أطلب:" /> : null}
           <Link to="/calculator" className="btn btn-outline">
             <Icon name="clipboard" size={18} /> احسب كمياتك
           </Link>
-          <a className="btn btn-outline" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
-            <Icon name="send" size={18} /> ابعتها على واتساب
-          </a>
+          {hasPrices ? (
+            <a className="btn btn-outline" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer">
+              <Icon name="share" size={18} /> شارك الأسعار
+            </a>
+          ) : null}
         </div>
       </header>
 
@@ -90,6 +94,9 @@ export default function PublicPrices() {
                   <th>المتوسط</th>
                   <th>أعلى سعر</th>
                   <th>موردين</th>
+                  <th>
+                    <span className="sr-only">اطلب</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -103,6 +110,15 @@ export default function PublicPrices() {
                     <td className="nowrap"><Money value={i.avg} /></td>
                     <td className="nowrap muted"><Money value={i.max} /></td>
                     <td>{i.suppliers.toLocaleString('ar-EG')}</td>
+                    <td className="prices-order">
+                      <WhatsappOrderButton
+                        source="prices"
+                        label="اطلب"
+                        className="btn btn-success btn-sm"
+                        intro="السلام عليكم، شفت السعر على وصلة وعايز أطلب:"
+                        lines={[{ name: i.name, quantity: 0, unit: i.unit, masterItemId: i.id }]}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -456,7 +456,8 @@ export const waDraftSchema = z.object({
         offerId: objectId('العرض مش صحيح.').optional(),
         masterItemId: objectId('المنتج مش صحيح.').optional(),
         name: trimmed(1, 200, 'اسم المنتج مطلوب.', 'اسم المنتج طويل زيادة.'),
-        quantity,
+        // 0 = not said yet (ordered from the prices page); the team asks in the chat.
+        quantity: z.coerce.number({ invalid_type_error: 'الكمية لازم تكون رقم.' }).min(0).max(1000000).optional().default(0),
         unit: optionalText(40, 'الوحدة طويلة زيادة.')
       })
     )

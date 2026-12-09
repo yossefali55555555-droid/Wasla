@@ -41,11 +41,11 @@ export default function WhatsappOrderButton({ source = 'other', lines = [], loca
         code = await whatsappService.createDraft({
           source,
           lines: lines
-            .filter((l) => l.quantity > 0)
+            .filter((l) => l.name)
             .slice(0, 60)
             .map((l) => ({
               name: String(l.name).slice(0, 200),
-              quantity: l.quantity,
+              quantity: l.quantity > 0 ? l.quantity : 0,
               unit: l.unit || '',
               ...(l.offerId ? { offerId: l.offerId } : {}),
               ...(l.masterItemId ? { masterItemId: l.masterItemId } : {})
@@ -62,7 +62,8 @@ export default function WhatsappOrderButton({ source = 'other', lines = [], loca
     }
     const body = [
       intro,
-      ...lines.filter((l) => l.quantity > 0).map((l) => `- ${l.name}: ${formatQty(l.quantity)} ${l.unit || ''}`.trim()),
+      // A line without a quantity (ordered from the prices page) asks for one.
+      ...lines.filter((l) => l.name).map((l) => (l.quantity > 0 ? `- ${l.name}: ${formatQty(l.quantity)} ${l.unit || ''}`.trim() : `- ${l.name}، الكمية: ... ${l.unit || ''}`.trim())),
       location ? `موقع المشروع: ${mapsLink(location)}` : '',
       address ? `العنوان: ${address}` : '',
       code ? `كود الطلب: ${code}` : ''
