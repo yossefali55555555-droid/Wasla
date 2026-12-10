@@ -44,7 +44,7 @@ export default function InvoicePage() {
   const goods = final ? order.finalInvoice : order.originalTotal;
   // Transport as fixed on the order: separate from the goods, paid to the supplier.
   const t = order.transport;
-  const transportAmount = !t ? null : t.estimate !== null ? t.estimate : t.perKm ? null : t.fee;
+  const transportAmount = !t ? null : t.amount !== null ? t.amount : t.estimate !== null ? t.estimate : t.perKm ? null : t.fee;
   const filename = `wasla-${final ? 'invoice' : 'proforma'}-${invoiceNumber(order)}.pdf`;
   const title = `${final ? 'فاتورة' : 'فاتورة مبدئية'} ${invoiceNumber(order)} من وصلة`;
   const shareSupported = canShareFiles();

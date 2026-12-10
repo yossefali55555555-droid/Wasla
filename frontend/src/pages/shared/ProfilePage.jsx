@@ -163,9 +163,9 @@ export default function ProfilePage() {
 
             <h2 className="mb-0" id="delivery">النقل وميعاد التسليم</h2>
             <p className="small muted mb-0">
-              المقاول بيشوفهم جنب كل عرض قبل ما يطلب. النقل بيتحسب منفصل عن سعر البضاعة، وبيتثبت على الطلب لحظة إرساله.
+              ده التقدير اللي المقاول بيشوفه جنب كل عرض قبل ما يطلب. السعر النهائي للنقل بتكتبه انت وانت بتأكد كل طلبية، ولو طلع أعلى من التقدير المقاول يقدر يلغي قبل الاستلام. النقل منفصل عن فاتورة البضاعة.
             </p>
-            {!user.delivery ? <div className="alert alert-warning small">لسه ما حددتش النقل. العروض بتاعتك بتظهر بـ «النقل بيتحدد مع المورد».</div> : null}
+            {!user.delivery ? <div className="alert alert-warning small">لسه ما حددتش النقل. العروض بتاعتك بتظهر من غير تقدير للنقل، وأي سعر نقل هتحطه وقت التأكيد هيدّي المقاول حق الإلغاء.</div> : null}
             <div className="form-grid three">
               <div className="field">
                 <label htmlFor="p-dfee">النقل للطلب (ج.م)</label>

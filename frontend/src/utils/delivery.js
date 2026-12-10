@@ -14,7 +14,7 @@ export function leadTimeText(days) {
  * Returns { lead, transport, known } short phrases.
  */
 export function deliveryTexts(delivery, estimate = null) {
-  if (!delivery) return { known: false, lead: '', transport: 'النقل بيتحدد مع المورد' };
+  if (!delivery) return { known: false, lead: '', transport: 'النقل بيحدده المورد مع تأكيد الطلب' };
   const lead = `يوصل ${leadTimeText(delivery.days)} من التأكيد`;
   let transport;
   if (!delivery.fee && !delivery.perKm) transport = 'النقل مجاني';

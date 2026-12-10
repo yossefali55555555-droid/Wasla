@@ -129,15 +129,19 @@ export function serializeOrder(order, viewer) {
     deliveryLocation: fromPoint(order.deliveryLocation),
     deliveryAddress: order.deliveryAddress || '',
     transport:
-      order.transport && order.transport.set
+      order.transport && (order.transport.set || typeof order.transport.amount === 'number')
         ? {
+            quoted: Boolean(order.transport.set),
             fee: order.transport.fee || 0,
             perKm: order.transport.perKm || 0,
             days: order.transport.days ?? null,
             distanceKm: order.transport.distanceKm ?? null,
-            estimate: order.transport.estimate ?? null
+            estimate: order.transport.estimate ?? null,
+            amount: order.transport.amount ?? null,
+            raised: Boolean(order.transport.raised)
           }
         : null,
+    canCancelForTransport: order.status === 'confirmed' && Boolean(order.transport?.raised) && !order.deliveredAt,
     originalTotal: order.originalTotal,
     status: order.status,
     createdVia: order.createdVia || 'app',

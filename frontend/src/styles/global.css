@@ -2470,3 +2470,4 @@ td.ltr, th.ltr { display: table-cell; }
 .calc-package__cost { display: grid; gap: .1rem; margin-top: .2rem; padding-top: .4rem; border-top: 1px solid var(--color-border); font-size: var(--fs-sm); font-weight: 700; color: var(--color-success); }
 .inv-note-row { font-size: 12px; color: #5b6675; }
 .inv-small-inline { font-size: 12px; color: #5b6675; }
+.transport-raised { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }

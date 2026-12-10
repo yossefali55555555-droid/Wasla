@@ -4,7 +4,7 @@ export const orderService = {
   list: (status) => api.get('/orders', { status }).then((d) => d.orders),
   get: (id) => api.get(`/orders/${id}`).then((d) => d.order),
   create: (payload) => api.post('/orders', payload).then((d) => d.order),
-  confirm: (id, expectedDelivery) => api.post(`/orders/${id}/confirm`, { expectedDelivery }).then((d) => d.order),
+  confirm: (id, expectedDelivery, transportFee) => api.post(`/orders/${id}/confirm`, { expectedDelivery, transportFee }).then((d) => d.order),
   reject: (id, reason) => api.post(`/orders/${id}/reject`, { reason }).then((d) => d.order),
   /** formData: driverName, deliveredQuantity, deliveryNote, signature (PNG blob), photo (optional) */
   deliver: (id, formData) => api.upload(`/orders/${id}/deliver`, formData).then((d) => d.order),

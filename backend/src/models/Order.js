@@ -70,7 +70,13 @@ const orderSchema = new mongoose.Schema(
       perKm: { type: Number, min: 0 },
       distanceKm: { type: Number, min: 0 },
       estimate: { type: Number, min: 0 },
-      days: { type: Number, min: 0 }
+      days: { type: Number, min: 0 },
+      // The supplier's price for this order's transport, set when confirming.
+      amount: { type: Number, min: 0 },
+      setAt: { type: Date },
+      // Higher than what the contractor saw before ordering (or he saw no
+      // number): he may cancel until the goods are received.
+      raised: { type: Boolean }
     },
 
     // Original total = Σ unitPrice × ordered quantity (computed on the server at creation).

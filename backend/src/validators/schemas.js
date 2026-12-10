@@ -288,7 +288,12 @@ export const orderConfirmSchema = z.object({
     .refine((value) => !Number.isNaN(Date.parse(value)), 'ميعاد التسليم مش صحيح.')
     .transform((value) => new Date(value))
     .refine((date) => date.getTime() > Date.now() - 10 * 60 * 1000, 'ميعاد التسليم لازم يكون في المستقبل.')
-    .refine((date) => date.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'ميعاد التسليم بعيد أوي.')
+    .refine((date) => date.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'ميعاد التسليم بعيد أوي.'),
+  transportFee: z.coerce
+    .number({ required_error: 'اكتب سعر النقل للطلبية دي (٠ لو مجاني).', invalid_type_error: 'اكتب سعر النقل للطلبية دي (٠ لو مجاني).' })
+    .min(0, 'سعر النقل مينفعش يكون بالسالب.')
+    .max(1000000, 'سعر النقل كبير زيادة.')
+    .transform((v) => Math.round(v * 100) / 100)
 });
 
 export const orderRescheduleSchema = z.object({

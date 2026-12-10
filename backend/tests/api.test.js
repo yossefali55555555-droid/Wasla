@@ -326,17 +326,24 @@ test('only pending → confirmed is allowed and payment info appears after confi
   assert.equal(res.status, 409);
 
   res = await ctx.supplier2.post(`/api/orders/${ctx.orderId}/confirm`, {
-    expectedDelivery: new Date(Date.now() + 86400000).toISOString()
+    expectedDelivery: new Date(Date.now() + 86400000).toISOString(),
+    transportFee: 0
   });
   assert.equal(res.status, 403, 'another supplier cannot confirm');
 
-  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: '2001-01-01T10:00:00Z' });
+  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: '2001-01-01T10:00:00Z', transportFee: 0 });
   assert.equal(res.status, 400, 'past dates rejected');
 
   const expected = new Date(Date.now() + 2 * 86400000);
   res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: expected.toISOString() });
+  assert.equal(res.status, 400, 'transport price is required when confirming');
+  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: expected.toISOString(), transportFee: 0 });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.order.status, 'confirmed');
+  assert.equal(res.body.order.transport.amount, 0);
+  assert.equal(res.body.order.canCancelForTransport, false, 'free transport: no late cancel');
+  res = await ctx.contractor.post(`/api/orders/${ctx.orderId}/cancel`, {});
+  assert.equal(res.status, 409, 'confirmed order with fair transport cannot be cancelled');
 
   res = await ctx.contractor.get(`/api/orders/${ctx.orderId}`);
   const order = res.body.order;
@@ -646,7 +653,7 @@ test('cart: one order with several lines from one supplier, delivered per line',
   // Later price change does not touch the lines
   await models.Offer.updateOne({ _id: secondOffer }, { $set: { price: 1 } });
 
-  res = await ctx.supplier.post(`/api/orders/${cartOrderId}/confirm`, { expectedDelivery: new Date(Date.now() + 60000).toISOString() });
+  res = await ctx.supplier.post(`/api/orders/${cartOrderId}/confirm`, { expectedDelivery: new Date(Date.now() + 60000).toISOString(), transportFee: 0 });
   assert.equal(res.status, 200);
   res = await ctx.supplier.get(`/api/orders/${cartOrderId}`);
   const pin = res.body.order.deliveryPin;
@@ -1167,7 +1174,7 @@ test('drivers: confirmed orders open to all drivers, first to accept takes it; s
   const newOrder = async () => {
     const r = await ctx.contractor.post('/api/orders', { offerId: ctx.offerId, quantity: 2, deliveryLocation: { lat: 30.06, lng: 31.24 } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
-    const c = await ctx.supplier2.post(`/api/orders/${r.body.order.id}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString() });
+    const c = await ctx.supplier2.post(`/api/orders/${r.body.order.id}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString(), transportFee: 0 });
     assert.equal(c.status, 200, JSON.stringify(c.body));
     return r.body.order.id;
   };
@@ -1396,4 +1403,22 @@ test('whatsapp ordering: number setting, drafts, staff accounts, orders entered 
   // Contractors cannot use the team endpoints
   res = await ctx.contractor.post('/api/assist/orders', { contractorId: ctx.contractorId, items: [{ offerId: offer._id.toString(), quantity: 1 }], deliveryLocation: { lat: 30, lng: 31 } });
   assert.equal(res.status, 403);
+});
+
+test('transport priced above the estimate lets the contractor cancel before delivery', async () => {
+  const base = { deliveryLocation: { lat: 30.06, lng: 31.24 }, deliveryAddress: 'التجمع' };
+  await models.User.updateOne({ _id: ctx.supplierId }, { $set: { delivery: { set: true, fee: 200, perKm: 0, days: 1 } } });
+  let res = await ctx.contractor.post('/api/orders', { ...base, offerId: ctx.offerId, quantity: 1 });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const id = res.body.order.id;
+  assert.equal(res.body.order.transport.estimate, 200, 'estimate fixed at ordering');
+  res = await ctx.supplier.post(`/api/orders/${id}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString(), transportFee: 450 });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.order.transport.amount, 450);
+  assert.equal(res.body.order.transport.raised, true);
+  res = await ctx.contractor.post(`/api/orders/${id}/cancel`, { reason: 'النقل غالي' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.order.status, 'rejected');
+  assert.ok(await models.Notification.findOne({ user: ctx.supplierId, link: `/orders/${id}`, message: /سعر النقل/ }), 'supplier told');
+  await models.User.updateOne({ _id: ctx.supplierId }, { $set: { 'delivery.set': false } });
 });

@@ -227,6 +227,11 @@ export async function confirmOrder(req, res) {
   if (order.status !== 'pending') throw conflict('الطلب ده اتأكد أو اترفض قبل كده.');
 
   const now = new Date();
+  // Transport is priced per order by the supplier. The contractor may cancel
+  // when it's above the estimate he saw before ordering (or he saw none).
+  const amount = req.body.transportFee;
+  const quoted = order.transport?.set && typeof order.transport.estimate === 'number' ? order.transport.estimate : null;
+  const raised = quoted === null ? amount > 0 : amount > quoted;
   // Atomic transition guards against double submissions.
   const updated = await Order.findOneAndUpdate(
     { _id: order._id, supplier: req.user._id, status: 'pending' },
@@ -236,7 +241,10 @@ export async function confirmOrder(req, res) {
         confirmedAt: now,
         expectedDelivery: req.body.expectedDelivery,
         deliveryPin: generateDeliveryPin(),
-        deliveryPinFailures: 0
+        deliveryPinFailures: 0,
+        'transport.amount': amount,
+        'transport.setAt': now,
+        'transport.raised': raised
       }
     },
     { new: true }
@@ -245,7 +253,9 @@ export async function confirmOrder(req, res) {
 
   await notifyUser(
     updated.contractor._id,
-    `${req.user.company || req.user.name} أكّد طلبك (${updated.itemName}). التسليم المتوقع: ${formatCairoDateTime(updated.expectedDelivery)}. بيانات الدفع ورقم المورد ظاهرين في تفاصيل الطلب. وقت الاستلام هتحتاج كود التسليم اللي مع السواق.`,
+    `${req.user.company || req.user.name} أكّد طلبك (${updated.itemName}). التسليم المتوقع: ${formatCairoDateTime(updated.expectedDelivery)}. النقل: ${amount ? formatEGP(amount) : 'مجاني'}${
+      raised ? (quoted === null ? '، ولو مش مناسبك تقدر تلغي الطلب قبل الاستلام' : ` (أعلى من ${formatEGP(quoted)} اللي كانت ظاهرة لك، فتقدر تلغي الطلب قبل الاستلام لو مش مناسبك)`) : ''
+    }. بيانات الدفع ورقم المورد ظاهرين في تفاصيل الطلب. وقت الاستلام هتحتاج كود التسليم اللي مع السواق.`,
     `/orders/${updated._id}`
   );
 
@@ -287,24 +297,41 @@ export async function reorderOptions(req, res) {
   res.json({ available, unavailable });
 }
 
-/** Contractor cancels their own order while it is still waiting for the supplier. */
+/**
+ * Contractor cancels their own order while it is still waiting for the
+ * supplier, or after confirmation when the supplier priced the transport above
+ * what the contractor saw before ordering (until the goods are received).
+ */
 export async function cancelOrder(req, res) {
   const order = await loadAuthorizedOrder(req, { populate: false });
   if (order.contractor.toString() !== req.user._id.toString()) throw forbidden('بس المقاول صاحب الطلب يقدر يلغيه.');
-  if (order.status !== 'pending') throw conflict('الطلب اتأكد خلاص ومينفعش يتلغى. كلّم المورد من رقمه في تفاصيل الطلب.');
+  const transportCase = order.status === 'confirmed' && order.transport?.raised === true && !order.deliveredAt;
+  if (order.status !== 'pending' && !transportCase) {
+    throw conflict('الطلب اتأكد خلاص ومينفعش يتلغى. كلّم المورد من رقمه في تفاصيل الطلب.');
+  }
 
+  const filter = transportCase
+    ? { _id: order._id, contractor: req.user._id, status: 'confirmed', 'transport.raised': true, deliveredAt: { $exists: false } }
+    : { _id: order._id, contractor: req.user._id, status: 'pending' };
+  const reason = req.body.reason || (transportCase ? 'سعر النقل أعلى من المتوقع.' : '');
   const updated = await Order.findOneAndUpdate(
-    { _id: order._id, contractor: req.user._id, status: 'pending' },
-    { $set: { status: 'rejected', rejectedAt: new Date(), cancelledBy: 'contractor', rejectionReason: req.body.reason || '' } },
+    filter,
+    { $set: { status: 'rejected', rejectedAt: new Date(), cancelledBy: 'contractor', rejectionReason: reason } },
     { new: true }
   ).populate(ORDER_POPULATE);
-  if (!updated) throw conflict('الطلب اتأكد خلاص ومينفعش يتلغى.');
+  if (!updated) throw conflict('الطلب اتغيّرت حالته ومينفعش يتلغى دلوقتي.');
 
   await notifyUser(
     updated.supplier._id,
-    `${req.user.company || req.user.name} لغى طلب ${updated.itemName} قبل ما تأكده${updated.rejectionReason ? `. السبب: ${updated.rejectionReason}` : ''}. مش محتاج تعمل حاجة.`,
+    transportCase
+      ? `${req.user.company || req.user.name} لغى طلب ${updated.itemName} بعد ما شاف سعر النقل${updated.rejectionReason ? `. السبب: ${updated.rejectionReason}` : ''}. ما تبعتش البضاعة.`
+      : `${req.user.company || req.user.name} لغى طلب ${updated.itemName} قبل ما تأكده${updated.rejectionReason ? `. السبب: ${updated.rejectionReason}` : ''}. مش محتاج تعمل حاجة.`,
     `/orders/${updated._id}`
   );
+  const driverId = updated.dispatch?.driver?._id || updated.dispatch?.driver;
+  if (transportCase && driverId) {
+    await notifyUser(driverId, `🚫 طلب ${updated.itemName} اتلغى من المقاول. ما تحمّلش البضاعة.`, `/driver/orders/${updated._id}`).catch(() => null);
+  }
   res.json({ order: serializeOrder(updated, req.user) });
 }
 

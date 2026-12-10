@@ -187,21 +187,42 @@ export default function OrderDetailsPage() {
         onClose={() => setCancelOpen(false)}
         onConfirm={cancelOrder}
       >
-        <p>المورد لسه ما أكدش الطلب، فتقدر تلغيه. هنبلّغ المورد إن الطلب اتلغى.</p>
+        <p>
+          {order.status === 'pending'
+            ? 'المورد لسه ما أكدش الطلب، فتقدر تلغيه. هنبلّغ المورد إن الطلب اتلغى.'
+            : 'المورد حط سعر نقل أعلى من اللي كان ظاهر لك، فتقدر تلغي الطلب قبل الاستلام. هنبلّغ المورد والسواق إن الطلب اتلغى.'}
+        </p>
         <div className="field mb-0">
           <label htmlFor="cancel-reason">السبب (اختياري، بيوصل للمورد)</label>
           <input id="cancel-reason" className="input" maxLength={300} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
         </div>
       </ConfirmDialog>
 
+      {isContractor && order.canCancelForTransport ? (
+        <div className="alert alert-warning mb-4 transport-raised" data-testid="transport-raised">
+          <span>
+            المورد حدد النقل للطلبية دي <strong>{order.transport.amount ? <Money value={order.transport.amount} /> : 'مجاني'}</strong>
+            {order.transport.quoted && order.transport.estimate !== null ? (
+              <>
+                ، وكان ظاهر لك قبل الطلب حوالي <Money value={order.transport.estimate} />
+              </>
+            ) : null}
+            . لو مش مناسبك تقدر تلغي الطلب قبل ما البضاعة تتسلم، أو تتفق معاه من الرسايل.
+          </span>
+          <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setCancelOpen(true)} data-testid="cancel-for-transport">
+            الغي الطلب
+          </button>
+        </div>
+      ) : null}
+
       {/* Supplier actions on a pending order */}
       {isSupplier && order.status === 'pending' ? (
         <div className="card mb-4">
           <h2>الطلب مستني ردّك</h2>
-          <p className="muted">أكّد الطلب وحدد ميعاد التسليم، أو ارفضه لو مش متاح.</p>
+          <p className="muted">أكّد الطلب وحدد ميعاد التسليم وسعر النقل، أو ارفضه لو مش متاح.</p>
           <div className="btn-group">
             <button type="button" className="btn btn-success" onClick={() => setModal('confirm')} data-testid="supplier-confirm">
-              <Icon name="check" size={18} /> أكّد وحدد الميعاد
+              <Icon name="check" size={18} /> أكّد وحدد الميعاد والنقل
             </button>
             <button type="button" className="btn btn-danger-outline" onClick={() => setModal('reject')}>
               ارفض الطلب
@@ -398,8 +419,14 @@ export default function OrderDetailsPage() {
               <div>
                 <dt>النقل (منفصل عن الفاتورة)</dt>
                 <dd data-testid="order-transport">
-                  {order.transport ? (
+                  {order.transport && order.transport.amount !== null ? (
                     <>
+                      {order.transport.amount ? <Money value={order.transport.amount} /> : 'مجاني'}
+                      <div className="muted small">حدده المورد وهو بيأكد الطلب</div>
+                    </>
+                  ) : order.transport ? (
+                    <>
+                      <span className="muted small">تقدير قبل التأكيد: </span>
                       {!order.transport.fee && !order.transport.perKm ? (
                         'مجاني'
                       ) : order.transport.estimate !== null ? (
@@ -415,7 +442,7 @@ export default function OrderDetailsPage() {
                       {order.transport.days !== null ? <div className="muted small">بيوصل عادةً {leadTimeText(order.transport.days)} من التأكيد</div> : null}
                     </>
                   ) : (
-                    <span className="muted">بيتحدد مع المورد</span>
+                    <span className="muted">المورد بيحدده وهو بيأكد الطلب</span>
                   )}
                 </dd>
               </div>
