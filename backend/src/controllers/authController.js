@@ -156,6 +156,7 @@ export async function updateProfile(req, res) {
     }
     user.paymentNumber = data.paymentNumber;
     user.accountNumber = data.accountNumber;
+    if (data.delivery) user.delivery = { set: true, fee: data.delivery.fee, perKm: data.delivery.perKm || 0, days: data.delivery.days };
   }
   if (user.role === 'driver') {
     if (data.vehicleType) user.set('vehicle.type', data.vehicleType);

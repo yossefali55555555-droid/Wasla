@@ -1,4 +1,8 @@
-import { Category, Offer, User } from '../models/index.js';
+import mongoose from 'mongoose';
+import { Category, Offer, User, MasterItem, CatalogImage, publicDelivery, transportEstimate } from '../models/index.js';
+import { publicRating } from '../services/supplierRating.js';
+import { haversineKm, fromPoint, roundKm } from '../utils/geo.js';
+import { notFound } from '../utils/AppError.js';
 
 /**
  * Public "today's prices": for each catalog product, the lowest, average and
@@ -50,7 +54,8 @@ export async function dailyPrices(req, res) {
       min: round(r.min),
       avg: round(r.avg),
       max: round(r.max),
-      suppliers: r.suppliers
+      suppliers: r.suppliers,
+      imageId: r.item.image ? String(r.item.image) : null
     });
   });
   // Steel and cement first: that's what people look up.
@@ -70,4 +75,102 @@ export async function inviteInfo(req, res) {
   if (!/^[A-Z0-9]{4,12}$/.test(code)) return res.json({ valid: false });
   const user = await User.findOne({ inviteCode: code, status: 'approved' }).select('name company role').lean();
   res.json(user ? { valid: true, name: user.company || user.name, role: user.role } : { valid: false });
+}
+
+/** Product photo, public. A replaced photo gets a new id, so cache it for good. */
+export async function catalogImage(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw notFound('الصورة مش موجودة.');
+  const img = await CatalogImage.findById(req.params.id).select('+data contentType').lean();
+  if (!img || !img.data) throw notFound('الصورة مش موجودة.');
+  const buffer = Buffer.isBuffer(img.data) ? img.data : Buffer.from(img.data.buffer || img.data);
+  res.set({
+    'Content-Type': img.contentType,
+    'Content-Length': String(buffer.length),
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(buffer);
+}
+
+/**
+ * Public catalog: every product with live offers, each offer without the
+ * supplier's name or contact (visitors only look; ordering needs an account).
+ * With ?lat&lng the distance and the transport estimate are filled in.
+ */
+let catalogCache = { at: 0, body: null };
+export async function publicCatalog(req, res) {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  const site = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+  if (!site && catalogCache.body && Date.now() - catalogCache.at < TTL_MS) {
+    res.set('Cache-Control', 'public, max-age=300');
+    return res.json(catalogCache.body);
+  }
+
+  const suppliers = await User.find({ role: 'supplier', status: 'approved', isDemo: { $ne: true } })
+    .select('location rating delivery')
+    .lean();
+  const supplierById = new Map(suppliers.map((s) => [String(s._id), s]));
+  const offers = await Offer.find({ status: 'approved', active: true, supplier: { $in: suppliers.map((s) => s._id) } })
+    .select('masterItem category classType material brand price unit supplier')
+    .lean();
+  const itemIds = [...new Set(offers.map((o) => String(o.masterItem)))];
+  const [items, categories] = await Promise.all([
+    MasterItem.find({ _id: { $in: itemIds } }).select('name defaultUnit category image').lean(),
+    Category.find().select('name icon').lean()
+  ]);
+  const itemById = new Map(items.map((i) => [String(i._id), i]));
+  const catById = new Map(categories.map((c) => [String(c._id), c]));
+
+  const groups = new Map();
+  const byItem = new Map();
+  offers.forEach((o) => {
+    const item = itemById.get(String(o.masterItem));
+    const sup = supplierById.get(String(o.supplier));
+    if (!item || !sup) return;
+    const from = fromPoint(sup.location);
+    const distanceKm = site && from ? roundKm(haversineKm(from, site)) : undefined;
+    const rating = publicRating(sup.rating);
+    const entry = {
+      id: String(o._id),
+      price: o.price,
+      unit: o.unit,
+      classType: o.classType,
+      material: o.material || '',
+      brand: o.brand || '',
+      rating: rating ? { score: rating.score ?? null, completedOrders: rating.completedOrders || 0 } : null,
+      delivery: publicDelivery(sup.delivery),
+      ...(distanceKm !== undefined ? { distanceKm } : {}),
+      transportEstimate: transportEstimate(sup.delivery, distanceKm)
+    };
+    const key = String(item._id);
+    if (!byItem.has(key)) {
+      const cat = catById.get(String(item.category));
+      const catKey = cat ? String(cat._id) : 'other';
+      if (!groups.has(catKey)) groups.set(catKey, { id: catKey, name: cat?.name || 'تاني', icon: cat?.icon || '', items: [] });
+      const row = { id: key, name: item.name, unit: item.defaultUnit, imageId: item.image ? String(item.image) : null, offers: [] };
+      groups.get(catKey).items.push(row);
+      byItem.set(key, row);
+    }
+    byItem.get(key).offers.push(entry);
+  });
+
+  const weight = (name) => (/حديد/.test(name) ? 0 : /بناء|اسمنت|أسمنت/.test(name) ? 1 : 2);
+  const list = [...groups.values()]
+    .map((g) => ({
+      ...g,
+      items: g.items
+        .map((i) => ({ ...i, offers: i.offers.sort((a, b) => a.price - b.price), brands: [...new Set(i.offers.map((o) => o.brand).filter(Boolean))] }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+    }))
+    .sort((a, b) => weight(a.name) - weight(b.name) || a.name.localeCompare(b.name, 'ar'));
+
+  const body = { updatedAt: new Date().toISOString(), located: Boolean(site), categories: list };
+  if (!site) {
+    catalogCache = { at: Date.now(), body };
+    res.set('Cache-Control', 'public, max-age=300');
+  } else {
+    res.set('Cache-Control', 'private, no-store');
+  }
+  res.json(body);
 }

@@ -36,6 +36,7 @@ export default function BrowseOffers() {
   const [myLocation, setMyLocation] = useState(null);
   const [nearestOpen, setNearestOpen] = useState(false);
   const [orderOffer, setOrderOffer] = useState(null);
+  const [brand, setBrand] = useState('');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -107,6 +108,8 @@ export default function BrowseOffers() {
   };
 
   const locationActive = Boolean(result?.locationActive);
+  const brands = [...new Set((result?.offers || []).map((o) => o.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+  const shown = (result?.offers || []).filter((o) => !brand || o.brand === brand);
 
   return (
     <div className="container">
@@ -178,6 +181,19 @@ export default function BrowseOffers() {
               />
             </div>
           </div>
+          {brands.length ? (
+            <div className="field">
+              <label htmlFor="f-brand">الماركة</label>
+              <select id="f-brand" className="select" value={brand} onChange={(e) => setBrand(e.target.value)} data-testid="brand-select">
+                <option value="">كل الماركات</option>
+                {brands.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <div className="field">
             <label htmlFor="f-sort">الترتيب</label>
             <select id="f-sort" className="select" value={filters.sort} onChange={onSortChange} data-testid="sort-select">
@@ -190,7 +206,10 @@ export default function BrowseOffers() {
           </div>
         </div>
         <div className="row mt-3">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilters(INITIAL_FILTERS)}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+            setFilters(INITIAL_FILTERS);
+            setBrand('');
+          }}>
             امسح الفلاتر
           </button>
           {loading && result ? <Spinner small label="بنحدّث" /> : null}
@@ -211,16 +230,16 @@ export default function BrowseOffers() {
             <div className="section-title">
               <h2 id="offers-title">العروض</h2>
               <span className="muted small" data-testid="offers-count">
-                {result.offers.length} عرض
+                {shown.length} عرض
               </span>
             </div>
-            {result.offers.length === 0 ? (
+            {shown.length === 0 ? (
               <EmptyState icon="search" title="مفيش عروض مطابقة">
                 جرّب تشيل بعض الفلاتر أو تختار قسم تاني. العروض الجديدة بتظهر أول ما الإدارة توافق عليها.
               </EmptyState>
             ) : (
               <div className="offer-grid">
-                {result.offers.map((offer) => (
+                {shown.map((offer) => (
                   <OfferCard key={offer.id} offer={offer} onOrder={setOrderOffer} showDistance={locationActive} />
                 ))}
               </div>

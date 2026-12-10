@@ -19,7 +19,7 @@ const lineSchema = new mongoose.Schema(
 const waDraftSchema = new mongoose.Schema(
   {
     code: { type: String, required: true, unique: true },
-    source: { type: String, enum: ['cart', 'boq', 'calculator', 'prices', 'other'], default: 'other' },
+    source: { type: String, enum: ['cart', 'boq', 'boq-file', 'calculator', 'package', 'prices', 'catalog', 'other'], default: 'other' },
     lines: { type: [lineSchema], default: [] },
     contractor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     location: {

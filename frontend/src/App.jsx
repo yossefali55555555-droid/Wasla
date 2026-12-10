@@ -33,6 +33,8 @@ import AdminAccountDetails from './pages/admin/AdminAccountDetails.jsx';
 import DriverHome from './pages/driver/DriverHome.jsx';
 import WhatsappOrdersPage from './pages/team/WhatsappOrdersPage.jsx';
 import PublicPrices from './pages/PublicPrices.jsx';
+import PublicCatalog from './pages/PublicCatalog.jsx';
+import GuaranteePage from './pages/GuaranteePage.jsx';
 import QuantityCalculator from './pages/QuantityCalculator.jsx';
 import DriverOrderPage from './pages/driver/DriverOrderPage.jsx';
 import AdminOfferDetails from './pages/admin/AdminOfferDetails.jsx';
@@ -65,6 +67,8 @@ export default function App() {
                   <Route element={<AppLayout />}>
                     <Route index element={<Home />} />
                     <Route path="prices" element={<PublicPrices />} />
+                    <Route path="products" element={<PublicCatalog />} />
+                    <Route path="guarantee" element={<GuaranteePage />} />
                     <Route path="calculator" element={<QuantityCalculator />} />
 
                     <Route element={<GuestRoute />}>

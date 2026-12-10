@@ -6,6 +6,8 @@ import SupplierRating from './SupplierRating.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import Money from '../common/Money.jsx';
+import ProductThumb from '../common/ProductThumb.jsx';
+import DeliveryInfo from './DeliveryInfo.jsx';
 
 /** Approved offer as seen by a contractor while browsing. */
 export default function OfferCard({ offer, onOrder, showDistance }) {
@@ -23,11 +25,13 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
   return (
     <article className="card offer-card" data-testid="offer-card">
       <div className="offer-card__top">
-        <div style={{ minWidth: 0 }}>
+        <ProductThumb imageId={offer.imageId} name={offer.itemName} size={56} />
+        <div style={{ minWidth: 0, flex: 1 }}>
           <span className="offer-card__cat">
             {offer.categoryIcon} {offer.categoryName}
           </span>
           <h3 className="offer-card__title">{offer.itemName}</h3>
+          {offer.brand ? <span className="brand-tag">ماركة {offer.brand}</span> : null}
         </div>
         <span className="badge badge-class" title="فئة الجودة">
           فئة {offer.classType}
@@ -50,6 +54,7 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
           <SupplierRating rating={offer.supplier.rating} />
         </span>
         <span><Icon name="clipboard" size={16} /> الخامة: {offer.material}</span>
+        <DeliveryInfo delivery={offer.supplier.delivery} estimate={offer.transportEstimate} />
         {offer.supplier.address ? <span><Icon name="pin" size={16} /> {offer.supplier.address}</span> : null}
         {showDistance && typeof offer.distanceKm === 'number' ? (
           <span className="distance" data-testid="offer-distance">

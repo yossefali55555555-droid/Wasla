@@ -21,6 +21,7 @@ const orderItemSchema = new mongoose.Schema({
   unitPrice: { type: Number, required: true, min: 0 },
   classType: { type: String, enum: ['A', 'B', 'C'], required: true },
   material: { type: String, trim: true, default: '' },
+  brand: { type: String, trim: true, default: '' },
   categoryName: { type: String, trim: true, default: '' },
   quantity: { type: Number, required: true, min: 0.001 },
   lineTotal: { type: Number, required: true, min: 0 },
@@ -61,6 +62,16 @@ const orderSchema = new mongoose.Schema(
     note: { type: String, trim: true, maxlength: 500, default: '' },
     deliveryLocation: { type: pointSchema, required: true },
     deliveryAddress: { type: String, trim: true, maxlength: 300, default: '' },
+    // Transport as the supplier priced it when the order was placed. Paid to the
+    // supplier on top of the goods; never part of the goods invoice.
+    transport: {
+      set: { type: Boolean, default: false },
+      fee: { type: Number, min: 0 },
+      perKm: { type: Number, min: 0 },
+      distanceKm: { type: Number, min: 0 },
+      estimate: { type: Number, min: 0 },
+      days: { type: Number, min: 0 }
+    },
 
     // Original total = Σ unitPrice × ordered quantity (computed on the server at creation).
     originalTotal: { type: Number, required: true, min: 0 },

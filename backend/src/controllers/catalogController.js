@@ -31,7 +31,8 @@ export async function listMasterItems(req, res) {
       name: item.name,
       defaultUnit: item.defaultUnit,
       categoryId: item.category?._id?.toString() || '',
-      categoryName: item.category?.name || ''
+      categoryName: item.category?.name || '',
+      imageId: item.image ? item.image.toString() : null
     }))
   });
 }

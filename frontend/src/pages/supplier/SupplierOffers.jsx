@@ -22,7 +22,7 @@ const OFFER_FILTERS = [
 import { formatDateTime } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
 
-const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', unitConfirmed: false };
+const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', brand: '', unitConfirmed: false };
 
 /**
  * Supplier offer creation + management.
@@ -119,7 +119,8 @@ export default function SupplierOffers() {
         material: form.material.trim(),
         price,
         unitConfirmed: true,
-        description: form.description.trim()
+        description: form.description.trim(),
+        brand: form.brand.trim()
       });
       offers.setData((list) => [created, ...(list || [])]);
       setForm((prev) => ({ ...EMPTY_FORM, categoryId: prev.categoryId }));
@@ -176,6 +177,14 @@ export default function SupplierOffers() {
         </div>
       </div>
 
+      {!user.delivery ? (
+        <div className="alert alert-warning" data-testid="delivery-nudge">
+          <span>
+            حدد <strong>النقل وميعاد التسليم</strong> من البروفايل. المقاول بيشوفهم جنب كل عرض، والعروض اللي فيها النقل واضح بتتطلب أكتر.{' '}
+            <Link to="/profile#delivery">حددهم دلوقتي</Link>
+          </span>
+        </div>
+      ) : null}
       <OfferImport disabled={noLocation} onDone={offers.reload} />
 
       <div className="grid sidebar">
@@ -276,6 +285,12 @@ export default function SupplierOffers() {
                     placeholder="مثلًا: نحاس إيطالي، ضمان 5 سنين"
                   />
                   <FieldError message={errors.material} />
+                </div>
+
+                <div className="field span-2">
+                  <label htmlFor="offer-brand">الماركة (اختياري)</label>
+                  <input id="offer-brand" className="input" value={form.brand} onChange={set('brand')} maxLength={60} placeholder="مثلًا: عز، بشاي، السويدي" />
+                  <span className="field-hint">المقاول بيدوّر بالماركة. اكتبها زي ما الناس بتقولها.</span>
                 </div>
 
                 <div className="field">
@@ -389,7 +404,10 @@ export default function SupplierOffers() {
                       {offer.categoryIcon} {offer.categoryName}
                     </td>
                     <td>{offer.classType}</td>
-                    <td>{offer.material}</td>
+                    <td>
+                      {offer.material}
+                      <BrandCell offer={offer} onSaved={(brand) => offers.setData((list) => list.map((o) => (o.id === offer.id ? { ...o, brand } : o)))} />
+                    </td>
                     <td className="nowrap">
                       <Money value={offer.price} /> / {offer.unit}
                       {offer.pendingPrice ? (
@@ -551,5 +569,48 @@ function PriceModal({ offer, onClose, onSaved }) {
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** The offer's brand, editable in place (a label: no admin review). */
+function BrandCell({ offer, onSaved }) {
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(offer.brand || '');
+  const [busy, setBusy] = useState(false);
+  const save = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const brand = await offerService.setBrand(offer.id, value.trim());
+      onSaved(brand);
+      setEditing(false);
+      toast.success('اتحفظت الماركة.');
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!editing) {
+    return (
+      <div className="small">
+        {offer.brand ? <span className="brand-tag">{offer.brand}</span> : null}{' '}
+        <button type="button" className="link-btn" onClick={() => setEditing(true)}>
+          {offer.brand ? 'غيّر الماركة' : 'ضيف الماركة'}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form className="row mt-1" onSubmit={save} style={{ flexWrap: 'nowrap' }}>
+      <input className="input input-sm" value={value} onChange={(e) => setValue(e.target.value)} maxLength={60} aria-label={`ماركة ${offer.itemName}`} autoFocus />
+      <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+        حفظ
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
+        إلغاء
+      </button>
+    </form>
   );
 }

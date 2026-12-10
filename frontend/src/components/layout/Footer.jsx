@@ -12,7 +12,11 @@ export default function Footer() {
         </span>
         <p className="mb-0">وصلة — بنوصّل المقاول بالمورد، من المخزن للموقع.</p>
         <p className="mb-0">
+          <Link to="/products">المنتجات</Link>
+          <span aria-hidden="true"> | </span>
           <Link to="/prices">أسعار مواد البناء النهارده</Link>
+          <span aria-hidden="true"> | </span>
+          <Link to="/guarantee">ضمان وصلة</Link>
           <span aria-hidden="true"> | </span>
           <Link to="/calculator">حاسبة الكميات</Link>
         </p>

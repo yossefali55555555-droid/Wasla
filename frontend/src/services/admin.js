@@ -20,5 +20,11 @@ export const adminService = {
   createMasterItem: (payload) => api.post('/admin/master-items', payload).then((d) => d.item),
   updateMasterItem: (id, payload) => api.patch(`/admin/master-items/${id}`, payload),
   masterItemImpact: (id) => api.get(`/admin/master-items/${id}/impact`).then((d) => d.impact),
-  deleteMasterItem: (id) => api.delete(`/admin/master-items/${id}`)
+  deleteMasterItem: (id) => api.delete(`/admin/master-items/${id}`),
+  setItemImage: (id, file) => {
+    const form = new FormData();
+    form.append('image', file);
+    return api.upload(`/admin/master-items/${id}/image`, form).then((d) => d.imageId);
+  },
+  removeItemImage: (id) => api.delete(`/admin/master-items/${id}/image`).then(() => null)
 };

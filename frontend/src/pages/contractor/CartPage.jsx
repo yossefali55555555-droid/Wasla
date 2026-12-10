@@ -12,6 +12,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
 import { formatQty, previewTotal } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
+import ProductThumb from '../../components/common/ProductThumb.jsx';
+import DeliveryInfo from '../../components/offers/DeliveryInfo.jsx';
 import WhatsappOrderButton from '../../components/common/WhatsappOrderButton.jsx';
 
 const supplierLabel = (s) => s.company || s.name;
@@ -55,8 +57,10 @@ export default function CartPage() {
             <ul className="cart-lines">
               {g.lines.map((line) => (
                 <li className="cart-line" key={line.offerId} data-testid="cart-line">
-                  <div>
-                    <div className="cart-line__name">{line.itemName}</div>
+                  <div className="cart-line__main">
+                    <ProductThumb imageId={line.imageId} name={line.itemName} size={44} />
+                    <div>
+                    <div className="cart-line__name">{line.itemName}{line.brand ? <span className="brand-tag ms-1">{line.brand}</span> : null}</div>
                     <div className="muted small">
                       فئة {line.classType}
                       {line.material ? `، ${line.material}` : ''}، <Money value={line.price} /> / {line.unit}
@@ -77,6 +81,7 @@ export default function CartPage() {
                         <Icon name="trash" size={16} /> شيل
                       </button>
                     </div>
+                    </div>
                   </div>
                   <div className="cart-line__total"><Money value={previewTotal(line.price, line.quantity)} /></div>
                 </li>
@@ -84,8 +89,11 @@ export default function CartPage() {
             </ul>
 
             <div className="cart-total">
-              <span>الإجمالي التقريبي</span>
+              <span>إجمالي البضاعة التقريبي</span>
               <span className="money-final"><Money value={groupTotal(g.lines)} /></span>
+            </div>
+            <div className="cart-transport small">
+              <DeliveryInfo delivery={g.supplier.delivery} />
             </div>
             <p className="xsmall muted">السعر بيتثبت على الطلب لحظة الإرسال من عرض المورد الحالي.</p>
             <button type="button" className="btn btn-cta btn-lg" onClick={() => setCheckout(g.supplier.id)} data-testid="cart-checkout">
@@ -178,7 +186,8 @@ function CheckoutModal({ group, onClose }) {
         <div className="alert alert-info">
           <span>
             {group.lines.map((l) => `${formatQty(l.quantity)} ${l.unit} ${l.itemName}`).join('، ')}. الإجمالي التقريبي{' '}
-            <strong><Money value={groupTotal(group.lines)} /></strong>.
+            <strong><Money value={groupTotal(group.lines)} /></strong>، والنقل منفصل:{' '}
+            <DeliveryInfo compact delivery={group.supplier.delivery} />
           </span>
         </div>
 

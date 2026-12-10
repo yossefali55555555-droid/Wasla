@@ -2,6 +2,7 @@ import { serializeDispatch } from '../services/dispatchService.js';
 import { publicRating } from '../services/supplierRating.js';
 import { orderLines } from '../services/orderItems.js';
 import { fromPoint } from './geo.js';
+import { publicDelivery, transportEstimate } from '../models/User.js';
 
 const idOf = (value) => {
   if (!value) return null;
@@ -37,6 +38,7 @@ export function serializeOffer(offer, extra = {}) {
     id: offer._id.toString(),
     masterItemId: masterItem ? masterItem._id.toString() : idOf(offer.masterItem),
     itemName: masterItem ? masterItem.name : '',
+    imageId: masterItem && masterItem.image ? masterItem.image.toString() : null,
     categoryId: category ? category._id.toString() : idOf(offer.category),
     categoryName: category ? category.name : '',
     categoryIcon: category ? category.icon : '',
@@ -45,6 +47,7 @@ export function serializeOffer(offer, extra = {}) {
     price: offer.price,
     unit: offer.unit,
     description: offer.description || '',
+    brand: offer.brand || '',
     status: offer.status,
     pendingPrice:
       offer.pendingPrice && offer.pendingPrice.price
@@ -67,6 +70,7 @@ export function serializeOffer(offer, extra = {}) {
           address: supplier.address || '',
           rating: publicRating(supplier.rating),
           founder: Boolean(supplier.founder),
+          delivery: publicDelivery(supplier.delivery),
           phone: extra.includeSupplierPhone ? supplier.phone || '' : undefined,
           status: extra.includeSupplierStatus ? supplier.status : undefined
         }
@@ -74,6 +78,7 @@ export function serializeOffer(offer, extra = {}) {
     createdAt: offer.createdAt,
     reviewedAt: offer.reviewedAt || null,
     ...(extra.distanceKm !== undefined ? { distanceKm: extra.distanceKm } : {}),
+    transportEstimate: supplier ? transportEstimate(supplier.delivery, extra.distanceKm) : null,
     ...(extra.badges ? { badges: extra.badges } : {})
   };
 }
@@ -104,6 +109,7 @@ export function serializeOrder(order, viewer) {
       unitPrice: l.unitPrice,
       classType: l.classType,
       material: l.material || '',
+      brand: l.brand || '',
       categoryName: l.categoryName || '',
       quantity: l.quantity,
       lineTotal: l.lineTotal,
@@ -122,6 +128,16 @@ export function serializeOrder(order, viewer) {
     note: order.note || '',
     deliveryLocation: fromPoint(order.deliveryLocation),
     deliveryAddress: order.deliveryAddress || '',
+    transport:
+      order.transport && order.transport.set
+        ? {
+            fee: order.transport.fee || 0,
+            perKm: order.transport.perKm || 0,
+            days: order.transport.days ?? null,
+            distanceKm: order.transport.distanceKm ?? null,
+            estimate: order.transport.estimate ?? null
+          }
+        : null,
     originalTotal: order.originalTotal,
     status: order.status,
     createdVia: order.createdVia || 'app',

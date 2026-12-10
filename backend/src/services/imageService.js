@@ -123,3 +123,33 @@ export async function processSignature(file) {
     height: flattened.info.height
   };
 }
+
+/**
+ * Catalog product photo: real image check, EXIF rotation, max 900px, WebP,
+ * kept under 400 KB so a whole catalog page stays light on mobile data.
+ */
+export async function processCatalogImage(file) {
+  const detected = detectImageType(file.buffer);
+  if (!detected) throw new AppError(400, 'الملف مش صورة حقيقية.', 'INVALID_IMAGE');
+  if (detected !== file.mimetype) throw new AppError(400, 'نوع الصورة مش مطابق لمحتواها.', 'IMAGE_MIME_MISMATCH');
+  try {
+    const metadata = await sharp(file.buffer, SHARP_INPUT_OPTIONS).metadata();
+    if (!metadata.width || !metadata.height) throw new Error('no dimensions');
+  } catch {
+    throw new AppError(400, 'الصورة تالفة أو مش مدعومة.', 'INVALID_IMAGE');
+  }
+  let maxSide = 900;
+  let quality = 78;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const { data, info } = await sharp(file.buffer, SHARP_INPUT_OPTIONS)
+      .rotate()
+      .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .webp({ quality })
+      .toBuffer({ resolveWithObject: true });
+    if (data.length <= 400 * 1024) return { data, contentType: 'image/webp', size: data.length, width: info.width, height: info.height };
+    quality = Math.max(45, quality - 10);
+    maxSide = Math.round(maxSide * 0.85);
+  }
+  throw new AppError(400, 'الصورة كبيرة جدًا حتى بعد الضغط.', 'IMAGE_TOO_LARGE');
+}

@@ -27,6 +27,11 @@ export function apiUrl(path) {
   return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+/** Public product photo. */
+export function catalogImageUrl(id) {
+  return id ? apiUrl(`/public/images/${encodeURIComponent(id)}`) : '';
+}
+
 export function uploadUrl(id) {
   return id ? apiUrl(`/uploads/${encodeURIComponent(id)}`) : '';
 }

@@ -117,6 +117,20 @@ export const loginSchema = z.object({
   password: z.string({ required_error: 'كلمة السر مطلوبة.' }).min(1, 'كلمة السر مطلوبة.').max(128)
 });
 
+const money0 = (max, msg) =>
+  z.coerce
+    .number({ invalid_type_error: 'لازم يكون رقم.' })
+    .min(0, 'مينفعش يكون بالسالب.')
+    .max(max, msg)
+    .transform((v) => Math.round(v * 100) / 100);
+
+// Supplier transport terms: fixed per order + optional per km, and usual lead time.
+export const deliveryTermsSchema = z.object({
+  fee: money0(1000000, 'مبلغ النقل كبير زيادة.'),
+  perKm: money0(100000, 'سعر الكيلو كبير زيادة.').optional().default(0),
+  days: z.coerce.number({ invalid_type_error: 'اختار ميعاد التسليم.' }).int().min(0).max(30)
+});
+
 export const profileSchema = z.object({
   name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
   company: optionalText(150, 'اسم الشركة طويل زيادة.'),
@@ -128,7 +142,8 @@ export const profileSchema = z.object({
   emailNotifications: z.boolean().optional(),
   vehicleType: vehicleType.optional(),
   plate: optionalText(20, 'رقم العربية طويل زيادة.'),
-  capacityTons: capacityTons.optional().nullable()
+  capacityTons: capacityTons.optional().nullable(),
+  delivery: deliveryTermsSchema.optional()
 });
 
 export const forgotPasswordSchema = z.object({ email });
@@ -160,8 +175,12 @@ export const offerCreateSchema = z.object({
   material: trimmed(2, 200, 'اكتب الخامة / المواصفات.', 'المواصفات طويلة زيادة.'),
   price,
   unitConfirmed: z.literal(true, { errorMap: () => ({ message: 'لازم تأكد وحدة القياس.' }) }),
-  description: optionalText(1000, 'الوصف طويل زيادة.')
+  description: optionalText(1000, 'الوصف طويل زيادة.'),
+  brand: optionalText(60, 'اسم الماركة طويل زيادة.')
 });
+
+export const offerBrandSchema = z.object({ brand: optionalText(60, 'اسم الماركة طويل زيادة.') });
+
 
 export const offerPriceSchema = z.object({
   price,
@@ -223,6 +242,7 @@ export const browseQuerySchema = z.object({
   maxPrice: optionalNumberParam,
   lat: optionalNumberParam.refine((v) => v === undefined || (v >= -90 && v <= 90), 'خط العرض مش صحيح.'),
   lng: optionalNumberParam.refine((v) => v === undefined || (v >= -180 && v <= 180), 'خط الطول مش صحيح.'),
+  brand: z.string().trim().max(60).optional(),
   sort: z.enum(['price_asc', 'price_desc', 'newest', 'nearest', 'rating']).optional().default('price_asc')
 });
 
@@ -449,7 +469,7 @@ export const whatsappNumberSchema = z.object({
 });
 
 export const waDraftSchema = z.object({
-  source: z.enum(['cart', 'boq', 'calculator', 'prices', 'other']).optional().default('other'),
+  source: z.enum(['cart', 'boq', 'boq-file', 'calculator', 'package', 'prices', 'catalog', 'other']).optional().default('other'),
   lines: z
     .array(
       z.object({

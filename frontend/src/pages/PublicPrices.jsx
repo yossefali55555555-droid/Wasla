@@ -8,6 +8,7 @@ import { Loading, ErrorState, EmptyState } from '../components/common/Feedback.j
 import WhatsappOrderButton from '../components/common/WhatsappOrderButton.jsx';
 import Icon from '../components/common/Icon.jsx';
 import Money from '../components/common/Money.jsx';
+import ProductThumb from '../components/common/ProductThumb.jsx';
 
 const DESCRIPTION = 'أسعار الحديد والأسمنت ومواد البناء النهارده في مصر من موردين وصلة: أقل سعر والمتوسط وأعلى سعر لكل منتج.';
 
@@ -103,8 +104,13 @@ export default function PublicPrices() {
                 {c.items.map((i) => (
                   <tr key={i.id}>
                     <td className="bold">
-                      {i.name}
-                      <div className="xsmall muted">للـ{i.unit}</div>
+                      <div className="prices-item">
+                        <ProductThumb imageId={i.imageId} name={i.name} size={40} />
+                        <div>
+                          {i.name}
+                          <div className="xsmall muted">للـ{i.unit}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="nowrap text-success bold"><Money value={i.min} /></td>
                     <td className="nowrap"><Money value={i.avg} /></td>

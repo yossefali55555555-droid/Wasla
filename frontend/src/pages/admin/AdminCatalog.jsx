@@ -7,6 +7,8 @@ import { Loading, ErrorState, EmptyState, Spinner, FieldError } from '../../comp
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import Icon from '../../components/common/Icon.jsx';
+import ProductThumb from '../../components/common/ProductThumb.jsx';
+import { compressPhoto } from '../../utils/image.js';
 
 export default function AdminCatalog() {
   useDocumentTitle('إدارة الكتالوج');
@@ -294,6 +296,7 @@ export default function AdminCatalog() {
             <table className="table" data-testid="catalog-table">
               <thead>
                 <tr>
+                  <th>الصورة</th>
                   <th>المنتج</th>
                   <th>القسم</th>
                   <th>الوحدة</th>
@@ -304,6 +307,9 @@ export default function AdminCatalog() {
               <tbody>
                 {items.data.map((item) => (
                   <tr key={item.id}>
+                    <td>
+                      <ItemPhoto item={item} onChange={(imageId) => items.setData((list) => list.map((i) => (i.id === item.id ? { ...i, imageId } : i)))} />
+                    </td>
                     <td className="bold">{item.name}</td>
                     <td>
                       {item.categoryIcon} {item.categoryName}
@@ -417,6 +423,52 @@ export default function AdminCatalog() {
           </p>
         ) : null}
       </ConfirmDialog>
+    </div>
+  );
+}
+
+/** Product photo: tap to upload or replace (compressed in the browser first). */
+function ItemPhoto({ item, onChange }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const inputId = `item-photo-${item.id}`;
+  const pick = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      const small = await compressPhoto(file);
+      onChange(await adminService.setItemImage(item.id, small));
+      toast.success(`اتحطت صورة ${item.name}.`);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try {
+      onChange(await adminService.removeItemImage(item.id));
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="item-photo">
+      <label htmlFor={inputId} className="item-photo__pick" title={item.imageId ? 'غيّر الصورة' : 'ضيف صورة'}>
+        {busy ? <Spinner small /> : <ProductThumb imageId={item.imageId} name={item.name} size={48} />}
+        <span className="sr-only">{item.imageId ? `غيّر صورة ${item.name}` : `ضيف صورة لـ ${item.name}`}</span>
+        <input id={inputId} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={pick} disabled={busy} />
+      </label>
+      {item.imageId && !busy ? (
+        <button type="button" className="link-btn xsmall" onClick={remove}>
+          شيل
+        </button>
+      ) : null}
     </div>
   );
 }

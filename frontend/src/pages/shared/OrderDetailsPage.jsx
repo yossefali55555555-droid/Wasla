@@ -17,6 +17,7 @@ import SecureImage from '../../components/common/SecureImage.jsx';
 import { formatQty, formatDateLong, formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import Money from '../../components/common/Money.jsx';
+import { leadTimeText } from '../../utils/delivery.js';
 
 function backPathFor(role) {
   if (role === 'admin') return '/admin/orders';
@@ -336,7 +337,7 @@ export default function OrderDetailsPage() {
                           <strong>{l.itemName}</strong>
                           <div className="xsmall muted">
                             فئة {l.classType}
-                            {l.material ? `، ${l.material}` : ''}
+                            {l.material ? `، ${l.material}` : ''}{l.brand ? `، ماركة ${l.brand}` : ''}
                           </div>
                         </td>
                         <td className="num">
@@ -392,6 +393,30 @@ export default function OrderDetailsPage() {
                 <dt>الفاتورة النهائية</dt>
                 <dd data-testid="final-invoice">
                   {order.finalInvoice !== null ? <span className="money-final"><Money value={order.finalInvoice} /></span> : 'بتتحسب بعد الاستلام'}
+                </dd>
+              </div>
+              <div>
+                <dt>النقل (منفصل عن الفاتورة)</dt>
+                <dd data-testid="order-transport">
+                  {order.transport ? (
+                    <>
+                      {!order.transport.fee && !order.transport.perKm ? (
+                        'مجاني'
+                      ) : order.transport.estimate !== null ? (
+                        <>
+                          حوالي <Money value={order.transport.estimate} />
+                          {order.transport.perKm && order.transport.distanceKm !== null ? (
+                            <span className="muted small"> ({formatQty(order.transport.distanceKm)} كم)</span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <Money value={order.transport.fee} />
+                      )}
+                      {order.transport.days !== null ? <div className="muted small">بيوصل عادةً {leadTimeText(order.transport.days)} من التأكيد</div> : null}
+                    </>
+                  ) : (
+                    <span className="muted">بيتحدد مع المورد</span>
+                  )}
                 </dd>
               </div>
               {order.note ? (

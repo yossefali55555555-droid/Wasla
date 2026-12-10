@@ -15,7 +15,9 @@ import {
   suggestedWallArea,
   toBoqLines,
   saveHandoff,
-  priceFor
+  PACKAGES,
+  packageEstimate,
+  costRange
 } from '../utils/quantityCalc.js';
 
 const DESCRIPTION = 'احسب ببلاش كام طن حديد وكام طن أسمنت ورمل وزلط وطوب محتاجهم لدور أو عمارة، من المساحة وعدد الأدوار.';
@@ -90,19 +92,13 @@ export default function QuantityCalculator() {
       `\n${shareUrl}`
     : `احسب كميات الحديد والأسمنت لعمارتك على وصلة:\n${shareUrl}`;
 
-  const cost = useMemo(() => {
-    if (!result) return null;
-    const parts = [
-      [priceFor(prices, ['حديد تسليح'], 'طن'), result.steelT],
-      [priceFor(prices, ['أسمنت', 'اسمنت'], 'طن'), result.cementT]
-    ].filter(([p]) => p);
-    if (!parts.length) return null;
-    return {
-      min: parts.reduce((s, [p, q]) => s + p.min * q, 0),
-      max: parts.reduce((s, [p, q]) => s + p.max * q, 0),
-      what: parts.length === 2 ? 'الحديد والأسمنت' : priceFor(prices, ['حديد تسليح'], 'طن') ? 'الحديد' : 'الأسمنت'
-    };
-  }, [prices, result]);
+  const cost = useMemo(() => costRange(prices, result), [prices, result]);
+
+  const pickPackage = (pkg) => {
+    setWallTouched(false);
+    setForm((f) => ({ ...f, ...pkg.input, wallArea: '' }));
+    document.getElementById('calc-input-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const order = () => {
     saveHandoff(toBoqLines(result));
@@ -140,6 +136,36 @@ export default function QuantityCalculator() {
           <p className="muted mb-0">اكتب مساحة الدور وعدد الأدوار، واعرف تقريباً هتحتاج كام طن حديد وأسمنت ورمل وزلط وطوب.</p>
         </div>
       </header>
+
+      <section className="calc-packages" aria-labelledby="calc-pkg-title">
+        <h2 id="calc-pkg-title" className="h3 mb-0">باقات جاهزة</h2>
+        <p className="small muted mb-0">اختار أقرب باقة لشغلك، وعدّل المساحة والأدوار بعدها.</p>
+        <div className="calc-packages__list">
+          {PACKAGES.map((pkg) => {
+            const r = packageEstimate(pkg);
+            const c = costRange(prices, r);
+            const activePkg = form.area === pkg.input.area && form.floors === pkg.input.floors && form.walls === pkg.input.walls && !wallTouched;
+            return (
+              <button key={pkg.id} type="button" className={`calc-package${activePkg ? ' is-active' : ''}`} onClick={() => pickPackage(pkg)} aria-pressed={activePkg} data-testid={`pkg-${pkg.id}`}>
+                <strong>{pkg.name}</strong>
+                <span className="xsmall muted">{pkg.desc}</span>
+                {r ? (
+                  <span className="small">
+                    {formatQty(r.steelT)} طن حديد، {formatQty(r.cementBags)} شكارة أسمنت
+                    {r.bricks ? `، ${formatQty(Math.round(r.bricks / 1000))} ألف طوبة` : ''}
+                  </span>
+                ) : null}
+                {c ? (
+                  <span className="calc-package__cost">
+                    <span className="xsmall muted">{c.what} بأسعار النهارده</span>
+                    <span className="nowrap"><Money value={c.min} /> – <Money value={c.max} /></span>
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="calc-layout">
         <section className="card calc-form" aria-labelledby="calc-input-title">

@@ -3,7 +3,7 @@ import { asyncHandler as h } from '../utils/asyncHandler.js';
 import { requireAuth, requireApproved, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { publicLimiter, loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter, forgotLimiter } from '../middleware/rateLimit.js';
-import { parseDeliveryUpload, parseMessageUpload } from '../middleware/upload.js';
+import { parseDeliveryUpload, parseMessageUpload, parseCatalogImage } from '../middleware/upload.js';
 import * as auth from '../controllers/authController.js';
 import * as passwords from '../controllers/passwordController.js';
 import * as push from '../controllers/pushController.js';
@@ -32,6 +32,7 @@ import {
   registerSchema,
   loginSchema,
   profileSchema,
+  offerBrandSchema,
   offerCreateSchema,
   offerActiveSchema,
   browseQuerySchema,
@@ -88,6 +89,8 @@ router.post('/auth/reset-password', forgotLimiter, validate(resetPasswordSchema)
 router.get('/push/public-key', h(push.publicKey));
 // Public (no sign-in)
 router.get('/public/prices', publicLimiter, h(publicApi.dailyPrices));
+router.get('/public/catalog', publicLimiter, h(publicApi.publicCatalog));
+router.get('/public/images/:id', h(publicApi.catalogImage));
 router.get('/public/invite/:code', publicLimiter, h(publicApi.inviteInfo));
 router.get('/public/whatsapp', publicLimiter, h(whatsapp.publicWhatsapp));
 router.post('/public/wa-drafts', publicLimiter, validate(waDraftSchema), h(whatsapp.createDraft));
@@ -128,6 +131,7 @@ router.patch('/offers/:id/active', ...supplier, validate(offerActiveSchema), h(o
 router.post('/offers/import', ...supplier, sensitiveLimiter, validate(offerImportSchema), h(offers.importOffers));
 router.patch('/offers/prices', ...supplier, sensitiveLimiter, validate(bulkPriceSchema), h(offers.bulkPriceChange));
 router.patch('/offers/:id/price', ...supplier, sensitiveLimiter, validate(offerPriceSchema), h(offers.requestPriceChange));
+router.patch('/offers/:id/brand', ...supplier, validate(offerBrandSchema), h(offers.setOfferBrand));
 router.delete('/offers/:id/price', ...supplier, h(offers.cancelPriceChange));
 router.delete('/offers/:id', ...supplier, h(offers.deleteOffer));
 
@@ -201,5 +205,7 @@ router.post('/admin/master-items', ...adminOnly, sensitiveLimiter, validate(mast
 router.patch('/admin/master-items/:id', ...adminOnly, sensitiveLimiter, validate(masterItemUpdateSchema), h(admin.updateMasterItem));
 router.get('/admin/master-items/:id/impact', ...adminOnly, h(admin.masterItemImpact));
 router.delete('/admin/master-items/:id', ...adminOnly, sensitiveLimiter, h(admin.deleteMasterItem));
+router.post('/admin/master-items/:id/image', ...adminOnly, uploadLimiter, parseCatalogImage, h(admin.setMasterItemImage));
+router.delete('/admin/master-items/:id/image', ...adminOnly, sensitiveLimiter, h(admin.removeMasterItemImage));
 
 export default router;

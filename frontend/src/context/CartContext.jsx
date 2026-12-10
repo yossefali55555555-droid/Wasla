@@ -74,7 +74,9 @@ export function CartProvider({ children }) {
           classType: offer.classType,
           material: offer.material || '',
           categoryName: offer.categoryName || '',
-          supplier: { id: supplierId, name: offer.supplier.name, company: offer.supplier.company || '' },
+          brand: offer.brand || '',
+          imageId: offer.imageId || null,
+          supplier: { id: supplierId, name: offer.supplier.name, company: offer.supplier.company || '', delivery: offer.supplier.delivery || null },
           addedAt: Date.now()
         }
       ];

@@ -56,8 +56,8 @@ export default function Home() {
                   <Link to="/register" className="btn btn-cta btn-lg">
                     إنشاء حساب مجاني
                   </Link>
-                  <Link to="/login" className="btn btn-outline btn-lg">
-                    تسجيل الدخول
+                  <Link to="/products" className="btn btn-outline btn-lg">
+                    اتفرج على المنتجات والأسعار
                   </Link>
                 </>
               )}

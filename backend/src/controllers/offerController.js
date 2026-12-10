@@ -13,7 +13,7 @@ import { formatEGP } from '../utils/money.js';
  * the admin-maintained master catalog — a supplier can never type a product name.
  */
 export async function createOffer(req, res) {
-  const { categoryId, masterItemId, classType, material, price, description } = req.body;
+  const { categoryId, masterItemId, classType, material, price, description, brand } = req.body;
 
   const masterItem = await MasterItem.findById(masterItemId).populate('category', 'name');
   if (!masterItem) {
@@ -35,6 +35,7 @@ export async function createOffer(req, res) {
     price,
     unit: masterItem.defaultUnit,
     description,
+    brand: brand || '',
     status: 'pending',
     active: true
   });
@@ -44,15 +45,15 @@ export async function createOffer(req, res) {
     '/admin/offers'
   );
 
-  const populated = await Offer.findById(offer._id).populate('masterItem', 'name').populate('category', 'name icon').populate('supplier', 'name company address founder').lean();
+  const populated = await Offer.findById(offer._id).populate('masterItem', 'name image').populate('category', 'name icon').populate('supplier', 'name company address founder delivery').lean();
   res.status(201).json({ offer: serializeOffer(populated) });
 }
 
 export async function listMyOffers(req, res) {
   const offers = await Offer.find({ supplier: req.user._id })
-    .populate('masterItem', 'name')
+    .populate('masterItem', 'name image')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address rating founder')
+    .populate('supplier', 'name company address rating founder delivery')
     .sort({ createdAt: -1 })
     .lean();
   res.json({ offers: offers.map((offer) => serializeOffer(offer)) });
@@ -112,9 +113,9 @@ export async function requestPriceChange(req, res) {
   }
 
   const populated = await Offer.findById(offer._id)
-    .populate('masterItem', 'name')
+    .populate('masterItem', 'name image')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address rating founder')
+    .populate('supplier', 'name company address rating founder delivery')
     .lean();
   res.json({ offer: serializeOffer(populated) });
 }
@@ -127,7 +128,7 @@ export async function requestPriceChange(req, res) {
 export async function bulkPriceChange(req, res) {
   const { changes, note } = req.body;
   const ids = changes.map((c) => c.id);
-  const own = await Offer.find({ _id: { $in: ids }, supplier: req.user._id }).populate('masterItem', 'name');
+  const own = await Offer.find({ _id: { $in: ids }, supplier: req.user._id }).populate('masterItem', 'name image');
   const byId = new Map(own.map((o) => [o._id.toString(), o]));
   const now = new Date();
   const result = { requested: 0, updated: 0, unchanged: 0, skipped: [] };
@@ -174,9 +175,9 @@ export async function bulkPriceChange(req, res) {
   }
 
   const offers = await Offer.find({ supplier: req.user._id })
-    .populate('masterItem', 'name')
+    .populate('masterItem', 'name image')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address rating founder')
+    .populate('supplier', 'name company address rating founder delivery')
     .sort({ createdAt: -1 })
     .lean();
   res.json({ result, offers: offers.map((offer) => serializeOffer(offer)) });
@@ -348,6 +349,7 @@ export async function browseOffers(req, res) {
   if (q.category) filter.category = q.category;
   if (q.masterItem) filter.masterItem = q.masterItem;
   if (q.classType) filter.classType = q.classType;
+  if (q.brand) filter.brand = new RegExp(`^${q.brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
   if (q.minPrice !== undefined || q.maxPrice !== undefined) {
     filter.price = {};
     if (q.minPrice !== undefined) filter.price.$gte = q.minPrice;
@@ -355,9 +357,9 @@ export async function browseOffers(req, res) {
   }
 
   const rawOffers = await Offer.find(filter)
-    .populate('masterItem', 'name')
+    .populate('masterItem', 'name image')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address status rating founder')
+    .populate('supplier', 'name company address status rating founder delivery')
     .lean();
 
   let offers = rawOffers
@@ -390,6 +392,16 @@ export async function browseOffers(req, res) {
     locationActive: hasLocation && sort === 'nearest',
     sort
   });
+}
+
+/** Supplier sets or clears the brand on one of his offers (no review needed: it's a label). */
+export async function setOfferBrand(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw notFound('العرض مش موجود.');
+  const offer = await Offer.findOne({ _id: req.params.id, supplier: req.user._id });
+  if (!offer) throw notFound('العرض مش موجود.');
+  offer.brand = req.body.brand || '';
+  await offer.save();
+  res.json({ brand: offer.brand });
 }
 
 /** Supplier dashboard numbers. */

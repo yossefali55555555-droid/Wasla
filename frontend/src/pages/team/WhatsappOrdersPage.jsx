@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import MapPicker from '../../components/maps/MapPicker.jsx';
 import Icon from '../../components/common/Icon.jsx';
 import Money from '../../components/common/Money.jsx';
+import DeliveryInfo from '../../components/offers/DeliveryInfo.jsx';
 import { Spinner, FieldError, OrderStatus } from '../../components/common/Feedback.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -526,8 +527,10 @@ function LineRow({ line, catalog, location, error, onChange, onRemove }) {
                   <strong>{o.supplier.company || o.supplier.name}</strong>
                   <span className="xsmall muted">
                     فئة {o.classType}
+                    {o.brand ? `، ${o.brand}` : ''}
                     {o.distanceKm !== undefined ? `، ${formatKm(o.distanceKm)}` : ''}
                   </span>
+                  <DeliveryInfo compact delivery={o.supplier.delivery} estimate={o.transportEstimate} />
                 </span>
                 <span className="wa-offer__price">
                   <Money value={o.price} /> <span className="xsmall muted">/ {o.unit}</span>

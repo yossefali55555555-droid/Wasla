@@ -13,7 +13,7 @@ const INTRO = 'السلام عليكم 👋\nعايز أطلب مواد بناء
  * lines: [{ name, quantity, unit, offerId?, masterItemId?, priceRange?: {min,max} }]
  * Hidden when no WhatsApp number is set in the admin settings.
  */
-export default function WhatsappOrderButton({ source = 'other', lines = [], location = null, address = '', note = '', label = 'اطلب على واتساب', className = 'btn btn-success', intro = INTRO }) {
+export default function WhatsappOrderButton({ source = 'other', lines = [], location = null, address = '', note = '', label = 'اطلب على واتساب', className = 'btn btn-success', intro = INTRO, tail = '', alwaysCode = false }) {
   const toast = useToast();
   const [number, setNumber] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ export default function WhatsappOrderButton({ source = 'other', lines = [], loca
     setBusy(true);
     let code = '';
     try {
-      if (lines.length || location) {
+      if (lines.length || location || alwaysCode) {
         code = await whatsappService.createDraft({
           source,
           lines: lines
@@ -60,7 +60,7 @@ export default function WhatsappOrderButton({ source = 'other', lines = [], loca
     } finally {
       setBusy(false);
     }
-    const body = orderMessage({ intro, lines, location: location ? mapsLink(location) : '', address, note, code });
+    const body = orderMessage({ intro, lines, location: location ? mapsLink(location) : '', address, note, code, tail });
     const url = waLink(number, body);
     if (tab && !tab.closed) tab.location.href = url;
     else window.location.href = url;

@@ -247,3 +247,33 @@ export function priceFor(prices, keywords, unit) {
   if (!items.length) return null;
   return { min: Math.min(...items.map((i) => i.min)), max: Math.max(...items.map((i) => i.max)) };
 }
+
+/** Ready-made jobs people ask about most; each one is just calculator inputs. */
+export const PACKAGES = [
+  { id: 'roof100', name: 'باقة سقف', desc: 'سقف ١٠٠ م² بلاطات وكمرات، من غير مباني', input: { area: '100', floors: '1', system: 'beams', walls: false, wallThickness: '12' } },
+  { id: 'floor150', name: 'باقة دور كامل', desc: 'دور ١٥٠ م²: خرسانة ومباني طوب ١٢ سم', input: { area: '150', floors: '1', system: 'beams', walls: true, wallThickness: '12' } },
+  { id: 'villa', name: 'باقة بيت دورين', desc: 'دورين × ٢٠٠ م² بالمباني', input: { area: '200', floors: '2', system: 'beams', walls: true, wallThickness: '12' } },
+  { id: 'building', name: 'باقة عمارة', desc: '٥ أدوار × ٢٠٠ م² بالمباني', input: { area: '200', floors: '5', system: 'beams', walls: true, wallThickness: '12' } }
+];
+
+/** Estimate for a package (wall area suggested from the floor area). */
+export function packageEstimate(pkg) {
+  return estimate({ ...pkg.input, wallArea: String(suggestedWallArea(pkg.input.area, pkg.input.floors)) });
+}
+
+/** Steel + cement cost range at today's public prices, or null without prices. */
+export function costRange(prices, result) {
+  if (!result) return null;
+  const steel = priceFor(prices, ['حديد تسليح'], 'طن');
+  const cement = priceFor(prices, ['أسمنت', 'اسمنت'], 'طن');
+  const parts = [
+    [steel, result.steelT],
+    [cement, result.cementT]
+  ].filter(([p]) => p);
+  if (!parts.length) return null;
+  return {
+    min: parts.reduce((s, [p, q]) => s + p.min * q, 0),
+    max: parts.reduce((s, [p, q]) => s + p.max * q, 0),
+    what: parts.length === 2 ? 'الحديد والأسمنت' : steel ? 'الحديد' : 'الأسمنت'
+  };
+}

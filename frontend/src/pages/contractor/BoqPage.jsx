@@ -41,6 +41,7 @@ export default function BoqPage() {
   const [pasted, setPasted] = useState('');
   const [lines, setLines] = useState([]); // matched lines
   const [busy, setBusy] = useState('');
+  const [otherFile, setOtherFile] = useState('');
   const [siteId, setSiteId] = useState('');
   const [classType, setClassType] = useState('');
   const [result, setResult] = useState(null);
@@ -109,6 +110,11 @@ export default function BoqPage() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    // PDFs and photos can't be read here: the team reads them on WhatsApp.
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf' || file.type.startsWith('image/')) {
+      setOtherFile(file.name);
+      return;
+    }
     setBusy('match');
     try {
       const isCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
@@ -330,10 +336,30 @@ export default function BoqPage() {
               <Icon name="plusSquare" size={20} /> ٢. ارفع الملف
             </h2>
             <p className="muted">ارفع النموذج بعد ما تملاه. ولو عندك مقايسة جاهزة من مهندس بشكل تاني، ارفعها ووصلة هتطابق بنودها على الكتالوج وتسألك على اللي مش متأكدة منه.</p>
-            <input ref={fileRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={onFile} data-testid="boq-file" aria-label="ارفع ملف المقايسة" />
+            <input ref={fileRef} type="file" accept=".xlsx,.csv,.pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf" className="sr-only" onChange={onFile} data-testid="boq-file" aria-label="ارفع ملف المقايسة" />
             <button type="button" className="btn btn-cta btn-lg btn-block" onClick={() => fileRef.current?.click()} disabled={Boolean(busy)}>
               {busy === 'match' ? <Spinner small /> : <Icon name="plusSquare" size={20} />} ارفع ملف المقايسة
             </button>
+            <div className={`boq-other${otherFile ? ' boq-other--active' : ''}`} data-testid="boq-other">
+              {otherFile ? (
+                <p className="mb-0">
+                  الملف <strong>«{otherFile}»</strong> PDF أو صورة، وده فريق وصلة بيقراه بنفسه. ابعته على واتساب، وهنرجعلك بأسعار البنود من الموردين.
+                </p>
+              ) : (
+                <p className="mb-0 small">
+                  المقايسة عندك <strong>PDF أو صورة</strong>؟ ابعتها لفريق وصلة على واتساب، وهنطابق البنود ونرجعلك بالأسعار.
+                </p>
+              )}
+              <WhatsappOrderButton
+                source="boq-file"
+                alwaysCode
+                label="ابعت المقايسة على واتساب"
+                className={`btn btn-success ${otherFile ? '' : 'btn-sm'}`}
+                intro={'السلام عليكم 👋\nعندي مقايسة وعايز أسعارها من *وصلة*'}
+                tail={'📎 هبعتلكم ملف المقايسة (PDF أو صورة) في الرسالة الجاية.'}
+              />
+              {otherFile ? <span className="xsmall muted">بعد ما الشات يفتح، ابعت الرسالة، وبعدها دوس 📎 وابعت الملف.</span> : null}
+            </div>
           </section>
           <section className="card">
             <h2>

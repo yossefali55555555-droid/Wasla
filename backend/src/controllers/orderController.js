@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Offer, Order, OrderMessage, Upload, User } from '../models/index.js';
+import { Offer, Order, OrderMessage, Upload, User, publicDelivery } from '../models/index.js';
 import { unreadCounts } from './messageController.js';
 import { notifyUser, notifyAdmins } from '../services/notificationService.js';
 import { processDeliveryPhoto, processSignature } from '../services/imageService.js';
@@ -66,9 +66,9 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
 
   const ids = requested.map((r) => r.offerId);
   const offers = await Offer.find({ _id: { $in: ids } })
-    .populate('masterItem', 'name')
+    .populate('masterItem', 'name image')
     .populate('category', 'name')
-    .populate('supplier', 'name company status');
+    .populate('supplier', 'name company status delivery location');
   const byId = new Map(offers.map((o) => [o._id.toString(), o]));
 
   const lines = [];
@@ -100,6 +100,7 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
       unitPrice,
       classType: offer.classType,
       material: offer.material,
+      brand: offer.brand || '',
       categoryName: offer.category?.name || '',
       quantity,
       lineTotal: lineTotal(unitPrice, quantity)
@@ -115,6 +116,16 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
   }
 
   const originalTotal = roundMoney(lines.reduce((sum, l) => sum + l.lineTotal, 0));
+
+  // Transport is separate from the goods: snapshot the supplier's terms now.
+  const terms = publicDelivery(supplier.delivery);
+  let transport = { set: false };
+  if (terms) {
+    const from = fromPoint(supplier.location);
+    const distanceKm = from ? roundKm(haversineKm(from, deliveryLocation)) : undefined;
+    const estimate = terms.perKm && distanceKm === undefined ? undefined : roundMoney(terms.fee + (terms.perKm ? terms.perKm * distanceKm : 0));
+    transport = { set: true, fee: terms.fee, perKm: terms.perKm, days: terms.days, ...(distanceKm !== undefined ? { distanceKm } : {}), ...(estimate !== undefined ? { estimate } : {}) };
+  }
   const single = lines.length === 1 ? lines[0] : null;
   const order = await Order.create({
     items: lines,
@@ -133,6 +144,7 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
     note,
     deliveryLocation: toPoint(deliveryLocation),
     deliveryAddress,
+    transport,
     ...siteRef,
     originalTotal,
     status: 'pending',
@@ -257,9 +269,9 @@ export async function reorderOptions(req, res) {
   if (order.contractor.toString() !== req.user._id.toString()) throw forbidden('الطلب ده مش بتاعك.');
   const lines = orderLines(order);
   const offers = await Offer.find({ _id: { $in: lines.map((l) => l.offer) } })
-    .populate('masterItem', 'name')
+    .populate('masterItem', 'name image')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address status rating founder')
+    .populate('supplier', 'name company address status rating founder delivery')
     .lean();
   const byId = new Map(offers.map((o) => [o._id.toString(), o]));
   const available = [];

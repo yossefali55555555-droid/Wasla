@@ -72,3 +72,21 @@ export function parseMessageUpload(req, res, next) {
     next(error);
   });
 }
+
+const catalogField = parser.fields([{ name: 'image', maxCount: 1 }]);
+
+/** Admin: one product photo (multipart field "image"). */
+export function parseCatalogImage(req, res, next) {
+  if (!req.is('multipart/form-data')) {
+    return next(new AppError(400, 'لازم الصورة تتبعت كـ multipart/form-data.', 'INVALID_CONTENT_TYPE'));
+  }
+  catalogField(req, res, (error) => {
+    if (!error) return next();
+    if (error instanceof AppError) return next(error);
+    if (error instanceof multer.MulterError) {
+      const msg = error.code === 'LIMIT_FILE_SIZE' ? 'حجم الصورة كبير، الحد الأقصى 4 ميجا.' : 'صورة واحدة بس للمنتج.';
+      return next(new AppError(400, msg, error.code));
+    }
+    next(error);
+  });
+}

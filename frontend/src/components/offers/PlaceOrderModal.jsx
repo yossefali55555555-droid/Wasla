@@ -10,6 +10,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { previewTotal } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 import Money from '../common/Money.jsx';
+import DeliveryInfo from './DeliveryInfo.jsx';
 
 /** Contractor places an order: quantity, optional note, delivery location on a map. */
 export default function PlaceOrderModal({ offer, open, onClose, initialLocation }) {
@@ -101,6 +102,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
               <span className="muted small">الإجمالي التقريبي</span>
               <span className="money-final"><Money value={previewTotal(offer.price, quantity)} /></span>
             </div>
+            <span className="small"><DeliveryInfo compact delivery={offer.supplier?.delivery} estimate={offer.transportEstimate} /></span>
             <span className="xsmall muted">السعر بيتثبت على الطلب لحظة الإرسال، وأي تغيير بعد كده مش هيأثر عليه.</span>
           </div>
         </div>

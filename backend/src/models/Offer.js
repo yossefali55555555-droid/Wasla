@@ -14,6 +14,8 @@ const offerSchema = new mongoose.Schema(
     // Always copied from MasterItem.defaultUnit on the server, never typed by the supplier.
     unit: { type: String, required: true, trim: true, maxlength: 30 },
     description: { type: String, trim: true, maxlength: 1000, default: '' },
+    // Maker as contractors ask for it ("عز", "السويدي"). Optional.
+    brand: { type: String, trim: true, maxlength: 60, default: '' },
     status: { type: String, enum: OFFER_STATUSES, default: 'pending', index: true },
     active: { type: Boolean, default: true },
     reviewedAt: { type: Date },

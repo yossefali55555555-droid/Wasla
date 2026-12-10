@@ -49,6 +49,15 @@ const userSchema = new mongoose.Schema(
     // No default: documents without a location are skipped by the 2dsphere index.
     location: { type: pointSchema, default: undefined },
     address: { type: String, trim: true, maxlength: 300, default: '' },
+    // Suppliers only: transport is charged separately from the goods. A fixed
+    // amount per order plus an optional amount per km to the site, and how many
+    // days after confirmation it usually arrives (0 = same day).
+    delivery: {
+      set: { type: Boolean, default: false },
+      fee: { type: Number, min: 0, max: 1000000, default: 0 },
+      perKm: { type: Number, min: 0, max: 100000, default: 0 },
+      days: { type: Number, min: 0, max: 30, default: 1 }
+    },
     // Suppliers only: automatic rating from delivery records (services/supplierRating.js).
     rating: {
       score: { type: Number, min: 1, max: 5 },
@@ -137,6 +146,20 @@ userSchema.methods.ensureInviteCode = async function ensureInviteCode() {
   throw new Error('could not create an invite code');
 };
 
+/** A supplier's transport terms for display; null until he sets them. */
+export function publicDelivery(d) {
+  if (!d || !d.set) return null;
+  return { fee: d.fee || 0, perKm: d.perKm || 0, days: d.days ?? 1 };
+}
+
+/** Transport estimate for a site distanceKm away (null when unknown). */
+export function transportEstimate(d, distanceKm) {
+  const p = publicDelivery(d);
+  if (!p) return null;
+  if (p.perKm && typeof distanceKm !== 'number') return null;
+  return Math.round(p.fee + (p.perKm ? p.perKm * distanceKm : 0));
+}
+
 userSchema.methods.toPublicJSON = function toPublicJSON() {
   const location =
     this.location && Array.isArray(this.location.coordinates)
@@ -156,6 +179,7 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     emailNotifications: this.emailNotifications !== false,
     isDemo: Boolean(this.isDemo),
     founder: this.role === 'supplier' ? Boolean(this.founder) : undefined,
+    delivery: this.role === 'supplier' ? publicDelivery(this.delivery) : undefined,
     sites:
       this.role === 'contractor'
         ? (this.sites || []).map((site) => ({

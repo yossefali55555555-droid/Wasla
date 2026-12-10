@@ -6,7 +6,7 @@ const money = (n) => `${Math.round(n).toLocaleString('ar-EG')} ج`;
 const num = (i) => (i + 1).toLocaleString('ar-EG');
 
 /** The order a contractor sends to Wasla's number. */
-export function orderMessage({ intro, lines = [], location = '', address = '', note = '', code = '' }) {
+export function orderMessage({ intro, lines = [], location = '', address = '', note = '', code = '', tail = '' }) {
   const items = lines.filter((l) => l.name);
   const out = [intro, ''];
   if (items.length) {
@@ -25,6 +25,7 @@ export function orderMessage({ intro, lines = [], location = '', address = '', n
   if (address) out.push(`🏠 *العنوان:* ${address}`);
   if (note) out.push(`📝 *ملاحظة:* ${note}`);
   if (location || address || note) out.push('');
+  if (tail) out.push(tail, '');
   if (code) {
     out.push(`كود الطلب: \`\`\`${code}\`\`\``);
     out.push('_ابعت الرسالة زي ما هي، وفريق وصلة هيرد عليك بأحسن الأسعار._');
