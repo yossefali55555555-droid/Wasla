@@ -92,7 +92,10 @@ export async function elementToPdf(element) {
   const pageH = 297;
   const pxPerPage = Math.floor((canvas.width * pageH) / pageW);
 
-  for (let y = 0, page = 0; y < canvas.height; y += pxPerPage, page += 1) {
+  // A sheet sized exactly to A4 can come out a few pixels taller after
+  // rounding; don't start a new (blank) page for a sliver.
+  const sliver = Math.ceil(pxPerPage * 0.01);
+  for (let y = 0, page = 0; y < canvas.height && (page === 0 || canvas.height - y > sliver); y += pxPerPage, page += 1) {
     const sliceH = Math.min(pxPerPage, canvas.height - y);
     const slice = document.createElement('canvas');
     slice.width = canvas.width;
