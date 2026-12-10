@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import MapPicker from '../../components/maps/MapPicker.jsx';
 import Icon from '../../components/common/Icon.jsx';
 import Money from '../../components/common/Money.jsx';
@@ -10,6 +10,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogService } from '../../services/offers.js';
 import { whatsappService, waLink } from '../../services/whatsapp.js';
 import { formatQty, formatKm, formatDateTime, previewTotal } from '../../utils/format.js';
+import { placedMessage, QUICK_REPLIES, extractCode } from '../../utils/waMessage.js';
 
 let keySeq = 0;
 const newLine = (patch = {}) => ({ key: `l${(keySeq += 1)}`, name: '', quantity: '', unit: '', itemId: '', offerId: '', wantedOfferId: '', ...patch });
@@ -48,12 +49,24 @@ export default function WhatsappOrdersPage() {
   const [placed, setPlaced] = useState(null); // { orders, contractor, setPasswordUrl }
   const [recentKey, setRecentKey] = useState(0);
   const mapRef = useRef(null);
+  const [params, setParams] = useSearchParams();
 
   useEffect(() => {
     catalogService
       .items()
       .then(setCatalog)
       .catch(() => {});
+  }, []);
+
+  // A link like /team?code=WS-K7P3Q opens the request straight away.
+  useEffect(() => {
+    const c = params.get('code');
+    if (c) {
+      openCode(null, c);
+      params.delete('code');
+      setParams(params, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const reset = () => {
@@ -69,10 +82,11 @@ export default function WhatsappOrdersPage() {
     setCode('');
   };
 
-  const openCode = async (event) => {
+  const openCode = async (event, raw = code) => {
     event?.preventDefault();
-    const c = code.trim();
+    const c = extractCode(raw);
     if (!c) return;
+    setCode(c);
     setLoadingDraft(true);
     try {
       const d = await whatsappService.draft(c);
@@ -164,8 +178,22 @@ export default function WhatsappOrdersPage() {
         <h2 id="wa-open-title" className="h3 mb-0">افتح طلب</h2>
         <form className="wa-code-row" onSubmit={openCode}>
           <div className="field mb-0">
-            <label htmlFor="wa-code">كود الطلب من رسالة الواتساب</label>
-            <input id="wa-code" className="input ltr" placeholder="WS-K7P3Q" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" />
+            <label htmlFor="wa-code">الصق رسالة المقاول كلها أو الكود بس</label>
+            <input
+              id="wa-code"
+              className="input"
+              placeholder="WS-K7P3Q"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              onPaste={(e) => {
+                const text = e.clipboardData.getData('text');
+                if (/WS-[A-Z0-9]{4,8}/i.test(text)) {
+                  e.preventDefault();
+                  openCode(null, text);
+                }
+              }}
+              autoComplete="off"
+            />
           </div>
           <button type="submit" className="btn btn-primary" disabled={loadingDraft || !code.trim()}>
             {loadingDraft ? <Spinner small /> : <Icon name="search" size={18} />} افتح الكود
@@ -174,7 +202,7 @@ export default function WhatsappOrdersPage() {
             <Icon name="plus" size={18} /> طلب من غير كود
           </button>
         </form>
-        <p className="xsmall muted mb-0">لو المقاول بعت رسالة عادية من غير كود، ابدأ طلب من غير كود واكتب البنود من الرسالة.</p>
+        <p className="xsmall muted mb-0">انسخ الرسالة من واتساب والصقها هنا، والطلب هيتفتح لوحده. لو المقاول كتب رسالة عادية من غير كود، ابدأ طلب من غير كود واكتب البنود منها.</p>
       </section>
 
       {started ? (
@@ -197,6 +225,7 @@ export default function WhatsappOrdersPage() {
             }}
             error={errors.contractor || errors.contractorId}
           />
+          {contractor?.phone ? <QuickReplies contractor={contractor} /> : null}
 
           <section className="card stack" aria-labelledby="wa-lines-title">
             <div className="row-between">
@@ -537,20 +566,31 @@ function OrderSummary({ lines }) {
   );
 }
 
+// ── Quick replies ─────────────────────────────────────────────────────────
+
+function QuickReplies({ contractor }) {
+  const first = (contractor.name || '').split(' ')[0];
+  return (
+    <section className="card stack-xs wa-quick" aria-labelledby="wa-quick-title">
+      <h2 id="wa-quick-title" className="h3 mb-0">
+        <Icon name="whatsapp" size={18} /> رد سريع على {contractorLabel(contractor)}
+      </h2>
+      <div className="wa-quick__list">
+        {QUICK_REPLIES.map((r) => (
+          <a key={r.id} className="wa-quick__btn" href={waLink(contractor.phone, r.text(first))} target="_blank" rel="noopener noreferrer">
+            {r.label}
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // ── After placing ─────────────────────────────────────────────────────────
 
 function PlacedCard({ placed, onClose }) {
   const { orders, contractor, setPasswordUrl } = placed;
-  const origin = window.location.origin;
-  const message = [
-    `أهلاً ${contractor.name}، سجّلنالك طلبك على وصلة:`,
-    ...orders.map((o) => `- ${o.itemName} من ${o.supplier.company || o.supplier.name}، حوالي ${Math.round(o.originalTotal).toLocaleString('ar-EG')} جنيه: ${origin}/orders/${o.id}`),
-    'هنبلغك أول ما المورد يأكد الطلب ويحدد ميعاد التسليم.',
-    'وقت التسليم: هتلاقي في الطلب زرار تأكيد الاستلام. اعدّ الكميات قبل ما توقّع.',
-    setPasswordUrl ? `ادخل حسابك واختار الباسورد من اللينك ده (صالح ٢٤ ساعة):\n${setPasswordUrl}` : ''
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const message = placedMessage({ contractor, orders, origin: window.location.origin, setPasswordUrl });
 
   return (
     <section className="card stack wa-placed" aria-labelledby="wa-placed-title" data-testid="wa-placed">
@@ -573,7 +613,7 @@ function PlacedCard({ placed, onClose }) {
       <p className="small muted mb-0">آخر خطوة: ابعت للمقاول رسالة فيها لينكات الطلبات{setPasswordUrl ? ' ولينك اختيار الباسورد' : ''}.</p>
       <div className="btn-group">
         <a className="btn btn-success" href={waLink(contractor.phone, message)} target="_blank" rel="noopener noreferrer">
-          <Icon name="chat" size={18} /> ابعتها للمقاول على واتساب
+          <Icon name="whatsapp" size={18} /> ابعتها للمقاول على واتساب
         </a>
       </div>
     </section>
@@ -730,7 +770,7 @@ function TeamSettings() {
       </div>
 
       <div className="stack">
-        <h3 className="h4 mb-0">الموظفين</h3>
+        <h3 className="h3 mb-0">الموظفين</h3>
         <p className="xsmall muted mb-0">الموظف يقدر يسجّل طلبات واتساب للمقاولين ويتابعها بس. مش بيشوف باقي لوحة الادمن.</p>
         {staff === null ? (
           <Spinner small />
@@ -750,7 +790,7 @@ function TeamSettings() {
           <div className="alert alert-success stack">
             <span>اتعمل حساب {created.user.name}. ابعتله اللينك ده يختار منه الباسورد (صالح ٢٤ ساعة):</span>
             <a className="btn btn-success btn-sm" href={waLink(created.phone, `أهلاً ${created.user.name}، ده لينك تختار منه باسورد حسابك في وصلة:\n${created.setPasswordUrl}`)} target="_blank" rel="noopener noreferrer">
-              <Icon name="chat" size={16} /> ابعته على واتساب
+              <Icon name="whatsapp" size={16} /> ابعته على واتساب
             </a>
           </div>
         ) : null}

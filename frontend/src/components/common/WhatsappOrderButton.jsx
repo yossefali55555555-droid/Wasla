@@ -3,14 +3,14 @@ import Icon from './Icon.jsx';
 import { Spinner } from './Feedback.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { whatsappService, waLink, mapsLink } from '../../services/whatsapp.js';
-import { formatQty } from '../../utils/format.js';
+import { orderMessage } from '../../utils/waMessage.js';
 
-const INTRO = 'السلام عليكم، عايز أطلب من وصلة:';
+const INTRO = 'السلام عليكم 👋\nعايز أطلب مواد بناء من *وصلة*';
 
 /**
  * "Order on WhatsApp": saves what the person was about to order as a draft,
  * then opens a chat with Wasla's number with the order written out and its code.
- * lines: [{ name, quantity, unit, offerId?, masterItemId? }]
+ * lines: [{ name, quantity, unit, offerId?, masterItemId?, priceRange?: {min,max} }]
  * Hidden when no WhatsApp number is set in the admin settings.
  */
 export default function WhatsappOrderButton({ source = 'other', lines = [], location = null, address = '', note = '', label = 'اطلب على واتساب', className = 'btn btn-success', intro = INTRO }) {
@@ -60,16 +60,7 @@ export default function WhatsappOrderButton({ source = 'other', lines = [], loca
     } finally {
       setBusy(false);
     }
-    const body = [
-      intro,
-      // A line without a quantity (ordered from the prices page) asks for one.
-      ...lines.filter((l) => l.name).map((l) => (l.quantity > 0 ? `- ${l.name}: ${formatQty(l.quantity)} ${l.unit || ''}`.trim() : `- ${l.name}، الكمية: ... ${l.unit || ''}`.trim())),
-      location ? `موقع المشروع: ${mapsLink(location)}` : '',
-      address ? `العنوان: ${address}` : '',
-      code ? `كود الطلب: ${code}` : ''
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const body = orderMessage({ intro, lines, location: location ? mapsLink(location) : '', address, note, code });
     const url = waLink(number, body);
     if (tab && !tab.closed) tab.location.href = url;
     else window.location.href = url;
@@ -78,7 +69,7 @@ export default function WhatsappOrderButton({ source = 'other', lines = [], loca
 
   return (
     <button type="button" className={className} onClick={open} disabled={busy} data-testid="whatsapp-order">
-      {busy ? <Spinner small /> : <Icon name="chat" size={18} />} {label}
+      {busy ? <Spinner small /> : <Icon name="whatsapp" size={18} />} {label}
     </button>
   );
 }

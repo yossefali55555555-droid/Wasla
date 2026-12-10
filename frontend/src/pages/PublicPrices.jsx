@@ -53,7 +53,7 @@ export default function PublicPrices() {
           </p>
         </div>
         <div className="btn-group">
-          {hasPrices ? <WhatsappOrderButton source="prices" intro="السلام عليكم، شفت أسعار اليوم على وصلة وعايز أطلب:" /> : null}
+          {hasPrices ? <WhatsappOrderButton source="prices" intro={"السلام عليكم 👋\nشفت أسعار النهارده على *وصلة* وعايز أطلب"} /> : null}
           <Link to="/calculator" className="btn btn-outline">
             <Icon name="clipboard" size={18} /> احسب كمياتك
           </Link>
@@ -115,8 +115,8 @@ export default function PublicPrices() {
                         source="prices"
                         label="اطلب"
                         className="btn btn-success btn-sm"
-                        intro="السلام عليكم، شفت السعر على وصلة وعايز أطلب:"
-                        lines={[{ name: i.name, quantity: 0, unit: i.unit, masterItemId: i.id }]}
+                        intro={"السلام عليكم 👋\nشفت السعر على *وصلة* وعايز أطلب"}
+                        lines={[{ name: i.name, quantity: 0, unit: i.unit, masterItemId: i.id, priceRange: { min: i.min, max: i.max } }]}
                       />
                     </td>
                   </tr>
