@@ -70,12 +70,16 @@ function buildLimiter({ name, windowMs, max, message }) {
   });
 }
 
-export const loginLimiter = buildLimiter({
+// PAUSED at the owner's request (10 Dec 2026) while he tests: no limit on
+// sign-in attempts. To turn it back on, set LOGIN_LIMIT_PAUSED to false.
+const LOGIN_LIMIT_PAUSED = true;
+const loginLimiterActive = buildLimiter({
   name: 'login',
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: 'محاولات دخول كتير، استنى ربع ساعة وجرّب تاني.'
 });
+export const loginLimiter = LOGIN_LIMIT_PAUSED ? (req, res, next) => next() : loginLimiterActive;
 
 export const forgotLimiter = buildLimiter({
   name: 'forgot',
