@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -143,7 +143,6 @@ function WarehouseAnalysis({ w, days, onChanged }) {
       <Stock w={w} onChanged={onChanged} />
       <Moves warehouseId={w.id} />
       <Missing w={w} days={days} />
-      <Coverage w={w} />
       <Prices w={w} />
       <Orders w={w} days={days} />
       <Shortages w={w} />
@@ -153,12 +152,13 @@ function WarehouseAnalysis({ w, days, onChanged }) {
 }
 
 function Alerts({ alerts }) {
+  const more = useMore(alerts, 3);
   return (
     <div>
       <h3>الناقص والمحتاج انتباه</h3>
       {alerts.length ? (
         <div className="stack-sm">
-          {alerts.map((a) => (
+          {more.shown.map((a) => (
             <div key={a.text} className={`alert alert-${a.level}`}>
               <span className="wh-alert-text">{a.text}</span>
               {ACTION_TARGET[a.action] ? (
@@ -176,6 +176,7 @@ function Alerts({ alerts }) {
               ) : null}
             </div>
           ))}
+          {more.button}
         </div>
       ) : (
         <div className="alert alert-success">المخزن ده مفيهوش حاجة ناقصة دلوقتي.</div>
@@ -187,91 +188,94 @@ function Alerts({ alerts }) {
 function Missing({ w, days }) {
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
-  const [wantedOnly, setWantedOnly] = useState(false);
-  const categories = useMemo(() => {
-    const m = new Map();
-    for (const it of w.missing.items) m.set(it.categoryId, it.category);
-    return [...m.entries()];
-  }, [w.missing.items]);
-  const rows = w.missing.items.filter(
-    (it) => (!category || it.categoryId === category) && (!wantedOnly || it.demand > 0) && (!query.trim() || it.name.includes(query.trim()))
-  );
-  const shown = rows.slice(0, 60);
+  const cats = w.coverage.categories.filter((c) => c.missing > 0).sort((a, b) => b.missing - a.missing);
+  const browsing = Boolean(category || query.trim());
+  const rows = browsing
+    ? w.missing.items.filter((it) => (!category || it.categoryId === category) && (!query.trim() || it.name.includes(query.trim())))
+    : w.missing.items.filter((it) => it.demand > 0);
+  const more = useMore(rows, 5, `${category}|${query}`);
 
   return (
     <div id="wh-missing" className="scroll-target">
       <h3>المنتجات الناقصة من المخزن</h3>
-      <p className="muted small">
-        منتجات موجودة في كتالوج وصلة ومش معروضة من المخزن ده. مترتبة بعدد طلبات المقاولين عليها في السوق كله آخر {n(days)} يوم.
-      </p>
-      <div className="row wh-filters">
-        <select className="select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="القسم">
-          <option value="">كل الأقسام</option>
-          {categories.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
+      {w.missing.total ? (
+        <p className="small">
+          ناقص <strong>{n(w.missing.total)}</strong> منتج من {n(w.coverage.catalogItems)} في الكتالوج،{' '}
+          {w.missing.wanted ? (
+            <>
+              منهم <strong className="text-warning">{n(w.missing.wanted)}</strong> المقاولين طلبوهم آخر {n(days)} يوم.
+            </>
+          ) : (
+            `ومحدش طلب أي واحد منهم آخر ${n(days)} يوم.`
+          )}
+        </p>
+      ) : (
+        <p className="small">المخزن ده فيه كل منتجات الكتالوج.</p>
+      )}
+      {cats.length ? (
+        <div className="wh-chips" role="group" aria-label="الناقص حسب القسم">
+          {cats.map((c) => (
+            <button
+              key={c.categoryId}
+              type="button"
+              className={`wh-chip${category === c.categoryId ? ' active' : ''}`}
+              onClick={() => setCategory(category === c.categoryId ? '' : c.categoryId)}
+              title={`معروض ${c.carried} من ${c.total}`}
+            >
+              {c.name} <b>{n(c.missing)}</b>
+            </button>
           ))}
-        </select>
-        <input className="input" placeholder="دوّر على منتج" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="دوّر على منتج" />
-        <label className="check">
-          <input type="checkbox" checked={wantedOnly} onChange={(e) => setWantedOnly(e.target.checked)} /> اللي اتطلب بس
-        </label>
-      </div>
-      <ReportTable
-        testId="wh-missing-table"
-        empty={w.missing.total ? 'مفيش منتجات ناقصة بالفلتر ده.' : 'المخزن ده فيه كل منتجات الكتالوج.'}
-        columns={[
-          { header: 'المنتج', key: 'name' },
-          { header: 'القسم', key: 'category' },
-          { header: `طلبات السوق (${n(days)} يوم)`, type: 'int', key: 'demand' },
-          { header: 'موردين بيبيعوه', type: 'int', key: 'marketSuppliers' },
-          { header: 'في مخزن تاني عندك', value: (r) => (r.inOtherWarehouses.length ? r.inOtherWarehouses.join('، ') : '—') },
-          {
-            header: '',
-            value: (r) => (
-              <Link
-                className="btn btn-outline btn-sm"
-                to={`/supplier/offers?category=${r.categoryId}&item=${r.masterItemId}&warehouse=${w.id}`}
-              >
-                ضيف عرض
-              </Link>
-            )
-          }
-        ]}
-        rows={shown.map((r) => ({ ...r, id: r.masterItemId }))}
-      />
-      {rows.length > shown.length ? (
-        <p className="muted small mb-0">ظاهر {n(shown.length)} من {n(rows.length)}. استخدم الفلتر أو البحث عشان تلاقي الباقي.</p>
+          <input className="input input-sm wh-chip-search" placeholder="دوّر على منتج" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="دوّر على منتج ناقص" />
+        </div>
+      ) : null}
+      {browsing || rows.length ? (
+        <>
+          {!browsing ? <h4 className="mt-3">الأكتر طلبًا</h4> : null}
+          <ReportTable
+            testId="wh-missing-table"
+            empty="مفيش منتجات ناقصة بالفلتر ده."
+            columns={[
+              { header: 'المنتج', key: 'name' },
+              ...(category ? [] : [{ header: 'القسم', key: 'category' }]),
+              { header: `طلبات (${n(days)} يوم)`, type: 'int', key: 'demand' },
+              ...(w.missing.items.some((r) => r.inOtherWarehouses.length) ? [{ header: 'في مخزن تاني', value: (r) => r.inOtherWarehouses.join('، ') || '—' }] : []),
+              {
+                header: '',
+                value: (r) => (
+                  <Link className="btn btn-outline btn-sm" to={`/supplier/offers?category=${r.categoryId}&item=${r.masterItemId}&warehouse=${w.id}`}>
+                    ضيف عرض
+                  </Link>
+                )
+              }
+            ]}
+            rows={more.shown.map((r) => ({ ...r, id: r.masterItemId }))}
+          />
+          {more.button}
+        </>
+      ) : w.missing.total ? (
+        <p className="muted small mb-0">اختار قسم عشان تشوف المنتجات الناقصة فيه.</p>
       ) : null}
     </div>
   );
 }
 
-function Coverage({ w }) {
-  return (
-    <div>
-      <h3>التغطية حسب القسم</h3>
-      <p className="muted small">كام منتج من كل قسم المخزن ده بيعرضه، من إجمالي منتجات القسم في الكتالوج.</p>
-      <div className="report-bars">
-        {w.coverage.categories.map((c) => (
-          <div className="report-bar" key={c.categoryId}>
-            <span className="report-bar__label">{c.name}</span>
-            <span className="report-bar__track">
-              <span className={`report-bar__fill wh-fill ${healthTone(c.percent)}`} style={{ width: `${c.percent}%` }} />
-            </span>
-            <span className="report-bar__value">
-              {n(c.carried)} / {n(c.total)}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+/** First `limit` rows, and a button to show the rest. */
+function useMore(rows, limit = 5, resetKey = '') {
+  const [state, setState] = useState({ open: false, key: resetKey });
+  const open = state.key === resetKey ? state.open : false;
+  const shown = open ? rows : rows.slice(0, limit);
+  const button =
+    rows.length > limit ? (
+      <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setState({ open: !open, key: resetKey })}>
+        {open ? 'اعرض أقل' : `اعرض الكل (${n(rows.length)})`}
+      </button>
+    ) : null;
+  return { shown, button };
 }
 
 function Prices({ w }) {
   const p = w.prices;
+  const higherMore = useMore(p.higherList);
   return (
     <div id="wh-prices" className="scroll-target">
       <h3>أسعارك قدام السوق</h3>
@@ -285,6 +289,7 @@ function Prices({ w }) {
         ]}
       />
       {p.higherList.length ? (
+        <>
         <ReportTable
           testId="wh-prices-table"
           columns={[
@@ -294,8 +299,10 @@ function Prices({ w }) {
             { header: 'أرخص سعر في السوق', type: 'money', key: 'marketMin' },
             { header: 'الفرق', value: (r) => `+${n(r.diffPercent)}٪` }
           ]}
-          rows={p.higherList}
+          rows={higherMore.shown}
         />
+        {higherMore.button}
+        </>
       ) : null}
     </div>
   );
@@ -303,6 +310,7 @@ function Prices({ w }) {
 
 function Orders({ w, days }) {
   const o = w.orders;
+  const topMore = useMore(o.topProducts);
   return (
     <div>
       <h3>الطلبات اللي طلعت من المخزن</h3>
@@ -338,14 +346,16 @@ function Orders({ w, days }) {
           { header: 'الوحدة', key: 'unit' },
           { header: 'المبيعات', type: 'money', key: 'sales' }
         ]}
-        rows={o.topProducts}
+        rows={topMore.shown}
       />
+      {topMore.button}
       <p className="muted small mb-0">آخر {n(days)} يوم: {n(o.recentTotal)} طلب، منهم {n(o.recent.completed)} اتسلم.</p>
     </div>
   );
 }
 
 function Shortages({ w }) {
+  const more = useMore(w.shortages);
   return (
     <div id="wh-shortages" className="scroll-target">
       <h3>عجز في التسليم</h3>
@@ -361,14 +371,16 @@ function Shortages({ w }) {
           { header: 'الوحدة', key: 'unit' },
           { header: 'اتخصم', type: 'money', key: 'amount' }
         ]}
-        rows={w.shortages}
+        rows={more.shown}
       />
+      {more.button}
     </div>
   );
 }
 
 function Waiting({ w }) {
   const { pausedList, pendingList, pendingPrice, rejected } = w.offers;
+  const more = useMore([...pausedList.map((r) => ({ ...r, state: 'موقوف' })), ...pendingList.map((r) => ({ ...r, state: 'مستني الموافقة' }))]);
   return (
     <div id="wh-waiting" className="scroll-target">
       <h3>عروض مش شغالة</h3>
@@ -387,11 +399,12 @@ function Waiting({ w }) {
             { header: 'السعر', type: 'money', key: 'price' },
             { header: 'الحالة', key: 'state' }
           ]}
-          rows={[...pausedList.map((r) => ({ ...r, state: 'موقوف' })), ...pendingList.map((r) => ({ ...r, state: 'مستني الموافقة' }))]}
+          rows={more.shown}
         />
       ) : (
         <p className="muted mb-0">كل عروض المخزن شغالة.</p>
       )}
+      {more.button}
       <Link to="/supplier/offers" className="btn btn-outline btn-sm mt-2">
         إدارة العروض
       </Link>
@@ -415,7 +428,7 @@ function Stock({ w, onChanged }) {
     (r) =>
       (!filter || (filter === 'attention' ? r.state !== 'ok' : r.state === filter)) && (!query.trim() || r.name.includes(query.trim()))
   );
-  const shown = rows.slice(0, 80);
+  const more = useMore(rows, 5, `${filter}|${query}`);
   return (
     <div id="wh-stock" className="scroll-target">
       <h3>رصيد المخزون</h3>
@@ -451,9 +464,9 @@ function Stock({ w, onChanged }) {
             )
           }
         ]}
-        rows={shown}
+        rows={more.shown}
       />
-      {rows.length > shown.length ? <p className="muted small mb-0">ظاهر {n(shown.length)} من {n(rows.length)}. استخدم البحث عشان توصل للباقي.</p> : null}
+      {more.button}
       {editing ? (
         <StockModal
           offer={editing}
@@ -474,12 +487,13 @@ function Moves({ warehouseId }) {
   const moves = useAsync(() => offerService.stockMoves(warehouseId), [warehouseId]);
   const [open, setOpen] = useState(false);
   const list = moves.data || [];
+  const movesMore = useMore(list);
   return (
     <div>
       <div className="row-between">
         <h3 className="mb-0">حركة المخزون</h3>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          {open ? 'اخفي' : `اعرض آخر ${n(list.length)} حركة`}
+          {open ? 'اخفي' : 'اعرض الحركة'}
         </button>
       </div>
       {open ? (
@@ -494,9 +508,10 @@ function Moves({ warehouseId }) {
             { header: 'الرصيد بعدها', type: 'decimal', key: 'balance' },
             { header: 'ملاحظة', key: 'note' }
           ]}
-          rows={list}
+          rows={movesMore.shown}
         />
       ) : null}
+      {open ? movesMore.button : null}
     </div>
   );
 }

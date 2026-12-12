@@ -2564,3 +2564,9 @@ td.ltr, th.ltr { display: table-cell; }
 .stock-pill.ok { background: var(--color-success-bg); color: var(--color-success); }
 .stock-pill.low { background: var(--color-warning-bg); color: var(--color-warning); }
 .stock-pill.out, .stock-pill.none { background: var(--color-danger-bg); color: var(--color-danger); }
+.wh-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wh-chip { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); border-radius: 999px; padding: 4px 12px; font-size: var(--fs-sm); cursor: pointer; min-height: 34px; }
+.wh-chip b { color: var(--color-warning); margin-inline-start: 4px; }
+.wh-chip.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.wh-chip.active b { color: #fff; }
+.wh-chip-search { width: auto; flex: 1 1 160px; min-width: 140px; max-width: 260px; min-height: 34px; }
