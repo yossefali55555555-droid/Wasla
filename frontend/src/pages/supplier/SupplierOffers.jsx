@@ -213,7 +213,7 @@ export default function SupplierOffers() {
                     <option value="">— اختار القسم —</option>
                     {categories.data.map((category) => (
                       <option key={category.id} value={category.id}>
-                        {category.icon} {category.name}
+                        {category.name}
                       </option>
                     ))}
                   </select>
@@ -401,7 +401,7 @@ export default function SupplierOffers() {
                   <tr key={offer.id}>
                     <td className="bold">{offer.itemName}</td>
                     <td>
-                      {offer.categoryIcon} {offer.categoryName}
+                      {offer.categoryName}
                     </td>
                     <td>{offer.classType}</td>
                     <td>

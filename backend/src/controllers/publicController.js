@@ -133,6 +133,7 @@ export async function publicCatalog(req, res) {
     const rating = publicRating(sup.rating);
     const entry = {
       id: String(o._id),
+      _s: String(o.supplier),
       price: o.price,
       unit: o.unit,
       classType: o.classType,
@@ -160,7 +161,16 @@ export async function publicCatalog(req, res) {
     .map((g) => ({
       ...g,
       items: g.items
-        .map((i) => ({ ...i, offers: i.offers.sort((a, b) => a.price - b.price), brands: [...new Set(i.offers.map((o) => o.brand).filter(Boolean))] }))
+        .map((i) => {
+          // Number suppliers per product (مورد ١، مورد ٢…) without exposing who they are.
+          const sorted = i.offers.sort((a, b) => a.price - b.price);
+          const nums = new Map();
+          const offers = sorted.map(({ _s, ...o }) => {
+            if (!nums.has(_s)) nums.set(_s, nums.size + 1);
+            return { ...o, supplierNo: nums.get(_s) };
+          });
+          return { ...i, offers, supplierCount: nums.size, brands: [...new Set(offers.map((o) => o.brand).filter(Boolean))] };
+        })
         .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
     }))
     .sort((a, b) => weight(a.name) - weight(b.name) || a.name.localeCompare(b.name, 'ar'));

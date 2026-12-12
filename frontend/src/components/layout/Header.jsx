@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { useTheme } from '../../context/ThemeContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import NotificationBell from '../notifications/NotificationBell.jsx';
 import { useCart } from '../../context/CartContext.jsx';
@@ -16,6 +15,7 @@ const NAV_BY_ROLE = {
   contractor: [
     { to: '/contractor', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/contractor/browse', label: 'تصفح العروض', icon: 'search' },
+    { to: '/contractor/analysis', label: 'تحليل العروض', icon: 'scale' },
     { to: '/contractor/boq', label: 'المقايسة', icon: 'clipboard' },
     { to: '/contractor/orders', label: 'طلباتي', icon: 'receipt' },
     { to: '/contractor/reports', label: 'التقارير', icon: 'chart' },
@@ -52,7 +52,6 @@ const NAV_BY_ROLE = {
 
 export default function Header() {
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -115,16 +114,6 @@ export default function Header() {
 
           <InstallAppButton />
 
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق'}
-            title={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق'}
-            data-testid="theme-toggle"
-          >
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
 
           {cart.enabled ? (
             <Link to="/contractor/cart" className="icon-btn cart-btn" aria-label={`السلة (${cart.count})`} title="السلة" data-testid="cart-link">
@@ -146,9 +135,6 @@ export default function Header() {
               </Link>
               <Link to="/prices" className="icon-btn desktop-only">
                 أسعار اليوم
-              </Link>
-              <Link to="/calculator" className="icon-btn desktop-only">
-                حاسبة الكميات
               </Link>
               <Link to="/login" className="icon-btn">
                 دخول

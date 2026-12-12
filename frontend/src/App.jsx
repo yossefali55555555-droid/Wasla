@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
@@ -34,8 +34,8 @@ import DriverHome from './pages/driver/DriverHome.jsx';
 import WhatsappOrdersPage from './pages/team/WhatsappOrdersPage.jsx';
 import PublicPrices from './pages/PublicPrices.jsx';
 import PublicCatalog from './pages/PublicCatalog.jsx';
+import OfferAnalysis from './pages/contractor/OfferAnalysis.jsx';
 import GuaranteePage from './pages/GuaranteePage.jsx';
-import QuantityCalculator from './pages/QuantityCalculator.jsx';
 import DriverOrderPage from './pages/driver/DriverOrderPage.jsx';
 import AdminOfferDetails from './pages/admin/AdminOfferDetails.jsx';
 import AdminOffers from './pages/admin/AdminOffers.jsx';
@@ -69,7 +69,7 @@ export default function App() {
                     <Route path="prices" element={<PublicPrices />} />
                     <Route path="products" element={<PublicCatalog />} />
                     <Route path="guarantee" element={<GuaranteePage />} />
-                    <Route path="calculator" element={<QuantityCalculator />} />
+                    <Route path="calculator" element={<Navigate to="/products" replace />} />
 
                     <Route element={<GuestRoute />}>
                       <Route path="login" element={<Login />} />
@@ -84,6 +84,7 @@ export default function App() {
                     <Route element={<ProtectedRoute roles={['contractor']} />}>
                       <Route path="contractor" element={<ContractorDashboard />} />
                       <Route path="contractor/browse" element={<BrowseOffers />} />
+                      <Route path="contractor/analysis" element={<OfferAnalysis />} />
                       <Route path="contractor/orders" element={<ContractorOrders />} />
                       <Route path="contractor/cart" element={<CartPage />} />
                       <Route path="contractor/boq" element={<BoqPage />} />

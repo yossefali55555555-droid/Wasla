@@ -1,15 +1,19 @@
-import Icon from './Icon.jsx';
 import { catalogImageUrl } from '../../services/api.js';
 
-/** Product photo from the catalog, or a quiet placeholder when there is none. */
-export default function ProductThumb({ imageId, name = '', size = 64, className = '' }) {
-  const style = { width: size, height: size };
+/**
+ * Product photo from the catalog. Without a photo: a quiet tile with the
+ * product's first letter (no icons). `fill` makes it a square that fills
+ * its container (product grid tiles).
+ */
+export default function ProductThumb({ imageId, name = '', size = 64, fill = false, className = '' }) {
+  const style = fill ? undefined : { width: size, height: size };
+  const cls = `product-thumb${fill ? ' product-thumb--fill' : ''} ${className}`;
   if (!imageId) {
     return (
-      <span className={`product-thumb product-thumb--empty ${className}`} style={style} aria-hidden="true">
-        <Icon name="box" size={Math.round(size * 0.42)} />
+      <span className={`${cls} product-thumb--empty`} style={style} aria-hidden="true">
+        <span style={fill ? undefined : { fontSize: Math.round(size * 0.42) }}>{(name.trim()[0] || '؟').toUpperCase()}</span>
       </span>
     );
   }
-  return <img className={`product-thumb ${className}`} style={style} src={catalogImageUrl(imageId)} alt={name} width={size} height={size} loading="lazy" decoding="async" />;
+  return <img className={cls} style={style} src={catalogImageUrl(imageId)} alt={name} width={fill ? undefined : size} height={fill ? undefined : size} loading="lazy" decoding="async" />;
 }

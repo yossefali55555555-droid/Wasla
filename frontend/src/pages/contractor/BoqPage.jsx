@@ -14,8 +14,6 @@ import { downloadBlob } from '../../utils/pdf.js';
 import { readXlsxRows, readCsvRows, rowsToLines, parsePasted } from '../../utils/xlsxRead.js';
 import { loadCatalog, contractorTemplate, readTemplate, boqLinesFromTemplate } from '../../utils/catalogSheets.js';
 import Money from '../../components/common/Money.jsx';
-import { takeHandoff, linesFromCalc, inferKind } from '../../utils/quantityCalc.js';
-import WhatsappOrderButton from '../../components/common/WhatsappOrderButton.jsx';
 
 const DRAFT_KEY = (user) => `wasla-boq-${user.id}`;
 const CONF = {
@@ -41,7 +39,6 @@ export default function BoqPage() {
   const [pasted, setPasted] = useState('');
   const [lines, setLines] = useState([]); // matched lines
   const [busy, setBusy] = useState('');
-  const [otherFile, setOtherFile] = useState('');
   const [siteId, setSiteId] = useState('');
   const [classType, setClassType] = useState('');
   const [result, setResult] = useState(null);
@@ -110,9 +107,8 @@ export default function BoqPage() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    // PDFs and photos can't be read here: the team reads them on WhatsApp.
     if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf' || file.type.startsWith('image/')) {
-      setOtherFile(file.name);
+      toast.error('ارفع المقايسة Excel أو CSV، أو انسخ البنود والزقها تحت.');
       return;
     }
     setBusy('match');
@@ -144,32 +140,6 @@ export default function BoqPage() {
   };
 
   const onPaste = () => runMatch(parsePasted(pasted));
-
-  // Quantities sent from the public calculator replace any saved draft.
-  useEffect(() => {
-    const fromCalc = takeHandoff();
-    if (!fromCalc) return;
-    // Older handoffs carry names only: work out the material from the name.
-    const withKinds = fromCalc.map((l) => ({ ...l, kind: l.kind || inferKind(l.name) }));
-    if (!withKinds.every((l) => l.kind)) {
-      runMatch(fromCalc);
-      return;
-    }
-    setBusy('match');
-    loadCatalog()
-      .then((catalog) => {
-        const matched = linesFromCalc(withKinds, catalog);
-        setLines(matched);
-        setResult(null);
-        setStep('review');
-        const missing = matched.filter((l) => !l.chosen).map((l) => l.text);
-        if (missing.length) toast.info(`جبنا الكميات من الحاسبة. ${missing.join(' و')} مش موجود في الكتالوج لسه.`);
-        else toast.success('جبنا الكميات من الحاسبة بوحدة كل منتج. راجعها واختار الفئة.');
-      })
-      .catch((err) => toast.error(err.message || 'مقدرناش نجيب الكتالوج.'))
-      .finally(() => setBusy(''));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const update = (index, patch) => setLines((list) => list.map((l, i) => (i === index ? { ...l, ...patch } : l)));
   const remove = (index) => setLines((list) => list.filter((_, i) => i !== index));
@@ -336,30 +306,10 @@ export default function BoqPage() {
               <Icon name="plusSquare" size={20} /> ٢. ارفع الملف
             </h2>
             <p className="muted">ارفع النموذج بعد ما تملاه. ولو عندك مقايسة جاهزة من مهندس بشكل تاني، ارفعها ووصلة هتطابق بنودها على الكتالوج وتسألك على اللي مش متأكدة منه.</p>
-            <input ref={fileRef} type="file" accept=".xlsx,.csv,.pdf,image/*,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf" className="sr-only" onChange={onFile} data-testid="boq-file" aria-label="ارفع ملف المقايسة" />
+            <input ref={fileRef} type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" onChange={onFile} data-testid="boq-file" aria-label="ارفع ملف المقايسة" />
             <button type="button" className="btn btn-cta btn-lg btn-block" onClick={() => fileRef.current?.click()} disabled={Boolean(busy)}>
               {busy === 'match' ? <Spinner small /> : <Icon name="plusSquare" size={20} />} ارفع ملف المقايسة
             </button>
-            <div className={`boq-other${otherFile ? ' boq-other--active' : ''}`} data-testid="boq-other">
-              {otherFile ? (
-                <p className="mb-0">
-                  الملف <strong>«{otherFile}»</strong> PDF أو صورة، وده فريق وصلة بيقراه بنفسه. ابعته على واتساب، وهنرجعلك بأسعار البنود من الموردين.
-                </p>
-              ) : (
-                <p className="mb-0 small">
-                  المقايسة عندك <strong>PDF أو صورة</strong>؟ ابعتها لفريق وصلة على واتساب، وهنطابق البنود ونرجعلك بالأسعار.
-                </p>
-              )}
-              <WhatsappOrderButton
-                source="boq-file"
-                alwaysCode
-                label="ابعت المقايسة على واتساب"
-                className={`btn btn-success ${otherFile ? '' : 'btn-sm'}`}
-                intro={'السلام عليكم 👋\nعندي مقايسة وعايز أسعارها من *وصلة*'}
-                tail={'📎 هبعتلكم ملف المقايسة (PDF أو صورة) في الرسالة الجاية.'}
-              />
-              {otherFile ? <span className="xsmall muted">بعد ما الشات يفتح، ابعت الرسالة، وبعدها دوس 📎 وابعت الملف.</span> : null}
-            </div>
           </section>
           <section className="card">
             <h2>
@@ -574,14 +524,6 @@ export default function BoqPage() {
                     <button type="button" className="btn btn-outline" onClick={() => shareOnWhatsApp(p)} data-testid="boq-share">
                       <Icon name="send" size={18} /> ابعتها على واتساب
                     </button>
-                    {isContractor ? (
-                      <WhatsappOrderButton
-                        source="boq"
-                        className="btn btn-success"
-                        lines={p.lines.map((l) => ({ name: `${l.itemName} (${l.supplier.company || l.supplier.name})`, quantity: l.quantity, unit: l.unit, offerId: l.offerId }))}
-                        location={site?.location || null}
-                      />
-                    ) : null}
                     {isContractor ? (
                       <button type="button" className="btn btn-cta" onClick={() => toCart(p)} data-testid="boq-to-cart">
                         <Icon name="cart" size={18} /> حطها في السلة

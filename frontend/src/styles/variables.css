@@ -10,7 +10,9 @@
   --brand-navy: #003c6c;
   --brand-blue: #00549c;
   --brand-sky: #3ca8e4;
-  --brand-gold: #fccc00;
+  /* Accent (was gold): markers, badges, focus. Stars keep their own colour. */
+  --brand-gold: #2f9be0;
+  --star: #f2a900;
   --brand-success: #1e8e5a;
   --brand-danger: #d64545;
 
@@ -29,14 +31,14 @@
   --color-heading: #003c6c;
   --color-link: #00549c;
   --color-on-brand: #ffffff;
-  --color-on-gold: #13263b;
+  --color-on-gold: #ffffff;
 
   /* Semantic */
   --color-primary: #00549c;
   --color-primary-hover: #003c6c;
   --color-primary-soft: #e6f0f8;
-  --color-cta: #fccc00;
-  --color-cta-hover: #f0c000;
+  --color-cta: #0a72bd;
+  --color-cta-hover: #075a96;
   --color-accent: #3ca8e4;
   --color-success: #1e8e5a;
   --color-success-bg: #e8f5ee;

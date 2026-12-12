@@ -72,7 +72,7 @@ export default function AdminOffers() {
                 <article className="card stack-sm" key={offer.id} data-testid="price-change">
                   <div className="row-between">
                     <h3 className="mb-0">
-                      {offer.categoryIcon} {offer.itemName}
+                      {offer.itemName}
                     </h3>
                     <span className="badge badge-class">فئة {offer.classType}</span>
                   </div>
@@ -131,7 +131,7 @@ export default function AdminOffers() {
               <article className="card stack-sm" key={offer.id} data-testid="pending-offer">
                 <div className="row-between">
                   <h3 className="mb-0">
-                    {offer.categoryIcon} {offer.itemName}
+                    {offer.itemName}
                   </h3>
                   <span className="badge badge-class">فئة {offer.classType}</span>
                 </div>

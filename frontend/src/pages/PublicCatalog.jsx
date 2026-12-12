@@ -4,8 +4,8 @@ import { api } from '../services/api.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Loading, ErrorState, EmptyState, Spinner } from '../components/common/Feedback.jsx';
-import WhatsappOrderButton from '../components/common/WhatsappOrderButton.jsx';
 import Icon from '../components/common/Icon.jsx';
+import Modal from '../components/common/Modal.jsx';
 import Money from '../components/common/Money.jsx';
 import ProductThumb from '../components/common/ProductThumb.jsx';
 import SupplierRating from '../components/offers/SupplierRating.jsx';
@@ -94,9 +94,6 @@ export default function PublicCatalog() {
           <button type="button" className="btn btn-outline" onClick={locate} disabled={locating} data-testid="catalog-locate">
             {locating ? <Spinner small /> : <Icon name="locate" size={18} />} {site ? 'النقل محسوب لموقعك' : 'احسب النقل لموقعي'}
           </button>
-          <Link to="/calculator" className="btn btn-outline">
-            <Icon name="clipboard" size={18} /> احسب كمياتك
-          </Link>
         </div>
       </header>
 
@@ -109,7 +106,7 @@ export default function PublicCatalog() {
           </button>
           {data.categories.map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={cat === c.id} className={`chip-tab${cat === c.id ? ' is-active' : ''}`} onClick={() => setCat(c.id)}>
-              {c.icon} {c.name}
+              {c.name}
             </button>
           ))}
         </div>
@@ -123,97 +120,94 @@ export default function PublicCatalog() {
         categories.map((c) => (
           <section key={c.id} className="stack-sm" aria-labelledby={`cat-${c.id}`}>
             <h2 id={`cat-${c.id}`} className="h3 mb-0">
-              {c.icon} {c.name}
+              {c.name}
             </h2>
-            <div className="catalog-grid">
+            <div className="tile-grid">
               {c.items.map((i) => (
-                <ProductCard key={i.id} item={i} categoryId={c.id} expanded={open === i.id} onToggle={() => setOpen(open === i.id ? null : i.id)} located={Boolean(site)} isContractor={isContractor} signedIn={Boolean(user)} />
+                <ProductTile key={i.id} item={i} onOpen={() => setOpen({ item: i, categoryId: c.id })} />
               ))}
             </div>
           </section>
         ))
       )}
+
+      <Modal open={Boolean(open)} size="lg" title={open ? open.item.name : ''} onClose={() => setOpen(null)}>
+        {open ? <ProductOffers item={open.item} categoryId={open.categoryId} located={Boolean(site)} isContractor={isContractor} signedIn={Boolean(user)} /> : null}
+      </Modal>
     </div>
   );
 }
 
-function ProductCard({ item, categoryId, expanded, onToggle, located, isContractor, signedIn }) {
+function ProductTile({ item, onOpen }) {
   const cheapest = item.offers[0];
-  const count = item.offers.length;
+  const count = item.supplierCount ?? item.offers.length;
   return (
-    <article className="card catalog-card" data-testid="catalog-card">
-      <div className="catalog-card__head">
-        <ProductThumb imageId={item.imageId} name={item.name} size={72} />
-        <div className="catalog-card__title">
-          <h3 className="mb-0">{item.name}</h3>
-          <div className="small muted">
-            {formatQty(count)} {count === 1 ? 'مورد' : 'موردين'}، للـ{item.unit}
+    <article className="tile" data-testid="catalog-card">
+      <div className="tile__media">
+        <ProductThumb imageId={item.imageId} name={item.name} fill />
+        {count > 1 ? <span className="tile__badge">{formatQty(count)} موردين</span> : null}
+        <button type="button" className="tile__add" onClick={onOpen} aria-label={`قارن عروض ${item.name}`}>
+          <Icon name="plus" size={20} />
+        </button>
+      </div>
+      <button type="button" className="tile__body" onClick={onOpen}>
+        <span className="tile__name">{item.name}</span>
+        <span className="tile__sub">{item.brands.length ? item.brands.slice(0, 2).join('، ') : `للـ${item.unit}`}</span>
+        <span className="tile__price">
+          {count > 1 ? <small>من </small> : null}
+          {formatQty(cheapest.price)} <small>ج.م</small>
+        </span>
+        <span className="tile__unit">لكل {item.unit}</span>
+      </button>
+    </article>
+  );
+}
+
+function ProductOffers({ item, categoryId, located, isContractor, signedIn }) {
+  return (
+    <div className="stack">
+      <div className="order-product">
+        <ProductThumb imageId={item.imageId} name={item.name} size={88} />
+        <div className="order-product__info">
+          <div className="order-product__price">
+            {item.offers.length > 1 ? <span className="small muted">يبدأ من </span> : null}
+            <Money value={item.offers[0].price} /> <span className="muted small">/ {item.unit}</span>
           </div>
-          {item.brands.length ? (
-            <div className="catalog-card__brands">
-              {item.brands.slice(0, 4).map((b) => (
-                <span key={b} className="brand-tag">
-                  {b}
-                </span>
-              ))}
-            </div>
-          ) : null}
+          <div className="small muted">أسماء الموردين بتظهر بعد تسجيل الدخول.</div>
         </div>
       </div>
-      <div className="catalog-card__price">
-        <span className="muted small">{count > 1 ? 'يبدأ من' : 'السعر'}</span>
-        <span className="money-final">
-          <Money value={cheapest.price} />
-        </span>
-      </div>
-      <DeliveryInfo compact delivery={cheapest.delivery} />
-
-      <button type="button" className="btn btn-ghost btn-sm catalog-card__toggle" aria-expanded={expanded} onClick={onToggle}>
-        <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={16} /> {expanded ? 'اقفل العروض' : `قارن ${count === 1 ? 'العرض' : `الـ${formatQty(count)} عروض`}`}
-      </button>
-
-      {expanded ? (
-        <ol className="catalog-offers">
-          {item.offers.map((o, idx) => (
-            <li key={o.id} className="catalog-offer">
-              <div className="row-between">
-                <strong>مورد {formatQty(idx + 1)}</strong>
-                <span className="bold">
-                  <Money value={o.price} /> <span className="xsmall muted">/ {o.unit}</span>
-                </span>
-              </div>
-              <div className="xsmall muted">
-                فئة {o.classType}
-                {o.brand ? `، ماركة ${o.brand}` : ''}
-                {o.material && o.material !== item.name ? `، ${o.material}` : ''}
-                {typeof o.distanceKm === 'number' ? `، على بعد ${formatQty(o.distanceKm)} كم` : ''}
-              </div>
-              <SupplierRating rating={o.rating} compact />
-              <DeliveryInfo compact delivery={o.delivery} />
-            </li>
-          ))}
-          {!located && item.offers.some((o) => o.delivery?.perKm) ? <li className="xsmall muted">دوس «احسب النقل لموقعي» فوق عشان تشوف النقل بالمسافة.</li> : null}
-        </ol>
-      ) : null}
-
-      <div className="catalog-card__actions">
+      <ol className="catalog-offers">
+        {item.offers.map((o) => (
+          <li key={o.id} className="catalog-offer">
+            <div className="row-between">
+              <strong>مورد {formatQty(o.supplierNo ?? 1)}</strong>
+              <span className="bold">
+                <Money value={o.price} /> <span className="xsmall muted">/ {o.unit}</span>
+              </span>
+            </div>
+            <div className="xsmall muted">
+              فئة {o.classType}
+              {o.brand ? `، ماركة ${o.brand}` : ''}
+              {o.material && o.material !== item.name ? `، ${o.material}` : ''}
+              {typeof o.distanceKm === 'number' ? `، على بعد ${formatQty(o.distanceKm)} كم` : ''}
+            </div>
+            <SupplierRating rating={o.rating} compact />
+            <DeliveryInfo compact delivery={o.delivery} />
+          </li>
+        ))}
+      </ol>
+      {!located ? <p className="xsmall muted mb-0">النقل بتحسبه وصلة لما تحدد مكان التسليم والكمية وانت بتطلب.</p> : null}
+      <div className="btn-group">
         {isContractor ? (
-          <Link className="btn btn-cta btn-sm" to={`/contractor/browse?category=${categoryId}&masterItem=${item.id}`}>
+          <Link className="btn btn-cta" to={`/contractor/browse?category=${categoryId}&masterItem=${item.id}`}>
             اطلب من وصلة
           </Link>
         ) : signedIn ? null : (
-          <Link className="btn btn-cta btn-sm" to="/register?role=contractor">
+          <Link className="btn btn-cta" to="/register?role=contractor">
             سجّل واطلب
           </Link>
         )}
-        <WhatsappOrderButton
-          source="catalog"
-          label="اطلب على واتساب"
-          className="btn btn-success btn-sm"
-          intro={'السلام عليكم 👋\nشفت المنتج ده على *وصلة* وعايز أطلب'}
-          lines={[{ name: item.name, quantity: 0, unit: item.unit, masterItemId: item.id, priceRange: { min: cheapest.price, max: item.offers[item.offers.length - 1].price } }]}
-        />
       </div>
-    </article>
+    </div>
   );
 }

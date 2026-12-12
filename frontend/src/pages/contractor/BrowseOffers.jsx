@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { catalogService, offerService } from '../../services/offers.js';
 import { Loading, ErrorState, EmptyState, Spinner } from '../../components/common/Feedback.jsx';
 import OfferCard from '../../components/offers/OfferCard.jsx';
-import PriceAnalysis from '../../components/offers/PriceAnalysis.jsx';
 import PlaceOrderModal from '../../components/offers/PlaceOrderModal.jsx';
 import NearestLocationModal from '../../components/maps/NearestLocationModal.jsx';
 import Icon from '../../components/common/Icon.jsx';
@@ -37,6 +36,7 @@ export default function BrowseOffers() {
   const [nearestOpen, setNearestOpen] = useState(false);
   const [orderOffer, setOrderOffer] = useState(null);
   const [brand, setBrand] = useState('');
+  const [wide] = useState(() => window.matchMedia?.('(min-width: 900px)').matches ?? true);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -123,7 +123,19 @@ export default function BrowseOffers() {
         </button>
       </div>
 
-      <section className="card mb-4" aria-label="الفلاتر">
+      <div className="chip-tabs mb-3" role="tablist" aria-label="الأقسام">
+        <button type="button" role="tab" aria-selected={!filters.category} className={`chip-tab${!filters.category ? ' is-active' : ''}`} onClick={() => setFilters((f) => ({ ...f, category: '', masterItem: '' }))}>
+          الكل
+        </button>
+        {(categories.data || []).map((c) => (
+          <button key={c.id} type="button" role="tab" aria-selected={filters.category === c.id} className={`chip-tab${filters.category === c.id ? ' is-active' : ''}`} onClick={() => setFilters((f) => ({ ...f, category: c.id, masterItem: '' }))}>
+            {c.name}
+          </button>
+        ))}
+      </div>
+
+      <details className="card mb-4 filters-panel" open={wide} aria-label="الفلاتر">
+        <summary className="filters-panel__summary">الفلاتر والترتيب</summary>
         <div className="filters">
           <div className="field">
             <label htmlFor="f-category">القسم</label>
@@ -131,7 +143,7 @@ export default function BrowseOffers() {
               <option value="">كل الأقسام</option>
               {(categories.data || []).map((category) => (
                 <option key={category.id} value={category.id}>
-                  {category.icon} {category.name}
+                  {category.name}
                 </option>
               ))}
             </select>
@@ -219,7 +231,7 @@ export default function BrowseOffers() {
             </span>
           ) : null}
         </div>
-      </section>
+      </details>
 
       {loading && !result ? <Loading text="بنجيب العروض…" /> : null}
       {error ? <ErrorState error={error} onRetry={load} /> : null}
@@ -229,8 +241,13 @@ export default function BrowseOffers() {
           <section aria-labelledby="offers-title">
             <div className="section-title">
               <h2 id="offers-title">العروض</h2>
-              <span className="muted small" data-testid="offers-count">
-                {shown.length} عرض
+              <span className="row" style={{ gap: 'var(--space-3)' }}>
+                <span className="muted small" data-testid="offers-count">
+                  {shown.length} عرض
+                </span>
+                <Link to={`/contractor/analysis${filters.category ? `?category=${filters.category}` : ''}`} className="btn btn-outline btn-sm" data-testid="to-analysis">
+                  تحليل العروض
+                </Link>
               </span>
             </div>
             {shown.length === 0 ? (
@@ -245,8 +262,6 @@ export default function BrowseOffers() {
               </div>
             )}
           </section>
-
-          <PriceAnalysis analysis={result.analysis} locationActive={locationActive} />
         </>
       ) : null}
 

@@ -33,7 +33,7 @@ export default function PriceAnalysis({ analysis, locationActive }) {
             <ul className="list-plain small">
               {single.slice(0, 6).map((item) => (
                 <li key={item.masterItemId}>
-                  {item.categoryIcon} <strong>{item.itemName}</strong>: {item.reason}
+                  <strong>{item.itemName}</strong>: {item.reason}
                 </li>
               ))}
             </ul>
@@ -45,7 +45,7 @@ export default function PriceAnalysis({ analysis, locationActive }) {
             <article className="analysis-item" key={item.masterItemId} data-testid="analysis-item">
               <div className="row-between">
                 <h3 className="mb-0">
-                  {item.categoryIcon} {item.itemName} <span className="muted small">/ {item.unit}</span>
+                  {item.itemName} <span className="muted small">/ {item.unit}</span>
                 </h3>
                 <span className="muted small">
                   {item.offerCount} عرض من {item.supplierCount} مورد

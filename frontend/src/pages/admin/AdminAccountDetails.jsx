@@ -270,7 +270,7 @@ export default function AdminAccountDetails() {
                             <Link to={`/admin/offers/${o.id}`}>{o.itemName}</Link>
                           </td>
                           <td>
-                            {o.categoryIcon} {o.categoryName}
+                            {o.categoryName}
                           </td>
                           <td>{o.classType}</td>
                           <td className="small">{o.material}</td>

@@ -201,7 +201,7 @@ export default function AdminCatalog() {
                   {categories.data.map((category) => (
                     <tr key={category.id}>
                       <td className="bold">
-                        {category.icon} {category.name}
+                        {category.name}
                       </td>
                       <td>{category.itemCount}</td>
                       <td>
@@ -238,7 +238,7 @@ export default function AdminCatalog() {
                 <option value="">— اختار القسم —</option>
                 {(categories.data || []).map((category) => (
                   <option key={category.id} value={category.id}>
-                    {category.icon} {category.name}
+                    {category.name}
                   </option>
                 ))}
               </select>
@@ -318,7 +318,7 @@ export default function AdminCatalog() {
                     </td>
                     <td className="bold">{item.name}</td>
                     <td>
-                      {item.categoryIcon} {item.categoryName}
+                      {item.categoryName}
                     </td>
                     <td>
                       {item.defaultUnit}

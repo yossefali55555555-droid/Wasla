@@ -253,9 +253,6 @@ export default function AdminAccounts() {
                   aria-pressed={categoryFilter === c.id}
                   data-testid="dept-chip"
                 >
-                  <span className="dept-chip__icon" aria-hidden="true">
-                    {c.icon || '📦'}
-                  </span>
                   <span className="dept-chip__name">{c.name}</span>
                   <span className="dept-chip__count">
                     {roleFilter === 'supplier'

@@ -9,7 +9,6 @@ import { formatMoney } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import StatLink from '../../components/common/StatLink.jsx';
 import Money from '../../components/common/Money.jsx';
-import CalcHandoffCard from '../../components/contractor/CalcHandoffCard.jsx';
 
 export default function ContractorDashboard() {
   useDocumentTitle('لوحة المقاول');
@@ -29,7 +28,6 @@ export default function ContractorDashboard() {
         </Link>
       </div>
 
-      <CalcHandoffCard />
 
       <nav className="quick-actions" aria-label="اختصارات">
         <Link to="/contractor/browse" className="quick-action">

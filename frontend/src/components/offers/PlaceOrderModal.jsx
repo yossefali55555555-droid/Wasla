@@ -7,11 +7,13 @@ import QuantityStepper from '../orders/QuantityStepper.jsx';
 import { Spinner, FieldError } from '../common/Feedback.jsx';
 import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { previewTotal } from '../../utils/format.js';
+import { previewTotal, formatKm } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 import Money from '../common/Money.jsx';
 import DeliveryInfo from './DeliveryInfo.jsx';
 import TransportQuote from './TransportQuote.jsx';
+import SupplierRating from './SupplierRating.jsx';
+import ProductThumb from '../common/ProductThumb.jsx';
 import { useTransportQuote } from '../../hooks/useTransportQuote.js';
 
 /** Contractor places an order: quantity, optional note, delivery location on a map. */
@@ -89,10 +91,24 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
       }
     >
       <form id="place-order-form" className="form" onSubmit={submit} noValidate>
-        <div className="alert alert-info">
-          <strong>{offer.supplier.company || offer.supplier.name}</strong> — فئة {offer.classType} — {offer.material}
-          <br />
-          السعر: <Money value={offer.price} /> / {offer.unit}
+        <div className="order-product">
+          <ProductThumb imageId={offer.imageId} name={offer.itemName} size={88} />
+          <div className="order-product__info">
+            <div className="order-product__price">
+              <Money value={offer.price} /> <span className="muted small">/ {offer.unit}</span>
+            </div>
+            <div className="small">
+              فئة {offer.classType}
+              {offer.brand ? `، ماركة ${offer.brand}` : ''}
+              {offer.material ? `، ${offer.material}` : ''}
+            </div>
+            <div className="small">
+              <strong>{offer.supplier.company || offer.supplier.name}</strong>
+              {typeof offer.distanceKm === 'number' ? <span className="muted">، على بعد {formatKm(offer.distanceKm)}</span> : null}
+            </div>
+            <SupplierRating rating={offer.supplier.rating} compact />
+            {offer.description ? <div className="xsmall muted">{offer.description}</div> : null}
+          </div>
         </div>
 
         <div className="grid two">
