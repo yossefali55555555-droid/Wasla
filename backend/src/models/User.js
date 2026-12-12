@@ -149,15 +149,12 @@ userSchema.methods.ensureInviteCode = async function ensureInviteCode() {
 /** A supplier's transport terms for display; null until he sets them. */
 export function publicDelivery(d) {
   if (!d || !d.set) return null;
-  return { fee: d.fee || 0, perKm: d.perKm || 0, days: d.days ?? 1 };
+  return { days: d.days ?? 1 };
 }
 
-/** Transport estimate for a site distanceKm away (null when unknown). */
-export function transportEstimate(d, distanceKm) {
-  const p = publicDelivery(d);
-  if (!p) return null;
-  if (p.perKm && typeof distanceKm !== 'number') return null;
-  return Math.round(p.fee + (p.perKm ? p.perKm * distanceKm : 0));
+/** Transport is priced by Wasla per order now (services/transportService.js). */
+export function transportEstimate() {
+  return null;
 }
 
 userSchema.methods.toPublicJSON = function toPublicJSON() {

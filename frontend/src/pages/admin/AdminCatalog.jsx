@@ -8,6 +8,7 @@ import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import Icon from '../../components/common/Icon.jsx';
 import ProductThumb from '../../components/common/ProductThumb.jsx';
+import TransportRates from '../../components/admin/TransportRates.jsx';
 import { compressPhoto } from '../../utils/image.js';
 
 export default function AdminCatalog() {
@@ -90,6 +91,11 @@ export default function AdminCatalog() {
     const payload = {};
     if (name !== original.name) payload.name = name;
     if (defaultUnit !== original.defaultUnit) payload.defaultUnit = defaultUnit;
+    const kgText = String(editItem.unitKg ?? '').trim();
+    const kg = kgText === '' ? null : Number(kgText);
+    if (kg !== null && !(kg >= 0)) return setEditError('الوزن لازم يكون رقم.');
+    const tons = kg === null ? null : Math.round(kg) / 1000;
+    if (tons !== (original.unitTons ?? null)) payload.unitTons = tons;
     if (!Object.keys(payload).length) return setEditItem(null);
     setEditBusy(true);
     setEditError('');
@@ -314,7 +320,16 @@ export default function AdminCatalog() {
                     <td>
                       {item.categoryIcon} {item.categoryName}
                     </td>
-                    <td>{item.defaultUnit}</td>
+                    <td>
+                      {item.defaultUnit}
+                      <div className={`xsmall ${item.unitTons === null && item.guessTons === null ? 'text-warning' : 'muted'}`}>
+                        {item.unitTons !== null && item.unitTons !== undefined
+                          ? `${Math.round(item.unitTons * 1000).toLocaleString('ar-EG')} كجم`
+                          : item.guessTons !== null && item.guessTons !== undefined
+                            ? `≈ ${Math.round(item.guessTons * 1000).toLocaleString('ar-EG')} كجم`
+                            : 'الوزن مش معروف'}
+                      </div>
+                    </td>
                     <td>{item.offerCount}</td>
                     <td>
                       <div className="btn-group">
@@ -323,7 +338,7 @@ export default function AdminCatalog() {
                           className="btn btn-outline btn-sm"
                           onClick={() => {
                             setEditError('');
-                            setEditItem({ name: item.name, defaultUnit: item.defaultUnit, original: item });
+                            setEditItem({ name: item.name, defaultUnit: item.defaultUnit, unitKg: item.unitTons !== null && item.unitTons !== undefined ? String(Math.round(item.unitTons * 1000)) : '', original: item });
                           }}
                         >
                           عدّل
@@ -340,6 +355,8 @@ export default function AdminCatalog() {
           </div>
         ) : null}
       </section>
+
+      <TransportRates />
 
       <Modal
         open={Boolean(editItem)}
@@ -365,6 +382,22 @@ export default function AdminCatalog() {
             <div className="field mb-0">
               <label htmlFor="edit-item-unit">وحدة القياس</label>
               <input id="edit-item-unit" className="input" value={editItem.defaultUnit} onChange={(e) => setEditItem((x) => ({ ...x, defaultUnit: e.target.value }))} />
+            </div>
+            <div className="field mb-0">
+              <label htmlFor="edit-item-kg">وزن الوحدة بالكيلو (للنقل)</label>
+              <input
+                id="edit-item-kg"
+                className="input ltr"
+                inputMode="decimal"
+                value={editItem.unitKg}
+                placeholder={editItem.original.guessTons !== null && editItem.original.guessTons !== undefined ? String(Math.round(editItem.original.guessTons * 1000)) : 'مثلًا 50'}
+                onChange={(e) => setEditItem((x) => ({ ...x, unitKg: e.target.value }))}
+              />
+              <span className="field-hint">
+                {editItem.original.guessTons !== null && editItem.original.guessTons !== undefined
+                  ? `لو سبته فاضي بنحسبه ${Math.round(editItem.original.guessTons * 1000).toLocaleString('ar-EG')} كجم من اسم الوحدة.`
+                  : 'الوحدة دي مش معروف وزنها، فالنقل بيتحسب على أصغر عربية. اكتب الوزن عشان يتحسب صح.'}
+              </span>
             </div>
             {editItem.original.offerCount > 0 && editItem.defaultUnit.trim() !== editItem.original.defaultUnit ? (
               <div className="alert alert-warning mb-0">

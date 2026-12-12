@@ -33,6 +33,8 @@ import {
   loginSchema,
   profileSchema,
   offerBrandSchema,
+  transportRatesSchema,
+  transportQuoteSchema,
   offerCreateSchema,
   offerActiveSchema,
   browseQuerySchema,
@@ -140,6 +142,9 @@ router.get('/contractor/summary', ...contractor, h(orders.contractorSummary));
 router.get('/orders', ...approved, validate(ordersQuerySchema, 'query'), h(orders.listOrders));
 router.post('/orders', ...contractor, sensitiveLimiter, validate(orderCreateSchema), h(orders.createOrder));
 router.get('/orders/:id', ...approved, h(orders.getOrder));
+router.post('/transport/quote', ...approved, requireRole('contractor', 'admin', 'staff'), validate(transportQuoteSchema), h(orders.quoteOrderTransport));
+router.get('/admin/transport-rates', ...adminOnly, h(admin.getTransportRates));
+router.put('/admin/transport-rates', ...adminOnly, sensitiveLimiter, validate(transportRatesSchema), h(admin.setTransportRates));
 router.post('/orders/:id/confirm', ...supplier, sensitiveLimiter, validate(orderConfirmSchema), h(orders.confirmOrder));
 router.post('/orders/:id/reject', ...supplier, sensitiveLimiter, validate(orderRejectSchema), h(orders.rejectOrder));
 router.get('/orders/:id/messages', ...approved, h(messages.listMessages));

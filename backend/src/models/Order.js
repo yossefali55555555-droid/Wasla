@@ -71,11 +71,16 @@ const orderSchema = new mongoose.Schema(
       distanceKm: { type: Number, min: 0 },
       estimate: { type: Number, min: 0 },
       days: { type: Number, min: 0 },
-      // The supplier's price for this order's transport, set when confirming.
+      // Wasla's own price (services/transportService.js), fixed at ordering.
+      // Paid by the contractor to whoever delivers, outside the goods invoice.
+      by: { type: String, enum: ['wasla', 'supplier'] },
       amount: { type: Number, min: 0 },
+      vehicle: { type: String, trim: true },
+      trips: { type: Number, min: 1 },
+      perTrip: { type: Number, min: 0 },
+      weightTons: { type: Number, min: 0 },
+      weightKnown: { type: Boolean },
       setAt: { type: Date },
-      // Higher than what the contractor saw before ordering (or he saw no
-      // number): he may cancel until the goods are received.
       raised: { type: Boolean }
     },
 

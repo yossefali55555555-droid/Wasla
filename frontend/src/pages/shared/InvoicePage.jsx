@@ -10,6 +10,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { formatQty, formatDateTime } from '../../utils/format.js';
 import { elementToPdf, downloadBlob, canShareFiles, shareFile } from '../../utils/pdf.js';
 import Money from '../../components/common/Money.jsx';
+import { quoteDetails } from '../../utils/delivery.js';
 
 const invoiceNumber = (order) => `WS-${order.id.slice(-8).toUpperCase()}`;
 const party = (p) => (p ? p.company || p.name : '—');
@@ -45,6 +46,7 @@ export default function InvoicePage() {
   // Transport as fixed on the order: separate from the goods, paid to the supplier.
   const t = order.transport;
   const transportAmount = !t ? null : t.amount !== null ? t.amount : t.estimate !== null ? t.estimate : t.perKm ? null : t.fee;
+  const byWasla = t?.by === 'wasla';
   const filename = `wasla-${final ? 'invoice' : 'proforma'}-${invoiceNumber(order)}.pdf`;
   const title = `${final ? 'فاتورة' : 'فاتورة مبدئية'} ${invoiceNumber(order)} من وصلة`;
   const shareSupported = canShareFiles();
@@ -190,35 +192,29 @@ export default function InvoicePage() {
                 </div>
               </>
             ) : null}
+            <div className="inv-grand">
+              <span>{final ? 'المستحق للمورد (البضاعة)' : 'الإجمالي المتوقع للبضاعة'}</span>
+              <span><Money value={goods} /></span>
+            </div>
             {transportAmount !== null ? (
               <>
-                <div>
-                  <span>{final ? 'البضاعة (على الكمية المستلمة)' : 'البضاعة'}</span>
-                  <span><Money value={goods} /></span>
-                </div>
-                <div>
+                <div className="inv-transport">
                   <span>
-                    النقل
-                    {order.transport.perKm && order.transport.distanceKm !== null ? <span className="inv-small-inline"> ({formatQty(order.transport.distanceKm)} كم)</span> : null}
+                    النقل {byWasla ? '(للسواق اللي وصّل)' : '(للمورد)'}
+                    {byWasla ? <span className="inv-small-block">{quoteDetails(t)}</span> : null}
                   </span>
                   <span>{transportAmount === 0 ? 'مجاني' : <Money value={transportAmount} />}</span>
                 </div>
-                <div className="inv-grand">
-                  <span>{final ? 'المستحق للمورد' : 'الإجمالي المتوقع'}</span>
+                <div className="inv-total-all">
+                  <span>إجمالي اللي هيدفعه المقاول</span>
                   <span><Money value={goods + transportAmount} /></span>
                 </div>
               </>
             ) : (
-              <>
-                <div className="inv-grand">
-                  <span>{final ? 'المستحق للمورد' : 'الإجمالي المتوقع'}</span>
-                  <span><Money value={goods} /></span>
-                </div>
-                <div className="inv-note-row">
-                  <span>النقل</span>
-                  <span>{order.transport ? 'بالكيلو، بيتحدد مع المورد' : 'مش محسوب هنا، بيتحدد مع المورد'}</span>
-                </div>
-              </>
+              <div className="inv-note-row">
+                <span>النقل</span>
+                <span>ما اتحسبش للطلب ده، اتفق عليه مع المورد</span>
+              </div>
             )}
           </section>
 

@@ -14,6 +14,8 @@ import { formatQty, previewTotal } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
 import ProductThumb from '../../components/common/ProductThumb.jsx';
 import DeliveryInfo from '../../components/offers/DeliveryInfo.jsx';
+import TransportQuote from '../../components/offers/TransportQuote.jsx';
+import { useTransportQuote } from '../../hooks/useTransportQuote.js';
 import WhatsappOrderButton from '../../components/common/WhatsappOrderButton.jsx';
 
 const supplierLabel = (s) => s.company || s.name;
@@ -132,6 +134,7 @@ function CheckoutModal({ group, onClose }) {
   const [siteId, setSiteId] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const transport = useTransportQuote((group?.lines || []).map((l) => ({ offerId: l.offerId, quantity: l.quantity })), group ? location : null);
 
   useEffect(() => {
     setErrors({});
@@ -186,8 +189,7 @@ function CheckoutModal({ group, onClose }) {
         <div className="alert alert-info">
           <span>
             {group.lines.map((l) => `${formatQty(l.quantity)} ${l.unit} ${l.itemName}`).join('، ')}. الإجمالي التقريبي{' '}
-            <strong><Money value={groupTotal(group.lines)} /></strong>، والنقل منفصل:{' '}
-            <DeliveryInfo compact delivery={group.supplier.delivery} />
+            <strong><Money value={groupTotal(group.lines)} /></strong>، والنقل بيتحسب تحت أول ما تحدد مكان التسليم.
           </span>
         </div>
 
@@ -225,6 +227,7 @@ function CheckoutModal({ group, onClose }) {
           autoLocate
         />
         <FieldError message={errors.deliveryLocation || errors['deliveryLocation.lat']} />
+        <TransportQuote quote={transport.quotes?.[0]} loading={transport.loading} needsSite={!location} />
 
         <div className="field">
           <label htmlFor="cart-address">عنوان التسليم بالتفصيل</label>

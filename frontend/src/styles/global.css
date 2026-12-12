@@ -2471,3 +2471,11 @@ td.ltr, th.ltr { display: table-cell; }
 .inv-note-row { font-size: 12px; color: #5b6675; }
 .inv-small-inline { font-size: 12px; color: #5b6675; }
 .transport-raised { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }
+.transport-quote { display: grid; gap: .15rem; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-success) 7%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-success) 30%, var(--color-border)); }
+.transport-quote .icon { vertical-align: -3px; color: var(--color-success); }
+.inv-transport { padding-top: 6px; }
+.inv-total-all { border-top: 1px dashed #9aa4b1; padding-top: 6px; font-weight: 700; }
+.driver-fare { display: grid; grid-template-columns: 1fr auto; gap: .1rem var(--space-2); align-items: baseline; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-success) 9%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-success) 30%, var(--color-border)); }
+.driver-fare strong { font-size: var(--fs-lg); color: var(--color-success); }
+.driver-fare > .xsmall { grid-column: 1 / -1; }
+.inv-small-block { display: block; font-size: 12px; color: #5b6675; font-weight: 400; }

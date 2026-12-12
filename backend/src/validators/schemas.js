@@ -125,10 +125,32 @@ const money0 = (max, msg) =>
     .transform((v) => Math.round(v * 100) / 100);
 
 // Supplier transport terms: fixed per order + optional per km, and usual lead time.
+// Supplier's usual lead time. Transport itself is priced by Wasla.
 export const deliveryTermsSchema = z.object({
-  fee: money0(1000000, 'مبلغ النقل كبير زيادة.'),
-  perKm: money0(100000, 'سعر الكيلو كبير زيادة.').optional().default(0),
   days: z.coerce.number({ invalid_type_error: 'اختار ميعاد التسليم.' }).int().min(0).max(30)
+});
+
+const rateNumber = (max) => z.coerce.number({ invalid_type_error: 'لازم يكون رقم.' }).min(0, 'مينفعش بالسالب.').max(max, 'الرقم كبير زيادة.');
+export const transportRatesSchema = z.object({
+  roadFactor: z.coerce.number().min(1, 'أقل حاجة ١.').max(3, 'أكبر حاجة ٣.'),
+  vehicles: z
+    .array(
+      z.object({
+        type: trimmed(2, 40, 'اكتب نوع العربية.', 'الاسم طويل زيادة.'),
+        maxTons: z.coerce.number().positive('الحمولة لازم أكبر من صفر.').max(100),
+        base: rateNumber(100000),
+        perKm: rateNumber(10000),
+        min: rateNumber(100000),
+        bulkOnly: z.boolean().optional().default(false)
+      })
+    )
+    .min(1, 'لازم عربية واحدة على الأقل.')
+    .max(12)
+});
+
+export const transportQuoteSchema = z.object({
+  items: z.array(z.object({ offerId: objectId('العرض مش صحيح.'), quantity: z.coerce.number().positive().max(1000000) })).min(1).max(60),
+  location: latLng
 });
 
 export const profileSchema = z.object({
@@ -288,12 +310,7 @@ export const orderConfirmSchema = z.object({
     .refine((value) => !Number.isNaN(Date.parse(value)), 'ميعاد التسليم مش صحيح.')
     .transform((value) => new Date(value))
     .refine((date) => date.getTime() > Date.now() - 10 * 60 * 1000, 'ميعاد التسليم لازم يكون في المستقبل.')
-    .refine((date) => date.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'ميعاد التسليم بعيد أوي.'),
-  transportFee: z.coerce
-    .number({ required_error: 'اكتب سعر النقل للطلبية دي (٠ لو مجاني).', invalid_type_error: 'اكتب سعر النقل للطلبية دي (٠ لو مجاني).' })
-    .min(0, 'سعر النقل مينفعش يكون بالسالب.')
-    .max(1000000, 'سعر النقل كبير زيادة.')
-    .transform((v) => Math.round(v * 100) / 100)
+    .refine((date) => date.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'ميعاد التسليم بعيد أوي.')
 });
 
 export const orderRescheduleSchema = z.object({
@@ -403,9 +420,11 @@ export const masterItemSchema = z.object({
 export const masterItemUpdateSchema = z
   .object({
     name: trimmed(2, 120, 'اسم المنتج لازم يكون حرفين على الأقل.', 'اسم المنتج طويل زيادة.').optional(),
-    defaultUnit: trimmed(1, 30, 'وحدة القياس مطلوبة.', 'وحدة القياس طويلة زيادة.').optional()
+    defaultUnit: trimmed(1, 30, 'وحدة القياس مطلوبة.', 'وحدة القياس طويلة زيادة.').optional(),
+    // Tons per unit for transport pricing; null clears it (guess from the unit).
+    unitTons: z.union([z.null(), z.coerce.number().min(0, 'الوزن مينفعش بالسالب.').max(100, 'الوزن كبير زيادة.')]).optional()
   })
-  .refine((v) => v.name !== undefined || v.defaultUnit !== undefined, { message: 'مفيش حاجة تتعدل.' });
+  .refine((v) => v.name !== undefined || v.defaultUnit !== undefined || v.unitTons !== undefined, { message: 'مفيش حاجة تتعدل.' });
 
 export const adminListQuerySchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional().or(z.literal('').transform(() => undefined)),

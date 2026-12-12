@@ -17,7 +17,7 @@ import SecureImage from '../../components/common/SecureImage.jsx';
 import { formatQty, formatDateLong, formatDateTime } from '../../utils/format.js';
 import Icon from '../../components/common/Icon.jsx';
 import Money from '../../components/common/Money.jsx';
-import { leadTimeText } from '../../utils/delivery.js';
+import { leadTimeText, quoteDetails } from '../../utils/delivery.js';
 
 function backPathFor(role) {
   if (role === 'admin') return '/admin/orders';
@@ -219,10 +219,10 @@ export default function OrderDetailsPage() {
       {isSupplier && order.status === 'pending' ? (
         <div className="card mb-4">
           <h2>الطلب مستني ردّك</h2>
-          <p className="muted">أكّد الطلب وحدد ميعاد التسليم وسعر النقل، أو ارفضه لو مش متاح.</p>
+          <p className="muted">أكّد الطلب وحدد ميعاد التسليم، أو ارفضه لو مش متاح.</p>
           <div className="btn-group">
             <button type="button" className="btn btn-success" onClick={() => setModal('confirm')} data-testid="supplier-confirm">
-              <Icon name="check" size={18} /> أكّد وحدد الميعاد والنقل
+              <Icon name="check" size={18} /> أكّد وحدد الميعاد
             </button>
             <button type="button" className="btn btn-danger-outline" onClick={() => setModal('reject')}>
               ارفض الطلب
@@ -417,33 +417,21 @@ export default function OrderDetailsPage() {
                 </dd>
               </div>
               <div>
-                <dt>النقل (منفصل عن الفاتورة)</dt>
+                <dt>النقل (بيتدفع للسواق)</dt>
                 <dd data-testid="order-transport">
                   {order.transport && order.transport.amount !== null ? (
                     <>
                       {order.transport.amount ? <Money value={order.transport.amount} /> : 'مجاني'}
-                      <div className="muted small">حدده المورد وهو بيأكد الطلب</div>
-                    </>
-                  ) : order.transport ? (
-                    <>
-                      <span className="muted small">تقدير قبل التأكيد: </span>
-                      {!order.transport.fee && !order.transport.perKm ? (
-                        'مجاني'
-                      ) : order.transport.estimate !== null ? (
-                        <>
-                          حوالي <Money value={order.transport.estimate} />
-                          {order.transport.perKm && order.transport.distanceKm !== null ? (
-                            <span className="muted small"> ({formatQty(order.transport.distanceKm)} كم)</span>
-                          ) : null}
-                        </>
-                      ) : (
-                        <Money value={order.transport.fee} />
-                      )}
-                      {order.transport.days !== null ? <div className="muted small">بيوصل عادةً {leadTimeText(order.transport.days)} من التأكيد</div> : null}
+                      <div className="muted small">
+                        {order.transport.by === 'wasla' ? `${quoteDetails(order.transport)}. سعر وصلة، اتثبت وقت الطلب.` : 'حدده المورد وهو بيأكد الطلب.'}
+                      </div>
                     </>
                   ) : (
-                    <span className="muted">المورد بيحدده وهو بيأكد الطلب</span>
+                    <span className="muted">ما اتحسبش للطلب ده. اتفق عليه مع المورد.</span>
                   )}
+                  {order.transport?.days !== null && order.transport?.days !== undefined ? (
+                    <div className="muted small">المورد بيوصّل عادةً {leadTimeText(order.transport.days)} من التأكيد</div>
+                  ) : null}
                 </dd>
               </div>
               {order.note ? (

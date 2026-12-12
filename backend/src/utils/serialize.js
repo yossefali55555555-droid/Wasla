@@ -131,6 +131,7 @@ export function serializeOrder(order, viewer) {
     transport:
       order.transport && (order.transport.set || typeof order.transport.amount === 'number')
         ? {
+            by: order.transport.by || 'supplier',
             quoted: Boolean(order.transport.set),
             fee: order.transport.fee || 0,
             perKm: order.transport.perKm || 0,
@@ -138,6 +139,11 @@ export function serializeOrder(order, viewer) {
             distanceKm: order.transport.distanceKm ?? null,
             estimate: order.transport.estimate ?? null,
             amount: order.transport.amount ?? null,
+            vehicle: order.transport.vehicle || '',
+            trips: order.transport.trips ?? null,
+            perTrip: order.transport.perTrip ?? null,
+            weightTons: order.transport.weightTons ?? null,
+            weightKnown: order.transport.weightKnown !== false,
             raised: Boolean(order.transport.raised)
           }
         : null,

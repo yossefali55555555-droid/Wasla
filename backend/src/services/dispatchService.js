@@ -158,6 +158,11 @@ export function serializeForDriver(order, driverId, here = null) {
       phone: mine ? contractor.phone || '' : undefined
     },
     tripKm: km(pickup, dropoff),
+    // What the driver collects from the contractor on delivery (Wasla's price).
+    fare:
+      order.transport && typeof order.transport.amount === 'number'
+        ? { amount: order.transport.amount, vehicle: order.transport.vehicle || '', trips: order.transport.trips || 1, weightTons: order.transport.weightTons ?? null }
+        : null,
     fromMeKm: here ? km(here, pickup) : null,
     // The driver hands this to the contractor on site.
     deliveryPin: mine && active ? order.deliveryPin || null : null,

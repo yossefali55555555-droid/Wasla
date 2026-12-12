@@ -180,7 +180,7 @@ export default function SupplierOffers() {
       {!user.delivery ? (
         <div className="alert alert-warning" data-testid="delivery-nudge">
           <span>
-            حدد <strong>النقل وميعاد التسليم</strong> من البروفايل. المقاول بيشوفهم جنب كل عرض، والعروض اللي فيها النقل واضح بتتطلب أكتر.{' '}
+            حدد <strong>ميعاد التسليم</strong> بتاعك من البروفايل. المقاول بيشوفه جنب كل عرض قبل ما يطلب.{' '}
             <Link to="/profile#delivery">حددهم دلوقتي</Link>
           </span>
         </div>

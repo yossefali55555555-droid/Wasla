@@ -1,6 +1,16 @@
 import mongoose from 'mongoose';
 import { User, Offer, Order, Category, MasterItem, CatalogImage } from '../models/index.js';
 import { processCatalogImage } from '../services/imageService.js';
+import { defaultUnitTons, getRates, saveRates, DEFAULT_RATES } from '../services/transportService.js';
+
+/** Transport rate table (admin). */
+export async function getTransportRates(req, res) {
+  res.json({ rates: await getRates(), defaults: DEFAULT_RATES });
+}
+
+export async function setTransportRates(req, res) {
+  res.json({ rates: await saveRates(req.body) });
+}
 import { notifyUser } from '../services/notificationService.js';
 import { serializeOffer, serializeOrder } from '../utils/serialize.js';
 import { badRequest, notFound, conflict } from '../utils/AppError.js';
@@ -420,6 +430,8 @@ export async function listMasterItems(req, res) {
       categoryName: item.category?.name || '',
       categoryIcon: item.category?.icon || '',
       imageId: item.image ? item.image.toString() : null,
+      unitTons: item.unitTons ?? null,
+      guessTons: defaultUnitTons(item.defaultUnit, item.name),
       offerCount: countMap.get(item._id.toString()) || 0
     }))
   });
@@ -461,6 +473,7 @@ export async function updateMasterItem(req, res) {
   const unitChanged = defaultUnit !== item.defaultUnit;
   item.name = name;
   item.defaultUnit = defaultUnit;
+  if (req.body.unitTons !== undefined) item.unitTons = req.body.unitTons === null ? undefined : req.body.unitTons;
   await item.save();
   let updatedOffers = 0;
   if (unitChanged) {
@@ -477,6 +490,9 @@ export async function updateMasterItem(req, res) {
       categoryId: item.category.toString(),
       categoryName: category?.name || '',
       categoryIcon: category?.icon || '',
+      imageId: item.image ? item.image.toString() : null,
+      unitTons: item.unitTons ?? null,
+      guessTons: defaultUnitTons(item.defaultUnit, item.name),
       offerCount
     },
     updatedOffers

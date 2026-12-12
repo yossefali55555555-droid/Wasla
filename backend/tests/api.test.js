@@ -336,14 +336,10 @@ test('only pending → confirmed is allowed and payment info appears after confi
 
   const expected = new Date(Date.now() + 2 * 86400000);
   res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: expected.toISOString() });
-  assert.equal(res.status, 400, 'transport price is required when confirming');
-  res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/confirm`, { expectedDelivery: expected.toISOString(), transportFee: 0 });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.order.status, 'confirmed');
-  assert.equal(res.body.order.transport.amount, 0);
-  assert.equal(res.body.order.canCancelForTransport, false, 'free transport: no late cancel');
   res = await ctx.contractor.post(`/api/orders/${ctx.orderId}/cancel`, {});
-  assert.equal(res.status, 409, 'confirmed order with fair transport cannot be cancelled');
+  assert.equal(res.status, 409, 'confirmed orders cannot be cancelled');
 
   res = await ctx.contractor.get(`/api/orders/${ctx.orderId}`);
   const order = res.body.order;
@@ -1405,20 +1401,20 @@ test('whatsapp ordering: number setting, drafts, staff accounts, orders entered 
   assert.equal(res.status, 403);
 });
 
-test('transport priced above the estimate lets the contractor cancel before delivery', async () => {
-  const base = { deliveryLocation: { lat: 30.06, lng: 31.24 }, deliveryAddress: 'التجمع' };
-  await models.User.updateOne({ _id: ctx.supplierId }, { $set: { delivery: { set: true, fee: 200, perKm: 0, days: 1 } } });
-  let res = await ctx.contractor.post('/api/orders', { ...base, offerId: ctx.offerId, quantity: 1 });
+test('transport is priced by Wasla per order and shown before ordering', async () => {
+  const location = { lat: 30.06, lng: 31.24 };
+  let res = await ctx.contractor.post('/api/transport/quote', { items: [{ offerId: ctx.offerId, quantity: 2 }], location });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const quote = res.body.quotes[0];
+  assert.ok(quote.amount > 0, 'a price');
+  assert.ok(quote.vehicle && quote.trips >= 1);
+  res = await ctx.contractor.post('/api/orders', { deliveryLocation: location, deliveryAddress: 'التجمع', offerId: ctx.offerId, quantity: 2 });
   assert.equal(res.status, 201, JSON.stringify(res.body));
-  const id = res.body.order.id;
-  assert.equal(res.body.order.transport.estimate, 200, 'estimate fixed at ordering');
-  res = await ctx.supplier.post(`/api/orders/${id}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString(), transportFee: 450 });
-  assert.equal(res.status, 200, JSON.stringify(res.body));
-  assert.equal(res.body.order.transport.amount, 450);
-  assert.equal(res.body.order.transport.raised, true);
-  res = await ctx.contractor.post(`/api/orders/${id}/cancel`, { reason: 'النقل غالي' });
-  assert.equal(res.status, 200, JSON.stringify(res.body));
-  assert.equal(res.body.order.status, 'rejected');
-  assert.ok(await models.Notification.findOne({ user: ctx.supplierId, link: `/orders/${id}`, message: /سعر النقل/ }), 'supplier told');
-  await models.User.updateOne({ _id: ctx.supplierId }, { $set: { 'delivery.set': false } });
+  assert.equal(res.body.order.transport.by, 'wasla');
+  assert.equal(res.body.order.transport.amount, quote.amount, 'same price as the quote');
+  res = await ctx.supplier.get('/api/admin/transport-rates');
+  assert.equal(res.status, 403, 'only the admin edits the rates');
+  res = await ctx.admin.get('/api/admin/transport-rates');
+  assert.equal(res.status, 200);
+  assert.ok(res.body.rates.vehicles.length >= 1);
 });

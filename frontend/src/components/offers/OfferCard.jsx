@@ -54,7 +54,7 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
           <SupplierRating rating={offer.supplier.rating} />
         </span>
         <span><Icon name="clipboard" size={16} /> الخامة: {offer.material}</span>
-        <DeliveryInfo delivery={offer.supplier.delivery} estimate={offer.transportEstimate} />
+        <DeliveryInfo delivery={offer.supplier.delivery} />
         {offer.supplier.address ? <span><Icon name="pin" size={16} /> {offer.supplier.address}</span> : null}
         {showDistance && typeof offer.distanceKm === 'number' ? (
           <span className="distance" data-testid="offer-distance">

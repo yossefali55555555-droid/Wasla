@@ -11,6 +11,8 @@ import { previewTotal } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 import Money from '../common/Money.jsx';
 import DeliveryInfo from './DeliveryInfo.jsx';
+import TransportQuote from './TransportQuote.jsx';
+import { useTransportQuote } from '../../hooks/useTransportQuote.js';
 
 /** Contractor places an order: quantity, optional note, delivery location on a map. */
 export default function PlaceOrderModal({ offer, open, onClose, initialLocation }) {
@@ -24,6 +26,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
   const [siteId, setSiteId] = useState(null);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const transport = useTransportQuote(offer ? [{ offerId: offer.id, quantity: Number(quantity) || 0 }] : [], offer ? location : null);
 
   useEffect(() => {
     if (open) {
@@ -102,7 +105,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
               <span className="muted small">الإجمالي التقريبي</span>
               <span className="money-final"><Money value={previewTotal(offer.price, quantity)} /></span>
             </div>
-            <span className="small"><DeliveryInfo compact delivery={offer.supplier?.delivery} estimate={offer.transportEstimate} /></span>
+            <span className="small"><DeliveryInfo compact delivery={offer.supplier?.delivery} /></span>
             <span className="xsmall muted">السعر بيتثبت على الطلب لحظة الإرسال، وأي تغيير بعد كده مش هيأثر عليه.</span>
           </div>
         </div>
@@ -143,6 +146,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
           />
         ) : null}
         <FieldError message={errors.deliveryLocation || errors['deliveryLocation.lat']} />
+        <TransportQuote quote={transport.quotes?.[0]} loading={transport.loading} needsSite={!location} />
 
         <div className="field">
           <label htmlFor="order-address">عنوان التسليم بالتفصيل</label>

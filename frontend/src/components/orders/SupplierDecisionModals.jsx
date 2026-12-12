@@ -20,12 +20,7 @@ export function ConfirmOrderModal({ order, open, onClose, onDone }) {
   const minDate = useMemo(() => localISODate(0), []);
   const [date, setDate] = useState(() => localISODate(1));
   const [time, setTime] = useState('10:00');
-  // What the contractor saw before ordering (from the supplier's own terms).
-  const quoted = order.transport?.quoted && order.transport.estimate !== null ? order.transport.estimate : null;
-  const [fee, setFee] = useState(() => (quoted !== null ? String(quoted) : order.transport?.quoted && !order.transport.perKm ? String(order.transport.fee) : ''));
   const [error, setError] = useState('');
-  const feeNumber = fee.trim() === '' ? NaN : Number(fee.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.'));
-  const raised = Number.isFinite(feeNumber) && (quoted === null ? feeNumber > 0 : feeNumber > quoted);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event) => {
@@ -45,17 +40,13 @@ export function ConfirmOrderModal({ order, open, onClose, onDone }) {
       setError('الميعاد لازم يكون في المستقبل.');
       return;
     }
-    if (!(feeNumber >= 0)) {
-      setError('اكتب سعر النقل للطلبية دي (اكتب ٠ لو مجاني).');
-      return;
-    }
     setBusy(true);
     try {
-      const updated = await orderService.confirm(order.id, when.toISOString(), feeNumber);
+      const updated = await orderService.confirm(order.id, when.toISOString());
       onDone(updated);
       toast.success('تم تأكيد الطلب وبلّغنا المقاول بميعاد التسليم.');
     } catch (err) {
-      setError(err.fields?.expectedDelivery || err.fields?.transportFee || err.message);
+      setError(err.fields?.expectedDelivery || err.message);
     } finally {
       setBusy(false);
     }
@@ -65,7 +56,7 @@ export function ConfirmOrderModal({ order, open, onClose, onDone }) {
     <Modal
       open={open}
       onClose={busy ? undefined : onClose}
-      title="تأكيد الطلب: ميعاد التسليم والنقل"
+      title="تأكيد الطلب وتحديد ميعاد التسليم"
       footer={
         <>
           <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
@@ -94,28 +85,6 @@ export function ConfirmOrderModal({ order, open, onClose, onDone }) {
             </label>
             <input id="delivery-time" type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} required />
           </div>
-        </div>
-        <div className="field">
-          <label htmlFor="transport-fee">
-            سعر النقل للطلبية دي (ج.م)<span className="required">*</span>
-          </label>
-          <input id="transport-fee" className="input ltr" inputMode="decimal" placeholder="٠ لو مجاني" value={fee} onChange={(e) => setFee(e.target.value)} required data-testid="transport-fee" />
-          <span className="field-hint">
-            {quoted !== null ? (
-              <>
-                المقاول شاف قبل ما يطلب إن النقل حوالي <Money value={quoted} />
-                {order.transport.distanceKm !== null ? ` (${formatQty(order.transport.distanceKm)} كم)` : ''}.
-              </>
-            ) : (
-              'المقاول ما شافش رقم للنقل قبل ما يطلب.'
-            )}{' '}
-            النقل بيتدفع لك لوحده، برا فاتورة البضاعة.
-          </span>
-          {raised ? (
-            <div className="alert alert-warning small mt-1">
-              {quoted !== null ? 'السعر ده أعلى من اللي المقاول شافه' : 'المقاول ما كانش شايف سعر للنقل'}، فهيقدر يلغي الطلب قبل الاستلام لو مش مناسبه.
-            </div>
-          ) : null}
         </div>
         <p className="small muted mb-0">بعد التأكيد، المقاول هيشوف رقم الدفع ورقم موبايلك علشان يتواصل معاك.</p>
         <FieldError message={error} />

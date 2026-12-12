@@ -10,6 +10,7 @@ import { openDispatch, refreshDriverRating } from '../services/dispatchService.j
 import { refreshSupplierRating } from '../services/supplierRating.js';
 import { generateDeliveryPin, samePin, computeSeal, verifySeal, SEAL_VERSION, FAR_FROM_SITE_KM } from '../services/deliverySeal.js';
 import { lineTotal, roundMoney, roundQuantity, formatEGP, formatQuantity } from '../utils/money.js';
+import { getRates, quoteTransport } from '../services/transportService.js';
 import { AppError, badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
 import { deliveryFieldsSchema } from '../validators/schemas.js';
 
@@ -66,7 +67,7 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
 
   const ids = requested.map((r) => r.offerId);
   const offers = await Offer.find({ _id: { $in: ids } })
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image unitTons defaultUnit')
     .populate('category', 'name')
     .populate('supplier', 'name company status delivery location');
   const byId = new Map(offers.map((o) => [o._id.toString(), o]));
@@ -117,15 +118,33 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
 
   const originalTotal = roundMoney(lines.reduce((sum, l) => sum + l.lineTotal, 0));
 
-  // Transport is separate from the goods: snapshot the supplier's terms now.
+  // Transport: Wasla's own price for this load and distance, fixed now. The
+  // contractor pays it to whoever delivers, outside the goods invoice.
   const terms = publicDelivery(supplier.delivery);
-  let transport = { set: false };
-  if (terms) {
-    const from = fromPoint(supplier.location);
-    const distanceKm = from ? roundKm(haversineKm(from, deliveryLocation)) : undefined;
-    const estimate = terms.perKm && distanceKm === undefined ? undefined : roundMoney(terms.fee + (terms.perKm ? terms.perKm * distanceKm : 0));
-    transport = { set: true, fee: terms.fee, perKm: terms.perKm, days: terms.days, ...(distanceKm !== undefined ? { distanceKm } : {}), ...(estimate !== undefined ? { estimate } : {}) };
-  }
+  const from = fromPoint(supplier.location);
+  const quote = from
+    ? quoteTransport(
+        await getRates(),
+        lines.map((l) => ({ unit: l.unit, itemName: l.itemName, quantity: l.quantity, unitTons: byId.get(String(l.offer))?.masterItem?.unitTons })),
+        from,
+        deliveryLocation
+      )
+    : null;
+  const transport = quote
+    ? {
+        set: true,
+        by: 'wasla',
+        amount: quote.amount,
+        vehicle: quote.vehicle,
+        trips: quote.trips,
+        perTrip: quote.perTrip,
+        weightTons: quote.weightTons,
+        weightKnown: quote.weightKnown,
+        distanceKm: quote.distanceKm,
+        ...(terms ? { days: terms.days } : {}),
+        setAt: new Date()
+      }
+    : { set: false };
   const single = lines.length === 1 ? lines[0] : null;
   const order = await Order.create({
     items: lines,
@@ -168,6 +187,34 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
 
   await order.populate(ORDER_POPULATE);
   return order;
+}
+
+/**
+ * Transport price before ordering: the same calculation placeOrder fixes on
+ * the order. items from one or more suppliers; one quote per supplier.
+ */
+export async function quoteOrderTransport(req, res) {
+  const { items, location } = req.body;
+  const offers = await Offer.find({ _id: { $in: items.map((i) => i.offerId) } })
+    .populate('masterItem', 'name unitTons')
+    .populate('supplier', 'location delivery')
+    .lean();
+  const byId = new Map(offers.map((o) => [String(o._id), o]));
+  const groups = new Map();
+  items.forEach((i) => {
+    const o = byId.get(String(i.offerId));
+    if (!o || !o.supplier || !o.masterItem) return;
+    const key = String(o.supplier._id);
+    if (!groups.has(key)) groups.set(key, { supplier: o.supplier, lines: [] });
+    groups.get(key).lines.push({ unit: o.unit, itemName: o.masterItem.name, quantity: i.quantity, unitTons: o.masterItem.unitTons });
+  });
+  const rates = await getRates();
+  const quotes = [...groups.entries()].map(([supplierId, g]) => {
+    const q = quoteTransport(rates, g.lines, fromPoint(g.supplier.location), location);
+    const terms = publicDelivery(g.supplier.delivery);
+    return { supplierId, ...(q || { amount: null }), days: terms ? terms.days : null };
+  });
+  res.json({ quotes });
 }
 
 export async function createOrder(req, res) {
@@ -227,11 +274,6 @@ export async function confirmOrder(req, res) {
   if (order.status !== 'pending') throw conflict('الطلب ده اتأكد أو اترفض قبل كده.');
 
   const now = new Date();
-  // Transport is priced per order by the supplier. The contractor may cancel
-  // when it's above the estimate he saw before ordering (or he saw none).
-  const amount = req.body.transportFee;
-  const quoted = order.transport?.set && typeof order.transport.estimate === 'number' ? order.transport.estimate : null;
-  const raised = quoted === null ? amount > 0 : amount > quoted;
   // Atomic transition guards against double submissions.
   const updated = await Order.findOneAndUpdate(
     { _id: order._id, supplier: req.user._id, status: 'pending' },
@@ -241,10 +283,7 @@ export async function confirmOrder(req, res) {
         confirmedAt: now,
         expectedDelivery: req.body.expectedDelivery,
         deliveryPin: generateDeliveryPin(),
-        deliveryPinFailures: 0,
-        'transport.amount': amount,
-        'transport.setAt': now,
-        'transport.raised': raised
+        deliveryPinFailures: 0
       }
     },
     { new: true }
@@ -253,9 +292,7 @@ export async function confirmOrder(req, res) {
 
   await notifyUser(
     updated.contractor._id,
-    `${req.user.company || req.user.name} أكّد طلبك (${updated.itemName}). التسليم المتوقع: ${formatCairoDateTime(updated.expectedDelivery)}. النقل: ${amount ? formatEGP(amount) : 'مجاني'}${
-      raised ? (quoted === null ? '، ولو مش مناسبك تقدر تلغي الطلب قبل الاستلام' : ` (أعلى من ${formatEGP(quoted)} اللي كانت ظاهرة لك، فتقدر تلغي الطلب قبل الاستلام لو مش مناسبك)`) : ''
-    }. بيانات الدفع ورقم المورد ظاهرين في تفاصيل الطلب. وقت الاستلام هتحتاج كود التسليم اللي مع السواق.`,
+    `${req.user.company || req.user.name} أكّد طلبك (${updated.itemName}). التسليم المتوقع: ${formatCairoDateTime(updated.expectedDelivery)}. بيانات الدفع ورقم المورد ظاهرين في تفاصيل الطلب. وقت الاستلام هتحتاج كود التسليم اللي مع السواق.`,
     `/orders/${updated._id}`
   );
 

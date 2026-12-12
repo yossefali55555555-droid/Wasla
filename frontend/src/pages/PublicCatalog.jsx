@@ -166,7 +166,7 @@ function ProductCard({ item, categoryId, expanded, onToggle, located, isContract
           <Money value={cheapest.price} />
         </span>
       </div>
-      <DeliveryInfo compact delivery={cheapest.delivery} estimate={cheapest.transportEstimate} />
+      <DeliveryInfo compact delivery={cheapest.delivery} />
 
       <button type="button" className="btn btn-ghost btn-sm catalog-card__toggle" aria-expanded={expanded} onClick={onToggle}>
         <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={16} /> {expanded ? 'اقفل العروض' : `قارن ${count === 1 ? 'العرض' : `الـ${formatQty(count)} عروض`}`}
@@ -189,7 +189,7 @@ function ProductCard({ item, categoryId, expanded, onToggle, located, isContract
                 {typeof o.distanceKm === 'number' ? `، على بعد ${formatQty(o.distanceKm)} كم` : ''}
               </div>
               <SupplierRating rating={o.rating} compact />
-              <DeliveryInfo compact delivery={o.delivery} estimate={o.transportEstimate} />
+              <DeliveryInfo compact delivery={o.delivery} />
             </li>
           ))}
           {!located && item.offers.some((o) => o.delivery?.perKm) ? <li className="xsmall muted">دوس «احسب النقل لموقعي» فوق عشان تشوف النقل بالمسافة.</li> : null}

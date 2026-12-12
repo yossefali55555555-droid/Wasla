@@ -5,7 +5,8 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { Loading, ErrorState, BackLink, Spinner } from '../../components/common/Feedback.jsx';
 import Icon from '../../components/common/Icon.jsx';
-import { formatDateTime } from '../../utils/format.js';
+import { formatDateTime, formatQty } from '../../utils/format.js';
+import Money from '../../components/common/Money.jsx';
 import { driverService, dayKey, DAY_LABELS, mapsDirections } from '../../services/driver.js';
 
 const qty = (v) => Number(v).toLocaleString('ar-EG');
@@ -102,6 +103,14 @@ export default function DriverOrderPage() {
           <Icon name="calendar" size={16} /> ميعاد التسليم: {job.expectedDelivery ? formatDateTime(job.expectedDelivery) : 'لسه متحددش'}
           {km(job.tripKm) ? ` · المشوار ${km(job.tripKm)}` : ''}
         </p>
+        {job.fare ? (
+          <div className="driver-fare" data-testid="driver-fare">
+            <span>أجرة النقل <span className="xsmall muted">(بتاخدها من المقاول وقت التسليم)</span></span>
+            <strong><Money value={job.fare.amount} /></strong>
+            <span className="xsmall muted">{job.fare.vehicle}{job.fare.trips > 1 ? ` × ${job.fare.trips} نقلات` : ''}{job.fare.weightTons ? `، ${formatQty(job.fare.weightTons)} طن` : ''}</span>
+          </div>
+        ) : null}
+        
         <table className="table table-compact">
           <thead>
             <tr>

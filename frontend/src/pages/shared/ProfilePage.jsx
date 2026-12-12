@@ -32,11 +32,7 @@ export default function ProfilePage() {
     paymentNumber: user.paymentNumber || '',
     accountNumber: user.accountNumber || ''
   });
-  const [delivery, setDelivery] = useState({
-    fee: user.delivery ? String(user.delivery.fee) : '',
-    perKm: user.delivery?.perKm ? String(user.delivery.perKm) : '',
-    days: user.delivery ? String(user.delivery.days) : '1'
-  });
+  const [delivery, setDelivery] = useState({ days: user.delivery ? String(user.delivery.days) : '' });
   const [location, setLocation] = useState(user.location ? { ...user.location, source: 'saved' } : null);
   const [editLocation, setEditLocation] = useState(isSupplier && !user.location);
   const [errors, setErrors] = useState({});
@@ -52,10 +48,6 @@ export default function ProfilePage() {
     if (isSupplier && form.paymentNumber.trim().length < 6) next.paymentNumber = 'رقم الدفع مطلوب.';
     if (isSupplier && !location) next.location = 'حدد مكان نشاطك.';
     if (isSupplier && location && location.source === 'default') next.location = 'حرّك الدبوس لمكان نشاطك الحقيقي.';
-    const fee = toNumberOrEmpty(delivery.fee);
-    const perKm = toNumberOrEmpty(delivery.perKm);
-    if (isSupplier && (fee === '' ? delivery.perKm.trim() !== '' : !(fee >= 0))) next.deliveryFee = 'اكتب مبلغ النقل للطلب (اكتب ٠ لو مجاني).';
-    if (isSupplier && perKm !== '' && !(perKm >= 0)) next.deliveryPerKm = 'رقم مش صحيح.';
     if (isDriver && !vehicle.vehicleType) next.vehicleType = 'اختار نوع العربية.';
     const cap = toNumberOrEmpty(vehicle.capacityTons);
     if (isDriver && cap !== '' && !(cap > 0 && cap <= 100)) next.capacityTons = 'الحمولة رقم من ١ لـ ١٠٠ طن.';
@@ -72,7 +64,7 @@ export default function ProfilePage() {
         paymentNumber: form.paymentNumber.trim(),
         accountNumber: form.accountNumber.trim()
       };
-      if (isSupplier && fee !== '') payload.delivery = { fee, perKm: perKm === '' ? 0 : perKm, days: Number(delivery.days) };
+      if (isSupplier && delivery.days !== '') payload.delivery = { days: Number(delivery.days) };
       if (location && location.source !== 'default') payload.location = { lat: location.lat, lng: location.lng };
       if (isDriver) {
         payload.vehicleType = vehicle.vehicleType;
@@ -161,25 +153,15 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <h2 className="mb-0" id="delivery">النقل وميعاد التسليم</h2>
+            <h2 className="mb-0" id="delivery">ميعاد التسليم</h2>
             <p className="small muted mb-0">
-              ده التقدير اللي المقاول بيشوفه جنب كل عرض قبل ما يطلب. السعر النهائي للنقل بتكتبه انت وانت بتأكد كل طلبية، ولو طلع أعلى من التقدير المقاول يقدر يلغي قبل الاستلام. النقل منفصل عن فاتورة البضاعة.
+              المقاول بيشوفه جنب كل عرض قبل ما يطلب. سعر النقل وصلة بتحسبه لكل طلب حسب الكمية والمسافة، والمقاول بيدفعه للي وصّل، سواء سواق وصلة أو عربيتك.
             </p>
-            {!user.delivery ? <div className="alert alert-warning small">لسه ما حددتش النقل. العروض بتاعتك بتظهر من غير تقدير للنقل، وأي سعر نقل هتحطه وقت التأكيد هيدّي المقاول حق الإلغاء.</div> : null}
-            <div className="form-grid three">
-              <div className="field">
-                <label htmlFor="p-dfee">النقل للطلب (ج.م)</label>
-                <input id="p-dfee" className={`input ltr ${errors.deliveryFee ? 'invalid' : ''}`} inputMode="decimal" placeholder="مثلاً 300" value={delivery.fee} onChange={(e) => setDelivery((d) => ({ ...d, fee: e.target.value }))} />
-                <FieldError message={errors.deliveryFee} />
-              </div>
-              <div className="field">
-                <label htmlFor="p-dkm">زيادة لكل كيلو (اختياري)</label>
-                <input id="p-dkm" className={`input ltr ${errors.deliveryPerKm ? 'invalid' : ''}`} inputMode="decimal" placeholder="مثلاً 10" value={delivery.perKm} onChange={(e) => setDelivery((d) => ({ ...d, perKm: e.target.value }))} />
-                <FieldError message={errors.deliveryPerKm} />
-              </div>
+            <div className="form-grid">
               <div className="field">
                 <label htmlFor="p-ddays">بيوصل عادةً</label>
                 <select id="p-ddays" className="select" value={delivery.days} onChange={(e) => setDelivery((d) => ({ ...d, days: e.target.value }))}>
+                  <option value="">اختار</option>
                   <option value="0">في نفس اليوم</option>
                   <option value="1">بكرة</option>
                   <option value="2">بعد يومين</option>

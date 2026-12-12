@@ -530,7 +530,7 @@ function LineRow({ line, catalog, location, error, onChange, onRemove }) {
                     {o.brand ? `، ${o.brand}` : ''}
                     {o.distanceKm !== undefined ? `، ${formatKm(o.distanceKm)}` : ''}
                   </span>
-                  <DeliveryInfo compact delivery={o.supplier.delivery} estimate={o.transportEstimate} />
+                  <DeliveryInfo compact delivery={o.supplier.delivery} />
                 </span>
                 <span className="wa-offer__price">
                   <Money value={o.price} /> <span className="xsmall muted">/ {o.unit}</span>
