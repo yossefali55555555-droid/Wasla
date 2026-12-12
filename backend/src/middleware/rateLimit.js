@@ -109,6 +109,14 @@ export const assistantLimiter = buildLimiter({
   message: 'بعت رسايل كتير ورا بعض، استنى دقيقة وكمّل.'
 });
 
+// Admin catalog photos: a whole catalog can be photographed in one sitting.
+export const catalogImageLimiter = buildLimiter({
+  name: 'catalog-image',
+  windowMs: 15 * 60 * 1000,
+  max: 400,
+  message: 'رفعت صور كتير في وقت قصير، جرّب بعد شوية.'
+});
+
 export const uploadLimiter = buildLimiter({
   name: 'upload',
   windowMs: 15 * 60 * 1000,

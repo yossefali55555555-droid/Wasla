@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncHandler as h } from '../utils/asyncHandler.js';
 import { requireAuth, requireApproved, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { publicLimiter, loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter, forgotLimiter } from '../middleware/rateLimit.js';
+import { publicLimiter, loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, catalogImageLimiter, assistantLimiter, forgotLimiter } from '../middleware/rateLimit.js';
 import { parseDeliveryUpload, parseMessageUpload, parseCatalogImage, parseLicenseImages } from '../middleware/upload.js';
 import * as auth from '../controllers/authController.js';
 import * as passwords from '../controllers/passwordController.js';
@@ -221,7 +221,7 @@ router.post('/admin/master-items', ...adminOnly, sensitiveLimiter, validate(mast
 router.patch('/admin/master-items/:id', ...adminOnly, sensitiveLimiter, validate(masterItemUpdateSchema), h(admin.updateMasterItem));
 router.get('/admin/master-items/:id/impact', ...adminOnly, h(admin.masterItemImpact));
 router.delete('/admin/master-items/:id', ...adminOnly, sensitiveLimiter, h(admin.deleteMasterItem));
-router.post('/admin/master-items/:id/image', ...adminOnly, uploadLimiter, parseCatalogImage, h(admin.setMasterItemImage));
+router.post('/admin/master-items/:id/image', ...adminOnly, catalogImageLimiter, parseCatalogImage, h(admin.setMasterItemImage));
 router.delete('/admin/master-items/:id/image', ...adminOnly, sensitiveLimiter, h(admin.removeMasterItemImage));
 
 export default router;
