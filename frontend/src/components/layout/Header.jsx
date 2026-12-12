@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useTheme } from '../../context/ThemeContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import NotificationBell from '../notifications/NotificationBell.jsx';
@@ -52,6 +53,7 @@ const NAV_BY_ROLE = {
 
 export default function Header() {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -113,6 +115,17 @@ export default function Header() {
           ) : null}
 
           <InstallAppButton />
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق'}
+            title={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الغامق'}
+            data-testid="theme-toggle"
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
 
 
           {cart.enabled ? (

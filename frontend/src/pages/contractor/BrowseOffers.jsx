@@ -255,7 +255,7 @@ export default function BrowseOffers() {
                 جرّب تشيل بعض الفلاتر أو تختار قسم تاني. العروض الجديدة بتظهر أول ما الإدارة توافق عليها.
               </EmptyState>
             ) : (
-              <div className="offer-grid">
+              <div className="tile-grid">
                 {shown.map((offer) => (
                   <OfferCard key={offer.id} offer={offer} onOrder={setOrderOffer} showDistance={locationActive} />
                 ))}

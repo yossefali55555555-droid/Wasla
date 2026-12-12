@@ -13,7 +13,7 @@
   .form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .form-grid .span-2 { grid-column: 1 / -1; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
+  .offer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kv.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); }
   .kv.two div:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -63,7 +63,7 @@
   .mobile-menu-btn { display: none; }
   .mobile-nav { display: none; }
   .desktop-only { display: inline-flex; }
-
+  .offer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .filters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid.sidebar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }

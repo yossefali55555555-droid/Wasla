@@ -108,13 +108,13 @@
   /* Light blue headings stay readable on dark surfaces */
   --color-heading: #9dd5fb;
   --color-link: #74c4f3;
-  --color-on-gold: #13263b;
+  --color-on-gold: #ffffff;
 
   --color-primary: #2a86d8;
   --color-primary-hover: #3ca8e4;
   --color-primary-soft: #14324d;
-  --color-cta: #fccc00;
-  --color-cta-hover: #ffd94a;
+  --color-cta: #2a86d8;
+  --color-cta-hover: #3c97e6;
   --color-accent: #3ca8e4;
   --color-success: #43c58c;
   --color-success-bg: #10342a;

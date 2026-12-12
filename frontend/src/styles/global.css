@@ -2481,11 +2481,11 @@ td.ltr, th.ltr { display: table-cell; }
 .inv-small-block { display: block; font-size: 12px; color: #5b6675; font-weight: 400; }
 
 /* ── Product tiles (offers, catalog): photo, name, price, "+" ───────── */
-.tile-grid, .offer-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 359px) { .tile-grid, .offer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 720px) { .tile-grid, .offer-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
-@media (min-width: 1100px) { .tile-grid, .offer-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@media (min-width: 1400px) { .tile-grid, .offer-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.tile-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 359px) { .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 720px) { .tile-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+@media (min-width: 1100px) { .tile-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .tile-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .tile { display: flex; flex-direction: column; min-width: 0; background: var(--color-surface); border-radius: 18px; box-shadow: 0 1px 3px rgba(16, 40, 70, .08), 0 4px 14px rgba(16, 40, 70, .05); overflow: hidden; }
 .tile__media { position: relative; padding: 10px 10px 0; }
 .tile__media .product-thumb { border: 0; border-radius: 12px; }
