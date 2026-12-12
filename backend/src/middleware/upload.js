@@ -17,7 +17,7 @@ const parser = multer({
     parts: 14
   },
   fileFilter: (req, file, cb) => {
-    if (!['signature', 'photo', 'image'].includes(file.fieldname)) {
+    if (!['signature', 'photo', 'image', 'license', 'vehicle'].includes(file.fieldname)) {
       return cb(new AppError(400, 'ملف مش متوقع في الطلب.', 'UNEXPECTED_FILE'));
     }
     if (!ALLOWED_UPLOAD_MIME.has(file.mimetype)) {
