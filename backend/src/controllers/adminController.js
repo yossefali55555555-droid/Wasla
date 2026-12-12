@@ -509,6 +509,7 @@ export async function setMasterItemImageUrl(req, res) {
   const old = item.image;
   item.image = null;
   item.imageUrl = req.body.url;
+  item.imageCredit = req.body.credit && (req.body.credit.author || req.body.credit.license) ? req.body.credit : undefined;
   await item.save();
   if (old) await CatalogImage.deleteOne({ _id: old });
   res.json({ imageId: item.imageUrl });
@@ -526,6 +527,7 @@ export async function setMasterItemImage(req, res) {
   const old = item.image;
   item.image = image._id;
   item.imageUrl = '';
+  item.imageCredit = undefined;
   await item.save();
   if (old) await CatalogImage.deleteOne({ _id: old });
   res.json({ imageId: image._id.toString() });
@@ -538,6 +540,7 @@ export async function removeMasterItemImage(req, res) {
   if (item.image) await CatalogImage.deleteOne({ _id: item.image });
   item.image = null;
   item.imageUrl = '';
+  item.imageCredit = undefined;
   await item.save();
   res.json({ imageId: null });
 }

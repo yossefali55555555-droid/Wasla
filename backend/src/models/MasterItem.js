@@ -9,6 +9,13 @@ const masterItemSchema = new mongoose.Schema(
     image: { type: mongoose.Schema.Types.ObjectId, ref: 'CatalogImage', default: null },
     // Or a photo hosted elsewhere (https link), set by the admin. One or the other.
     imageUrl: { type: String, trim: true, maxlength: 1000, default: '' },
+    // Credit for a linked photo under a free license (shown on /image-credits).
+    imageCredit: {
+      author: { type: String, trim: true, maxlength: 200 },
+      license: { type: String, trim: true, maxlength: 60 },
+      licenseUrl: { type: String, trim: true, maxlength: 500 },
+      source: { type: String, trim: true, maxlength: 1000 }
+    },
     // Tons per unit, for pricing transport. Empty: guessed from the unit name.
     unitTons: { type: Number, min: 0, max: 100 }
   },

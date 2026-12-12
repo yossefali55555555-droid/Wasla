@@ -36,6 +36,7 @@ import PublicPrices from './pages/PublicPrices.jsx';
 import PublicCatalog from './pages/PublicCatalog.jsx';
 import OfferAnalysis from './pages/contractor/OfferAnalysis.jsx';
 import GuaranteePage from './pages/GuaranteePage.jsx';
+import ImageCredits from './pages/ImageCredits.jsx';
 import DriverOrderPage from './pages/driver/DriverOrderPage.jsx';
 import AdminOfferDetails from './pages/admin/AdminOfferDetails.jsx';
 import AdminOffers from './pages/admin/AdminOffers.jsx';
@@ -69,6 +70,7 @@ export default function App() {
                     <Route path="prices" element={<PublicPrices />} />
                     <Route path="products" element={<PublicCatalog />} />
                     <Route path="guarantee" element={<GuaranteePage />} />
+                    <Route path="image-credits" element={<ImageCredits />} />
                     <Route path="calculator" element={<Navigate to="/products" replace />} />
 
                     <Route element={<GuestRoute />}>

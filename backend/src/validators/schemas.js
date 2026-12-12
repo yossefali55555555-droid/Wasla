@@ -570,5 +570,13 @@ export const imageUrlSchema = z.object({
     .trim()
     .max(1000, 'اللينك طويل زيادة.')
     .url('اللينك مش صحيح.')
-    .refine((u) => u.startsWith('https://'), 'لازم اللينك يبدأ بـ https://')
+    .refine((u) => u.startsWith('https://'), 'لازم اللينك يبدأ بـ https://'),
+  credit: z
+    .object({
+      author: optionalText(200, 'الاسم طويل زيادة.'),
+      license: optionalText(60, 'الرخصة طويلة زيادة.'),
+      licenseUrl: optionalText(500, 'اللينك طويل زيادة.'),
+      source: optionalText(1000, 'اللينك طويل زيادة.')
+    })
+    .optional()
 });

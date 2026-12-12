@@ -17,6 +17,8 @@ export default function Footer() {
           <Link to="/prices">أسعار مواد البناء النهارده</Link>
           <span aria-hidden="true"> | </span>
           <Link to="/guarantee">ضمان وصلة</Link>
+          <span aria-hidden="true"> | </span>
+          <Link to="/image-credits">مصادر الصور</Link>
         </p>
         <p className="mb-0 xsmall">© {new Date().getFullYear()} وصلة. كل الحقوق محفوظة.</p>
       </div>

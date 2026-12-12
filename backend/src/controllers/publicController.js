@@ -184,3 +184,18 @@ export async function publicCatalog(req, res) {
   }
   res.json(body);
 }
+
+/** Credits for product photos linked from free-license sources. */
+export async function imageCredits(req, res) {
+  const items = await MasterItem.find({ imageUrl: { $ne: '' }, 'imageCredit.license': { $exists: true } })
+    .select('name imageUrl imageCredit')
+    .sort({ name: 1 })
+    .lean();
+  const byUrl = new Map();
+  items.forEach((i) => {
+    if (!byUrl.has(i.imageUrl)) byUrl.set(i.imageUrl, { url: i.imageUrl, ...i.imageCredit, products: [] });
+    byUrl.get(i.imageUrl).products.push(i.name);
+  });
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json({ credits: [...byUrl.values()] });
+}

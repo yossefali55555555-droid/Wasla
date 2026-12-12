@@ -96,6 +96,7 @@ router.get('/push/public-key', h(push.publicKey));
 router.get('/public/prices', publicLimiter, h(publicApi.dailyPrices));
 router.get('/public/catalog', publicLimiter, h(publicApi.publicCatalog));
 router.get('/public/images/:id', h(publicApi.catalogImage));
+router.get('/public/image-credits', publicLimiter, h(publicApi.imageCredits));
 router.get('/public/invite/:code', publicLimiter, h(publicApi.inviteInfo));
 router.get('/public/whatsapp', publicLimiter, h(whatsapp.publicWhatsapp));
 router.post('/public/wa-drafts', publicLimiter, validate(waDraftSchema), h(whatsapp.createDraft));
