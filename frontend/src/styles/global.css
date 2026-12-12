@@ -2534,3 +2534,23 @@ td.ltr, th.ltr { display: table-cell; }
 .credits-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .credits-item { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-3); }
 .credits-item img { width: 84px; height: 84px; object-fit: cover; border-radius: var(--radius-md); flex: none; }
+
+/* ── Supplier warehouses analysis ── */
+.wh-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.wh-health { display: grid; place-items: center; min-width: 88px; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--color-border); line-height: 1.1; }
+.wh-health strong { font-size: 30px; font-variant-numeric: tabular-nums; }
+.wh-health span { font-size: 12px; color: var(--color-text-muted); }
+.wh-health.good strong { color: var(--color-success); }
+.wh-health.mid strong { color: var(--color-warning); }
+.wh-health.low strong { color: var(--color-danger); }
+.wh-fill.good { background: var(--color-success); }
+.wh-fill.mid { background: var(--color-warning); }
+.wh-fill.low { background: var(--color-danger); }
+.wh-alert-text { flex: 1; }
+.alert .btn { flex-shrink: 0; }
+.scroll-target { scroll-margin-top: 90px; }
+.wh-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); }
+.wh-filters .select, .wh-filters .input { width: auto; min-width: 180px; flex: 1 1 180px; }
+.wh-status { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: var(--space-2) 0; color: var(--color-text-muted); }
+.alert-success.alert { align-items: center; }
+.wh-filters label { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-sm); }

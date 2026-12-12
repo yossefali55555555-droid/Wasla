@@ -1,0 +1,394 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useAsync } from '../../hooks/useAsync.js';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import { useUrlParam } from '../../hooks/useUrlParam.js';
+import { offerService } from '../../services/offers.js';
+import { Loading, ErrorState } from '../../components/common/Feedback.jsx';
+import { Figures, ReportTable } from '../../components/reports/ReportKit.jsx';
+import SitesCard from '../../components/common/SitesCard.jsx';
+import Money from '../../components/common/Money.jsx';
+import { formatQty } from '../../utils/format.js';
+
+const n = (v) => formatQty(v ?? 0);
+const percent = (v) => (v === null || v === undefined ? '—' : `${n(Math.round(v * 100))}٪`);
+const ACTION_TARGET = {
+  missing: 'wh-missing',
+  prices: 'wh-prices',
+  shortages: 'wh-shortages',
+  paused: 'wh-waiting',
+  pending: 'wh-waiting',
+  warehouse: 'warehouses',
+  orders: null,
+  offers: null
+};
+
+function healthTone(h) {
+  if (h === null || h === undefined) return '';
+  if (h >= 75) return 'good';
+  if (h >= 50) return 'mid';
+  return 'low';
+}
+
+/** Supplier: manage warehouses, and a full analysis of each one (what's missing, offers, orders). */
+export default function SupplierWarehouses() {
+  useDocumentTitle('مخازني');
+  const { user } = useAuth();
+  const analysis = useAsync(() => offerService.warehousesAnalysis(), [JSON.stringify(user.warehouses || [])]);
+  const list = analysis.data?.warehouses || [];
+  const [selected, setSelected] = useUrlParam('w', '');
+  const current = list.find((w) => w.id === selected) || list[0];
+
+  return (
+    <div className="container">
+      <div className="page-header">
+        <h1>مخازني</h1>
+        <p>مخازنك، وتحليل كامل لكل مخزن: العروض اللي فيه، المنتجات الناقصة منه، أسعاره قدام السوق، وأداء الطلبات اللي طلعت منه.</p>
+      </div>
+
+      <div className="stack">
+        <SitesCard kind="warehouse" />
+
+        {analysis.loading && !analysis.data ? <Loading /> : null}
+        {analysis.error ? <ErrorState error={analysis.error} onRetry={analysis.reload} /> : null}
+
+        {list.length > 1 ? <Comparison list={list} onPick={setSelected} /> : null}
+
+        {list.length ? (
+          <section className="card" data-testid="warehouse-analysis">
+            {list.length > 1 ? (
+              <div className="tabs" role="tablist">
+                {list.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={w.id === current.id}
+                    className={w.id === current.id ? 'active' : ''}
+                    onClick={() => setSelected(w.id)}
+                  >
+                    {w.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <WarehouseAnalysis w={current} days={analysis.data.demandDays} />
+          </section>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Comparison({ list, onPick }) {
+  return (
+    <section className="card">
+      <h2>مقارنة المخازن</h2>
+      <ReportTable
+        testId="warehouses-compare"
+        rowLink={null}
+        columns={[
+          { header: 'المخزن', key: 'name', value: (r) => <button type="button" className="link-btn" onClick={() => onPick(r.id)}>{r.name}</button> },
+          { header: 'التقييم من ١٠٠', value: (r) => (r.health == null ? '—' : n(r.health)) },
+          { header: 'عروض شغالة', type: 'int', value: (r) => r.offers.live },
+          { header: 'تغطية الكتالوج', value: (r) => (r.coverage.percent == null ? '—' : `${n(r.coverage.percent)}٪`) },
+          { header: 'ناقص ومطلوب', type: 'int', value: (r) => r.missing.wanted },
+          { header: 'طلبات آخر ٩٠ يوم', type: 'int', value: (r) => r.orders.recentTotal },
+          { header: 'مبيعات آخر ٩٠ يوم', type: 'money', value: (r) => r.orders.recentSales },
+          { header: 'في المعاد', type: 'percent', value: (r) => r.orders.onTimeRate }
+        ]}
+        rows={list}
+      />
+    </section>
+  );
+}
+
+function jump(id) {
+  if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function WarehouseAnalysis({ w, days }) {
+  const tone = healthTone(w.health);
+  return (
+    <div className="stack" data-testid={`wh-${w.id}`}>
+      <div className="wh-head">
+        <div>
+          <h2 className="mb-0">{w.name}</h2>
+          <p className="muted small mb-0">{w.address || 'من غير عنوان مكتوب'}</p>
+        </div>
+        {w.health !== null ? (
+          <div className={`wh-health ${tone}`} title="تقييم المخزن من ١٠٠: التغطية، العروض الشغالة، الأسعار، والتسليم">
+            <strong>{n(w.health)}</strong>
+            <span>من ١٠٠</span>
+          </div>
+        ) : null}
+      </div>
+
+      <Figures
+        items={[
+          { label: 'عروض شغالة', value: w.offers.live, tone: 'main', hint: `من ${n(w.offers.total)} عرض في المخزن` },
+          { label: 'تغطية الكتالوج (٪)', value: w.coverage.percent ?? 0, hint: `${n(w.coverage.carried)} منتج من ${n(w.coverage.catalogItems)}` },
+          { label: 'منتجات ناقصة', value: w.missing.total, tone: w.missing.wanted ? 'warn' : '', hint: `${n(w.missing.wanted)} منها اتطلب آخر ${n(days)} يوم` },
+          { label: `طلبات آخر ${n(days)} يوم`, value: w.orders.recentTotal, hint: `${n(w.orders.total)} طلب من الأول` },
+          { label: `مبيعات آخر ${n(days)} يوم`, value: w.orders.recentSales, money: true }
+        ]}
+      />
+
+      <Alerts alerts={w.alerts} />
+      <Missing w={w} days={days} />
+      <Coverage w={w} />
+      <Prices w={w} />
+      <Orders w={w} days={days} />
+      <Shortages w={w} />
+      <Waiting w={w} />
+    </div>
+  );
+}
+
+function Alerts({ alerts }) {
+  return (
+    <div>
+      <h3>الناقص والمحتاج انتباه</h3>
+      {alerts.length ? (
+        <div className="stack-sm">
+          {alerts.map((a) => (
+            <div key={a.text} className={`alert alert-${a.level}`}>
+              <span className="wh-alert-text">{a.text}</span>
+              {ACTION_TARGET[a.action] ? (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => jump(ACTION_TARGET[a.action])}>
+                  شوف
+                </button>
+              ) : a.action === 'orders' ? (
+                <Link className="btn btn-ghost btn-sm" to="/supplier/orders?status=pending">
+                  الطلبات
+                </Link>
+              ) : a.action === 'offers' ? (
+                <Link className="btn btn-ghost btn-sm" to="/supplier/offers">
+                  عروضي
+                </Link>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="alert alert-success">المخزن ده مفيهوش حاجة ناقصة دلوقتي.</div>
+      )}
+    </div>
+  );
+}
+
+function Missing({ w, days }) {
+  const [category, setCategory] = useState('');
+  const [query, setQuery] = useState('');
+  const [wantedOnly, setWantedOnly] = useState(false);
+  const categories = useMemo(() => {
+    const m = new Map();
+    for (const it of w.missing.items) m.set(it.categoryId, it.category);
+    return [...m.entries()];
+  }, [w.missing.items]);
+  const rows = w.missing.items.filter(
+    (it) => (!category || it.categoryId === category) && (!wantedOnly || it.demand > 0) && (!query.trim() || it.name.includes(query.trim()))
+  );
+  const shown = rows.slice(0, 60);
+
+  return (
+    <div id="wh-missing" className="scroll-target">
+      <h3>المنتجات الناقصة من المخزن</h3>
+      <p className="muted small">
+        منتجات موجودة في كتالوج وصلة ومش معروضة من المخزن ده. مترتبة بعدد طلبات المقاولين عليها في السوق كله آخر {n(days)} يوم.
+      </p>
+      <div className="row wh-filters">
+        <select className="select" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="القسم">
+          <option value="">كل الأقسام</option>
+          {categories.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <input className="input" placeholder="دوّر على منتج" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="دوّر على منتج" />
+        <label className="check">
+          <input type="checkbox" checked={wantedOnly} onChange={(e) => setWantedOnly(e.target.checked)} /> اللي اتطلب بس
+        </label>
+      </div>
+      <ReportTable
+        testId="wh-missing-table"
+        empty={w.missing.total ? 'مفيش منتجات ناقصة بالفلتر ده.' : 'المخزن ده فيه كل منتجات الكتالوج.'}
+        columns={[
+          { header: 'المنتج', key: 'name' },
+          { header: 'القسم', key: 'category' },
+          { header: `طلبات السوق (${n(days)} يوم)`, type: 'int', key: 'demand' },
+          { header: 'موردين بيبيعوه', type: 'int', key: 'marketSuppliers' },
+          { header: 'في مخزن تاني عندك', value: (r) => (r.inOtherWarehouses.length ? r.inOtherWarehouses.join('، ') : '—') },
+          {
+            header: '',
+            value: (r) => (
+              <Link
+                className="btn btn-outline btn-sm"
+                to={`/supplier/offers?category=${r.categoryId}&item=${r.masterItemId}&warehouse=${w.id}`}
+              >
+                ضيف عرض
+              </Link>
+            )
+          }
+        ]}
+        rows={shown.map((r) => ({ ...r, id: r.masterItemId }))}
+      />
+      {rows.length > shown.length ? (
+        <p className="muted small mb-0">ظاهر {n(shown.length)} من {n(rows.length)}. استخدم الفلتر أو البحث عشان تلاقي الباقي.</p>
+      ) : null}
+    </div>
+  );
+}
+
+function Coverage({ w }) {
+  return (
+    <div>
+      <h3>التغطية حسب القسم</h3>
+      <p className="muted small">كام منتج من كل قسم المخزن ده بيعرضه، من إجمالي منتجات القسم في الكتالوج.</p>
+      <div className="report-bars">
+        {w.coverage.categories.map((c) => (
+          <div className="report-bar" key={c.categoryId}>
+            <span className="report-bar__label">{c.name}</span>
+            <span className="report-bar__track">
+              <span className={`report-bar__fill wh-fill ${healthTone(c.percent)}`} style={{ width: `${c.percent}%` }} />
+            </span>
+            <span className="report-bar__value">
+              {n(c.carried)} / {n(c.total)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Prices({ w }) {
+  const p = w.prices;
+  return (
+    <div id="wh-prices" className="scroll-target">
+      <h3>أسعارك قدام السوق</h3>
+      <p className="muted small">كل عرض شغال مقارن بأرخص مورد تاني بيعرض نفس المنتج بنفس الفئة.</p>
+      <Figures
+        items={[
+          { label: 'أرخص من السوق', value: p.cheaper, tone: 'main' },
+          { label: 'زي أرخص سعر', value: p.equal },
+          { label: 'أغلى من السوق', value: p.higher, tone: p.higher ? 'warn' : '' },
+          { label: 'مالوش منافس', value: p.noCompetitor, hint: 'محدش تاني بيعرضه' }
+        ]}
+      />
+      {p.higherList.length ? (
+        <ReportTable
+          testId="wh-prices-table"
+          columns={[
+            { header: 'المنتج', key: 'name' },
+            { header: 'الفئة', key: 'classType' },
+            { header: 'سعرك', type: 'money', key: 'price' },
+            { header: 'أرخص سعر في السوق', type: 'money', key: 'marketMin' },
+            { header: 'الفرق', value: (r) => `+${n(r.diffPercent)}٪` }
+          ]}
+          rows={p.higherList}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Orders({ w, days }) {
+  const o = w.orders;
+  return (
+    <div>
+      <h3>الطلبات اللي طلعت من المخزن</h3>
+      <Figures
+        items={[
+          { label: 'قبول الطلبات (٪)', value: o.acceptanceRate == null ? 0 : Math.round(o.acceptanceRate * 100), hint: o.acceptanceRate == null ? 'لسه مفيش طلبات' : 'من الطلبات اللي رديت عليها' },
+          { label: 'التسليم في المعاد (٪)', value: o.onTimeRate == null ? 0 : Math.round(o.onTimeRate * 100), hint: o.onTimeRate == null ? 'لسه مفيش تسليم' : 'في اليوم المتفق عليه أو قبله' },
+          { label: 'تسليم كامل (٪)', value: o.fullDeliveryRate == null ? 0 : Math.round(o.fullDeliveryRate * 100), hint: o.fullDeliveryRate == null ? 'لسه مفيش تسليم' : 'من غير عجز' },
+          { label: 'متوسط مسافة التوصيل', value: o.averageDistanceKm ?? 0, hint: 'كيلو' },
+          { label: 'وقت الرد', value: o.medianResponseHours ?? 0, hint: 'ساعة (الوسيط)' }
+        ]}
+      />
+      <div className="wh-status small">
+        <span>كل الطلبات: {n(o.total)}</span>
+        <span>مستنية ردّك: {n(o.all.pending)}</span>
+        <span>متأكدة: {n(o.all.confirmed)}</span>
+        <span>اتسلمت: {n(o.all.completed)}</span>
+        <span>مرفوضة أو ملغية: {n(o.all.rejected)}</span>
+        <span>
+          المبيعات كلها: <Money value={o.sales} />
+        </span>
+        {o.oldestWaitingHours !== null ? <span className="text-warning">أقدم طلب مستني من {n(o.oldestWaitingHours)} ساعة</span> : null}
+      </div>
+      <h4 className="mt-3">أكتر المنتجات مبيعًا من المخزن</h4>
+      <ReportTable
+        testId="wh-top-table"
+        empty="لسه مفيش طلبات اتسلمت من المخزن ده."
+        columns={[
+          { header: 'المنتج', key: 'name' },
+          { header: 'الفئة', key: 'classType' },
+          { header: 'طلبات', type: 'int', key: 'orders' },
+          { header: 'الكمية', type: 'decimal', key: 'quantity' },
+          { header: 'الوحدة', key: 'unit' },
+          { header: 'المبيعات', type: 'money', key: 'sales' }
+        ]}
+        rows={o.topProducts}
+      />
+      <p className="muted small mb-0">آخر {n(days)} يوم: {n(o.recentTotal)} طلب، منهم {n(o.recent.completed)} اتسلم.</p>
+    </div>
+  );
+}
+
+function Shortages({ w }) {
+  return (
+    <div id="wh-shortages" className="scroll-target">
+      <h3>عجز في التسليم</h3>
+      <p className="muted small">منتجات اتسلمت أقل من المطلوب من المخزن ده. ده غالبًا معناه إن الكمية مكانتش موجودة كلها.</p>
+      <ReportTable
+        testId="wh-shortages-table"
+        empty="مفيش عجز في أي تسليم من المخزن ده."
+        columns={[
+          { header: 'المنتج', key: 'name' },
+          { header: 'الفئة', key: 'classType' },
+          { header: 'كام مرة', type: 'int', key: 'times' },
+          { header: 'الكمية الناقصة', type: 'decimal', key: 'quantity' },
+          { header: 'الوحدة', key: 'unit' },
+          { header: 'اتخصم', type: 'money', key: 'amount' }
+        ]}
+        rows={w.shortages}
+      />
+    </div>
+  );
+}
+
+function Waiting({ w }) {
+  const { pausedList, pendingList, pendingPrice, rejected } = w.offers;
+  return (
+    <div id="wh-waiting" className="scroll-target">
+      <h3>عروض مش شغالة</h3>
+      <div className="wh-status small">
+        <span>موقوفة: {n(pausedList.length)}</span>
+        <span>مستنية الموافقة: {n(pendingList.length)}</span>
+        <span>سعر جديد مستني الموافقة: {n(pendingPrice)}</span>
+        <span>مرفوضة: {n(rejected)}</span>
+      </div>
+      {pausedList.length || pendingList.length ? (
+        <ReportTable
+          testId="wh-waiting-table"
+          columns={[
+            { header: 'المنتج', key: 'name' },
+            { header: 'الفئة', key: 'classType' },
+            { header: 'السعر', type: 'money', key: 'price' },
+            { header: 'الحالة', key: 'state' }
+          ]}
+          rows={[...pausedList.map((r) => ({ ...r, state: 'موقوف' })), ...pendingList.map((r) => ({ ...r, state: 'مستني الموافقة' }))]}
+        />
+      ) : (
+        <p className="muted mb-0">كل عروض المخزن شغالة.</p>
+      )}
+      <Link to="/supplier/offers" className="btn btn-outline btn-sm mt-2">
+        إدارة العروض
+      </Link>
+    </div>
+  );
+}

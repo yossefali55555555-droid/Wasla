@@ -26,6 +26,7 @@ const NAV_BY_ROLE = {
     { to: '/supplier', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/supplier/orders', label: 'الطلبات', icon: 'inbox' },
     { to: '/supplier/offers', label: 'عروضي', icon: 'tag' },
+    { to: '/supplier/warehouses', label: 'مخازني', icon: 'store' },
     { to: '/supplier/prices', label: 'الأسعار', icon: 'banknote' },
     { to: '/supplier/reports', label: 'التقارير', icon: 'chart' },
     { to: '/profile', label: 'حسابي', icon: 'user' }

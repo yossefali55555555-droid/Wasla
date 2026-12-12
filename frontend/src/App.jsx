@@ -25,6 +25,7 @@ import SupplierDashboard from './pages/supplier/SupplierDashboard.jsx';
 import SupplierOffers from './pages/supplier/SupplierOffers.jsx';
 import SupplierPrices from './pages/supplier/SupplierPrices.jsx';
 import SupplierOrders from './pages/supplier/SupplierOrders.jsx';
+import SupplierWarehouses from './pages/supplier/SupplierWarehouses.jsx';
 
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminOverview from './pages/admin/AdminOverview.jsx';
@@ -99,6 +100,7 @@ export default function App() {
                       <Route path="supplier/prices" element={<SupplierPrices />} />
                       <Route path="supplier/reports" element={<SupplierReports />} />
                       <Route path="supplier/orders" element={<SupplierOrders />} />
+                      <Route path="supplier/warehouses" element={<SupplierWarehouses />} />
                     </Route>
 
                     <Route element={<ProtectedRoute roles={['driver']} />}>

@@ -1,3 +1,4 @@
+import { analyzeWarehouses } from '../services/warehouseAnalysis.js';
 import mongoose from 'mongoose';
 import { Offer, MasterItem, User, Order } from '../models/index.js';
 import { notifyAdmins } from '../services/notificationService.js';
@@ -428,4 +429,9 @@ export async function setOfferWarehouse(req, res) {
   const offer = await Offer.findOneAndUpdate({ _id: req.params.id, supplier: req.user._id }, { $set: warehouseFields(w) }, { new: true });
   if (!offer) throw notFound('العرض مش موجود.');
   res.json({ warehouse: { id: String(w._id), name: w.name } });
+}
+
+/** Supplier: full analysis of each warehouse (offers, coverage, missing products, orders). */
+export async function warehousesAnalysis(req, res) {
+  res.json(await analyzeWarehouses(req.user));
 }

@@ -131,6 +131,7 @@ router.get('/catalog/items', ...approved, h(catalog.listMasterItems));
 router.get('/offers', ...approved, requireRole('contractor', 'admin', 'staff'), validate(browseQuerySchema, 'query'), h(offers.browseOffers));
 router.get('/offers/mine', ...supplier, h(offers.listMyOffers));
 router.get('/supplier/summary', ...supplier, h(offers.supplierSummary));
+router.get('/supplier/warehouses/analysis', ...supplier, h(offers.warehousesAnalysis));
 // Bill of quantities (contractors; admins can try it too)
 router.post('/boq/match', requireAuth, requireApproved, requireRole('contractor', 'admin'), assistantLimiter, validate(boqMatchSchema), h(boq.match));
 router.post('/boq/price', requireAuth, requireApproved, requireRole('contractor', 'admin'), assistantLimiter, validate(boqPriceSchema), h(boq.price));

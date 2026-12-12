@@ -41,11 +41,16 @@ export default function SupplierOffers() {
   useEffect(() => {
     if (offerFilter && offers.data) document.getElementById('my-offers')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [Boolean(offers.data)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Opened from the warehouses page with a product: go straight to the form.
+  useEffect(() => {
+    if (searchParams.get('item')) document.querySelector('[data-testid="offer-form"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Links from the assistant (?category=&item=) preselect the product.
   const [form, setForm] = useState(() => ({
     ...EMPTY_FORM,
     categoryId: searchParams.get('category') || '',
-    masterItemId: searchParams.get('item') || ''
+    masterItemId: searchParams.get('item') || '',
+    warehouseId: searchParams.get('warehouse') || ''
   }));
   const [items, setItems] = useState([]);
   const [itemsLoading, setItemsLoading] = useState(false);
@@ -194,7 +199,7 @@ export default function SupplierOffers() {
           <h2 id="new-offer-title">عرض جديد</h2>
           {noLocation ? (
             <div className="alert alert-warning mb-3">
-              لازم تضيف مخزن واحد على الأقل الأول. <Link to="/profile#warehouses">ضيف مخزن</Link>
+              لازم تضيف مخزن واحد على الأقل الأول. <Link to="/supplier/warehouses">ضيف مخزن</Link>
             </div>
           ) : null}
           {categories.loading && !categories.data ? <Loading /> : null}
