@@ -136,7 +136,7 @@ export const transportRatesSchema = z.object({
   vehicles: z
     .array(
       z.object({
-        type: trimmed(2, 40, 'اكتب نوع العربية.', 'الاسم طويل زيادة.'),
+        type: vehicleType,
         maxTons: z.coerce.number().positive('الحمولة لازم أكبر من صفر.').max(100),
         base: rateNumber(100000),
         perKm: rateNumber(10000),
@@ -552,4 +552,9 @@ export const adminSupplierSchema = z.object({
   phone,
   email,
   address: optionalText(300, 'العنوان طويل زيادة.')
+});
+
+export const licenseReviewSchema = z.object({
+  decision: z.enum(['approve', 'reject'], { errorMap: () => ({ message: 'اختار قبول أو رفض.' }) }),
+  note: optionalText(300, 'الملاحظة طويلة زيادة.')
 });

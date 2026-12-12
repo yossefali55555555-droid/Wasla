@@ -30,7 +30,9 @@ export function computeRating(orders) {
   const orderedValue = completed.reduce((s, o) => s + (o.originalTotal || 0), 0);
   const deliveredValue = completed.reduce((s, o) => s + (o.finalInvoice || 0), 0);
   const timed = completed.filter((o) => o.expectedDelivery && o.deliveredAt);
-  const onTime = timed.filter((o) => new Date(o.deliveredAt).getTime() <= new Date(o.expectedDelivery).getTime() + ON_TIME_GRACE_MS).length;
+  // On time = delivered on the agreed day or earlier; the hour within the day doesn't matter.
+  const day = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const onTime = timed.filter((o) => day(o.deliveredAt) <= day(o.expectedDelivery)).length;
 
   const responseHours = accepted
     .filter((o) => o.confirmedAt && o.createdAt)

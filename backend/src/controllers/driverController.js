@@ -3,13 +3,17 @@ import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { BCRYPT_ROUNDS } from '../services/bootstrapService.js';
 import { createResetLink, ADMIN_LINK_TTL_MS } from './passwordController.js';
-import { Order, User } from '../models/index.js';
+import { Order, User, DriverDocument, licenseView } from '../models/index.js';
+import { processCatalogImage } from '../services/imageService.js';
+import { notifyAdmins } from '../services/notificationService.js';
 import { notifyUser } from '../services/notificationService.js';
 import {
   DRIVER_SELECT,
   announceOpenOrder,
   availableFilter,
   driverCanSee,
+  driverLicensed,
+  orderFitsVehicle,
   publicDriver,
   refreshDriverRating,
   serializeForDriver
@@ -39,10 +43,13 @@ const partyLabel = (u) => (u ? u.company || u.name : '');
 /** ?view=available|mine|done, optional lat/lng to sort by distance to pickup. */
 export async function listDriverOrders(req, res) {
   const me = req.user._id;
+  const licensed = driverLicensed(req.user);
   const view = ['available', 'mine', 'done'].includes(req.query.view) ? req.query.view : 'available';
   const filter =
     view === 'available'
-      ? availableFilter(me)
+      ? licensed
+        ? availableFilter(req.user)
+        : { _id: null }
       : view === 'mine'
         ? { 'dispatch.driver': me, status: 'confirmed', 'dispatch.state': { $in: ['accepted', 'picked_up'] } }
         : { 'dispatch.driver': me, status: { $in: ['completed', 'rejected'] }, 'dispatch.state': { $in: ['accepted', 'picked_up'] } };
@@ -52,20 +59,21 @@ export async function listDriverOrders(req, res) {
     .limit(view === 'done' ? 200 : 300);
   const at = here(req.query);
   const counts = await Promise.all([
-    Order.countDocuments(availableFilter(me)),
+    licensed ? Order.countDocuments(availableFilter(req.user)) : 0,
     Order.countDocuments({ 'dispatch.driver': me, status: 'confirmed', 'dispatch.state': { $in: ['accepted', 'picked_up'] } })
   ]);
   res.json({
     orders: orders.map((o) => serializeForDriver(o, me, at)),
     counts: { available: counts[0], mine: counts[1] },
-    rating: publicDriver(req.user)
+    rating: publicDriver(req.user),
+    license: licenseView(req.user)
   });
 }
 
 async function loadForDriver(req) {
   ensureId(req.params.id);
   const order = await Order.findById(req.params.id).populate(DRIVER_ORDER_POPULATE);
-  if (!order || !driverCanSee(order, req.user._id)) throw notFound('الطلب ده مش متاح ليك. ممكن سواق تاني أخده.');
+  if (!order || !driverCanSee(order, req.user)) throw notFound('الطلب ده مش متاح ليك. ممكن سواق تاني أخده.');
   return order;
 }
 
@@ -77,11 +85,12 @@ export async function getDriverOrder(req, res) {
 export async function acceptOrder(req, res) {
   ensureId(req.params.id);
   const me = req.user._id;
+  if (!driverLicensed(req.user)) throw forbidden('لازم ترفع رخصتك والإدارة توافق عليها قبل ما تقبل توصيلات.');
   if (req.user.driverAvailable === false) throw conflict('انت مقفل استقبال الطلبات. شغّله الأول من فوق.');
   const now = new Date();
-  // Atomic: only one driver can take an open order.
+  // Atomic: only one driver can take an open order (and it needs his kind of truck).
   const order = await Order.findOneAndUpdate(
-    { _id: req.params.id, ...availableFilter(me) },
+    { _id: req.params.id, ...availableFilter(req.user) },
     { $set: { 'dispatch.state': 'accepted', 'dispatch.driver': me, 'dispatch.acceptedAt': now } },
     { new: true }
   ).populate(DRIVER_ORDER_POPULATE);
@@ -103,11 +112,11 @@ export async function declineOrder(req, res) {
   ensureId(req.params.id);
   const me = req.user._id;
   const reason = String(req.body?.reason || '').trim().slice(0, 200);
-  const before = await Order.findOne({ _id: req.params.id, ...availableFilter(me) }).populate(DRIVER_ORDER_POPULATE);
+  const before = await Order.findOne({ _id: req.params.id, ...availableFilter(req.user) }).populate(DRIVER_ORDER_POPULATE);
   if (!before) throw conflict('الطلب ده مبقاش متاح.');
   const wasRequested = before.dispatch.state === 'requested';
   const order = await Order.findOneAndUpdate(
-    { _id: before._id, ...availableFilter(me) },
+    { _id: before._id, ...availableFilter(req.user) },
     {
       $set: { 'dispatch.state': 'open' },
       $unset: { 'dispatch.driver': 1 },
@@ -190,9 +199,9 @@ export async function listDriversForOrder(req, res) {
   const list = drivers
     .map((d) => {
       const p = fromPoint(d.location);
-      return { ...publicDriver(d, { withPhone: true }), distanceKm: from && p ? roundKm(haversineKm(from, p)) : null };
+      return { ...publicDriver(d, { withPhone: true }), fits: orderFitsVehicle(order, d.vehicle?.type), distanceKm: from && p ? roundKm(haversineKm(from, p)) : null };
     })
-    .sort((a, b) => Number(b.available) - Number(a.available) || (b.rating ?? 0) - (a.rating ?? 0) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
+    .sort((a, b) => Number(b.fits && b.licensed) - Number(a.fits && a.licensed) || Number(b.available) - Number(a.available) || (b.rating ?? 0) - (a.rating ?? 0) || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
   const declined = new Set((order.dispatch?.declinedBy || []).map(String));
   res.json({ drivers: list.map((d) => ({ ...d, declined: declined.has(d.id) })) });
 }
@@ -212,6 +221,8 @@ export async function dispatchOrder(req, res) {
     driver = await User.findOne({ _id: driverId, role: 'driver', status: 'approved' }).select(DRIVER_SELECT);
     if (!driver) throw notFound('السواق ده مش موجود أو حسابه مش مفعّل.');
     if (driver.driverAvailable === false) throw conflict(`${driver.name} قافل استقبال الطلبات دلوقتي. اختار سواق تاني.`);
+    if (!driverLicensed(driver)) throw conflict(`رخصة ${driver.name} لسه ما اتراجعتش. اختار سواق تاني.`);
+    if (!orderFitsVehicle(order, driver.vehicle?.type)) throw conflict(`الطلب ده محتاج ${order.transport.vehicle}، وعربية ${driver.name} ${driver.vehicle?.type || 'مش محددة'}.`);
   }
 
   const now = new Date();
@@ -290,4 +301,82 @@ export async function adminCreateDriver(req, res) {
   });
   const link = await createResetLink(user._id, 'admin', ADMIN_LINK_TTL_MS);
   res.status(201).json({ user: user.toPublicJSON(), setPasswordUrl: link.url, expiresAt: link.expiresAt });
+}
+
+/** Driver shares where he is while the job is his (every ~30 s from his phone). */
+export async function shareLocation(req, res) {
+  ensureId(req.params.id);
+  const lat = Number(req.body?.lat);
+  const lng = Number(req.body?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw badRequest('المكان مش صحيح.');
+  const now = new Date();
+  const r = await Order.updateOne(
+    {
+      _id: req.params.id,
+      status: 'confirmed',
+      'dispatch.driver': req.user._id,
+      'dispatch.state': { $in: ['accepted', 'picked_up'] },
+      // At most every 10 s.
+      $or: [{ 'dispatch.lastLocation.at': { $exists: false } }, { 'dispatch.lastLocation.at': { $lt: new Date(now.getTime() - 10000) } }]
+    },
+    { $set: { 'dispatch.lastLocation': { lat, lng, at: now } } }
+  );
+  res.json({ ok: true, saved: r.modifiedCount === 1 });
+}
+
+// ── Driver license ───────────────────────────────────────────
+
+/**
+ * Driver uploads his driving license (required) and vehicle license
+ * (optional). Allowed while his account is still pending. Goes to admin review.
+ */
+export async function uploadLicense(req, res) {
+  if (req.user.role !== 'driver') throw forbidden();
+  const license = req.files?.license?.[0];
+  const vehicle = req.files?.vehicle?.[0];
+  if (!license && !req.user.driverLicense?.license) throw badRequest('ارفع صورة رخصة القيادة.');
+  const save = async (file, kind) => {
+    const img = await processCatalogImage(file);
+    const doc = await DriverDocument.create({ owner: req.user._id, kind, data: img.data, contentType: img.contentType, size: img.size });
+    return doc._id;
+  };
+  const old = { license: req.user.driverLicense?.license, vehicle: req.user.driverLicense?.vehicle };
+  const set = { 'driverLicense.status': 'submitted', 'driverLicense.submittedAt': new Date(), 'driverLicense.note': '' };
+  if (license) set['driverLicense.license'] = await save(license, 'license');
+  if (vehicle) set['driverLicense.vehicle'] = await save(vehicle, 'vehicle');
+  const user = await User.findByIdAndUpdate(req.user._id, { $set: set }, { new: true });
+  const drop = [license && old.license, vehicle && old.vehicle].filter(Boolean);
+  if (drop.length) await DriverDocument.deleteMany({ _id: { $in: drop }, owner: req.user._id });
+  await notifyAdmins(`🪪 السواق ${user.name} رفع رخصته. راجعها.`, `/admin/accounts/${user._id}`).catch(() => null);
+  res.json({ license: licenseView(user) });
+}
+
+/** A license photo: the driver himself or an admin. */
+export async function getLicenseImage(req, res) {
+  if (!mongoose.isValidObjectId(req.params.docId)) throw notFound('الصورة مش موجودة.');
+  const doc = await DriverDocument.findById(req.params.docId).select('+data owner contentType').lean();
+  if (!doc) throw notFound('الصورة مش موجودة.');
+  if (req.user.role !== 'admin' && String(doc.owner) !== String(req.user._id)) throw forbidden();
+  const buffer = Buffer.isBuffer(doc.data) ? doc.data : Buffer.from(doc.data.buffer || doc.data);
+  res.set({ 'Content-Type': doc.contentType, 'Content-Length': String(buffer.length), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(buffer);
+}
+
+/** Admin approves or rejects a driver's license. */
+export async function reviewLicense(req, res) {
+  ensureId(req.params.id);
+  const { decision, note } = req.body;
+  const driver = await User.findOne({ _id: req.params.id, role: 'driver' });
+  if (!driver) throw notFound('السواق مش موجود.');
+  if (!driver.driverLicense?.license) throw conflict('السواق لسه ما رفعش رخصته.');
+  driver.driverLicense.status = decision === 'approve' ? 'approved' : 'rejected';
+  driver.driverLicense.reviewedAt = new Date();
+  driver.driverLicense.note = decision === 'approve' ? '' : note || '';
+  await driver.save();
+  await notifyUser(
+    driver._id,
+    decision === 'approve' ? '✅ رخصتك اتراجعت واتقبلت. تقدر تقبل توصيلات دلوقتي.' : `❌ رخصتك ما اتقبلتش${note ? `: ${note}` : ''}. ارفعها تاني من صفحة حسابك.`,
+    '/driver'
+  ).catch(() => null);
+  res.json({ license: licenseView(driver) });
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
+import { useShareLocation } from '../../hooks/useShareLocation.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { Loading, ErrorState, BackLink, Spinner } from '../../components/common/Feedback.jsx';
 import Icon from '../../components/common/Icon.jsx';
@@ -42,6 +43,7 @@ export default function DriverOrderPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { data: job, error, loading, reload, setData } = useAsync(() => driverService.get(id), [id]);
+  const sharing = useShareLocation(job?.id, Boolean(job?.mine && job?.status === 'confirmed' && ['accepted', 'picked_up'].includes(job?.state)));
   const [busy, setBusy] = useState('');
   useDocumentTitle(job ? job.title : 'التوصيلة');
 
@@ -99,6 +101,13 @@ export default function DriverOrderPage() {
           {job.status === 'completed' ? <span className="status status-completed">اتسلّم</span> : null}
         </div>
         <h1 className="mb-1">التوصيلة</h1>
+        {sharing === 'on' ? (
+          <p className="small text-success mb-1" data-testid="sharing-on">
+            <Icon name="locate" size={14} /> بنشارك مكانك مع المقاول وانت فاتح الصفحة دي.
+          </p>
+        ) : sharing === 'denied' ? (
+          <p className="small text-warning mb-1">اسمح للمتصفح يعرف مكانك عشان المقاول يتابع الشحنة.</p>
+        ) : null}
         <p className="muted">
           <Icon name="calendar" size={16} /> ميعاد التسليم: {job.expectedDelivery ? formatDateTime(job.expectedDelivery) : 'لسه متحددش'}
           {km(job.tripKm) ? ` · المشوار ${km(job.tripKm)}` : ''}

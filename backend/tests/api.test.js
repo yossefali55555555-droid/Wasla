@@ -4,6 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import bcrypt from 'bcrypt';
+import mongoose from 'mongoose';
 import {
   startTestEnvironment,
   stopTestEnvironment,
@@ -1161,8 +1162,15 @@ test('drivers: confirmed orders open to all drivers, first to accept takes it; s
     c.id = res.body.user.id;
     return c;
   };
+  const licensed = (c) => models.User.updateOne({ _id: c.id }, { $set: { 'driverLicense.status': 'approved', 'driverLicense.license': new mongoose.Types.ObjectId() } });
   const d1 = await mkDriver('one');
   const d2 = await mkDriver('two');
+  // No license yet: no jobs, and accepting is refused.
+  let pre = await d1.get('/api/driver/orders?view=available');
+  assert.equal(pre.body.license.status, 'missing');
+  assert.equal(pre.body.orders.length, 0);
+  await licensed(d1);
+  await licensed(d2);
   // Driver without a vehicle type is refused
   const bad = await (await createClient(app)).post('/api/auth/register', { role: 'driver', name: 'x y', phone: '01055555555', email: `nov-${unique}@wasla.test`, password: 'Driver1234' });
   assert.equal(bad.status, 400);
@@ -1170,7 +1178,9 @@ test('drivers: confirmed orders open to all drivers, first to accept takes it; s
   const newOrder = async () => {
     const r = await ctx.contractor.post('/api/orders', { offerId: ctx.offerId, quantity: 2, deliveryLocation: { lat: 30.06, lng: 31.24 } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
-    const c = await ctx.supplier2.post(`/api/orders/${r.body.order.id}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString(), transportFee: 0 });
+    // Both test drivers drive a نص نقل: make that the truck this order needs.
+    await models.Order.updateOne({ _id: r.body.order.id }, { $set: { 'transport.vehicle': 'نص نقل' } });
+    const c = await ctx.supplier2.post(`/api/orders/${r.body.order.id}/confirm`, { expectedDelivery: new Date(Date.now() + 86400000).toISOString() });
     assert.equal(c.status, 200, JSON.stringify(c.body));
     return r.body.order.id;
   };

@@ -6,6 +6,7 @@ import { Loading, Spinner } from '../../components/common/Feedback.jsx';
 import { homePathFor } from '../../utils/format.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import Icon from '../../components/common/Icon.jsx';
+import DriverLicenseCard from '../../components/driver/DriverLicenseCard.jsx';
 
 function useStatusGuard(expected) {
   const { user, loading } = useAuth();
@@ -62,6 +63,11 @@ export function PendingPage() {
           </button>
         </div>
       </div>
+      {guard.user.role === 'driver' ? (
+        <div className="mt-3" style={{ maxWidth: 640, marginInline: 'auto' }}>
+          <DriverLicenseCard />
+        </div>
+      ) : null}
     </div>
   );
 }

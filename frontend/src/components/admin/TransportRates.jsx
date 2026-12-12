@@ -3,6 +3,7 @@ import { api } from '../../services/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Loading, ErrorState, Spinner, FieldError } from '../common/Feedback.jsx';
 import Icon from '../common/Icon.jsx';
+import { VEHICLE_TYPES } from '../driver/VehicleFields.jsx';
 
 const toForm = (r) => ({
   roadFactor: String(r.roadFactor),
@@ -64,7 +65,7 @@ export default function TransportRates() {
           <Icon name="truck" size={20} /> أسعار النقل
         </h2>
         <p className="small muted mb-0">
-          نقل كل طلب = (فتحة العداد + سعر الكيلو × مسافة الطريق)، ومش أقل من الحد الأدنى، × عدد النقلات. السيستم بيختار أرخص عربية تشيل الحمولة. سعر الكيلو بيغطي رجوع العربية فاضية. الطلبات القديمة مش بتتأثر.
+          نقل كل طلب = (فتحة العداد + سعر الكيلو × مسافة الطريق)، ومش أقل من الحد الأدنى، × عدد النقلات. السيستم بيختار أرخص عربية تشيل الحمولة، والتوصيلة بتظهر بس للسواقين اللي عربيتهم من النوع ده. سعر الكيلو بيغطي رجوع العربية فاضية. الطلبات القديمة مش بتتأثر.
         </p>
       </div>
       <div className="table-wrap">
@@ -83,7 +84,14 @@ export default function TransportRates() {
           <tbody>
             {form.vehicles.map((v, i) => (
               <tr key={i}>
-                <td><input className="input input-sm" aria-label="نوع العربية" value={v.type} onChange={setV(i, 'type')} /></td>
+                <td>
+                  <select className="select input-sm" aria-label="نوع العربية" value={v.type} onChange={setV(i, 'type')}>
+                    <option value="">اختار</option>
+                    {VEHICLE_TYPES.filter((t) => t !== 'تاني').map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </td>
                 <td><input className="input input-sm ltr" inputMode="decimal" aria-label={`حمولة ${v.type}`} value={v.maxTons} onChange={setV(i, 'maxTons')} /></td>
                 <td><input className="input input-sm ltr" inputMode="decimal" aria-label={`فتحة عداد ${v.type}`} value={v.base} onChange={setV(i, 'base')} /></td>
                 <td><input className="input input-sm ltr" inputMode="decimal" aria-label={`سعر الكيلو ${v.type}`} value={v.perKm} onChange={setV(i, 'perKm')} /></td>

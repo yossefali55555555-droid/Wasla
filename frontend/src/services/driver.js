@@ -8,6 +8,14 @@ export const driverService = {
   pickup: (id) => api.post(`/driver/orders/${id}/pickup`, {}).then((d) => d.order),
   withdraw: (id, reason = '') => api.post(`/driver/orders/${id}/withdraw`, { reason }),
   setAvailable: (available) => api.patch('/driver/availability', { available }),
+  shareLocation: (id, here) => api.post(`/driver/orders/${id}/location`, { lat: here.lat, lng: here.lng }),
+  uploadLicense: (license, vehicle) => {
+    const form = new FormData();
+    if (license) form.append('license', license);
+    if (vehicle) form.append('vehicle', vehicle);
+    return api.upload('/driver/license', form).then((d) => d.license);
+  },
+  reviewLicense: (driverId, decision, note = '') => api.patch(`/admin/drivers/${driverId}/license`, { decision, note }).then((d) => d.license),
   // Supplier / admin
   driversFor: (orderId) => api.get(`/orders/${orderId}/drivers`).then((d) => d.drivers),
   dispatch: (orderId, driverId) => api.post(`/orders/${orderId}/dispatch`, { driverId: driverId || null }),

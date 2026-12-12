@@ -9,7 +9,7 @@ import { orderLines } from './orderItems.js';
  * first driver to accept takes it. The order's four statuses never change here.
  */
 
-export const DRIVER_SELECT = 'name phone vehicle driverRating driverAvailable status';
+export const DRIVER_SELECT = 'name phone vehicle driverRating driverAvailable status driverLicense.status';
 
 const dayText = (date) =>
   date ? new Date(date).toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }) : 'مفيش ميعاد';
@@ -21,7 +21,8 @@ async function approvedDrivers(extra = {}) {
 /** Tell every available driver an order is waiting (except the ones listed). */
 export async function announceOpenOrder(order, { except = [] } = {}) {
   const skip = new Set(except.map(String));
-  const drivers = await approvedDrivers({ driverAvailable: { $ne: false } });
+  const need = order.transport?.vehicle;
+  const drivers = await approvedDrivers({ driverAvailable: { $ne: false }, 'driverLicense.status': 'approved', ...(need ? { 'vehicle.type': need } : {}) });
   const text = `🚚 طلب توصيل جديد: ${order.itemName}، التسليم ${dayText(order.expectedDelivery)}. اللي يقبله الأول ياخده.`;
   await Promise.all(drivers.filter((d) => !skip.has(d._id.toString())).map((d) => notifyUser(d._id, text, `/driver/orders/${order._id}`)));
 }
@@ -37,24 +38,49 @@ export async function openDispatch(orderId) {
   return order;
 }
 
-/** Visible to this driver in "available": open (and not declined by them) or requested to them. */
-export function availableFilter(driverId) {
+/** Orders without a priced truck (older ones) fit any vehicle. */
+function vehicleFits(vehicleType) {
+  return { $or: [{ 'transport.vehicle': { $exists: false } }, { 'transport.vehicle': { $in: [null, ''] } }, { 'transport.vehicle': vehicleType || '__none__' }] };
+}
+
+/** A driver takes jobs once an admin approved his license. */
+export function driverLicensed(driver) {
+  return driver?.driverLicense?.status === 'approved';
+}
+
+/**
+ * Visible to this driver in "available": open (not declined by them) and
+ * needing his kind of truck, or requested to them. driver: the user doc.
+ */
+export function availableFilter(driver) {
+  const id = driver._id || driver;
   return {
     status: 'confirmed',
-    $or: [
-      { 'dispatch.state': 'open', 'dispatch.declinedBy': { $ne: driverId } },
-      { 'dispatch.state': 'requested', 'dispatch.driver': driverId }
+    $and: [
+      {
+        $or: [
+          { 'dispatch.state': 'open', 'dispatch.declinedBy': { $ne: id } },
+          { 'dispatch.state': 'requested', 'dispatch.driver': id }
+        ]
+      },
+      vehicleFits(driver.vehicle?.type)
     ]
   };
 }
 
-export function driverCanSee(order, driverId) {
+export function orderFitsVehicle(order, vehicleType) {
+  const need = order.transport?.vehicle;
+  return !need || need === vehicleType;
+}
+
+export function driverCanSee(order, driver) {
+  const driverId = driver._id || driver;
   const id = String(driverId);
   const d = order.dispatch || {};
   const mine = d.driver && String(d.driver._id || d.driver) === id;
   if (mine) return true;
   if (order.status !== 'confirmed') return false;
-  return d.state === 'open' && !(d.declinedBy || []).some((x) => String(x) === id);
+  return d.state === 'open' && !(d.declinedBy || []).some((x) => String(x) === id) && orderFitsVehicle(order, driver.vehicle?.type);
 }
 
 /** Recompute a driver's average rating and delivery count. */
@@ -83,6 +109,7 @@ export function publicDriver(driver, { withPhone = false } = {}) {
     vehicleType: driver.vehicle?.type || '',
     plate: withPhone ? driver.vehicle?.plate || '' : undefined,
     capacityTons: driver.vehicle?.capacityTons ?? null,
+    licensed: driverLicensed(driver),
     rating: driver.driverRating?.score ?? null,
     ratingCount: driver.driverRating?.count || 0,
     deliveries: driver.driverRating?.deliveries || 0,
@@ -107,6 +134,11 @@ export function serializeDispatch(order, viewer) {
     requestedAt: d.requestedAt || null,
     acceptedAt: d.acceptedAt || null,
     pickedUpAt: d.pickedUpAt || null,
+    // Live position while the driver has the job (contractor, supplier, admin).
+    tracking:
+      taken && order.status === 'confirmed' && d.lastLocation?.at
+        ? { lat: d.lastLocation.lat, lng: d.lastLocation.lng, at: d.lastLocation.at }
+        : null,
     declinedCount: (d.declinedBy || []).length,
     myRating: mine ? { score: mine.score, comment: mine.comment || '' } : null
   };

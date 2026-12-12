@@ -10,6 +10,7 @@ import Icon from '../../components/common/Icon.jsx';
 import { formatDateTime, formatQty } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
 import { driverService, dayKey, DAY_LABELS } from '../../services/driver.js';
+import DriverLicenseCard from '../../components/driver/DriverLicenseCard.jsx';
 
 const n = (v) => Number(v || 0).toLocaleString('ar-EG');
 const km = (v) => (v === null || v === undefined ? null : `${Number(v).toLocaleString('ar-EG', { maximumFractionDigits: 1 })} كم`);
@@ -162,11 +163,13 @@ export default function DriverHome() {
 
   return (
     <div className="container stack" data-testid="driver-home">
+      <DriverLicenseCard compact />
       <div className="page-header">
         <div>
           <h1>أهلًا {user.name}</h1>
           <p>
             {user.vehicle?.type ? `${user.vehicle.type}${user.vehicle.plate ? ` · ${user.vehicle.plate}` : ''}` : 'السواق'}
+            {user.vehicle?.type ? <span className="xsmall muted"> (بتشوف التوصيلات اللي محتاجة {user.vehicle.type})</span> : null}
             {rating?.rating ? ` · ⭐ ${rating.rating.toLocaleString('ar-EG')} (${n(rating.ratingCount)} تقييم)` : ''}
             {rating?.deliveries ? ` · ${n(rating.deliveries)} توصيلة` : ''}
           </p>

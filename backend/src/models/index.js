@@ -1,4 +1,4 @@
-export { User, ROLES, ACCOUNT_STATUSES, publicDelivery, transportEstimate } from './User.js';
+export { User, ROLES, ACCOUNT_STATUSES, publicDelivery, transportEstimate, licenseView } from './User.js';
 export { Category } from './Category.js';
 export { MasterItem } from './MasterItem.js';
 export { Offer, CLASS_TYPES, OFFER_STATUSES } from './Offer.js';
@@ -12,3 +12,4 @@ export { PasswordReset } from './PasswordReset.js';
 export { OrderMessage } from './OrderMessage.js';
 export { WaDraft } from './WaDraft.js';
 export { CatalogImage } from './CatalogImage.js';
+export { DriverDocument } from './DriverDocument.js';

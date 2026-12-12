@@ -77,6 +77,16 @@ const userSchema = new mongoose.Schema(
       plate: { type: String, trim: true, maxlength: 20, default: '' },
       capacityTons: { type: Number, min: 0, max: 100 }
     },
+    // Drivers only: driving license (+ vehicle license) photos, reviewed by an
+    // admin. Only a driver with an approved license gets delivery jobs.
+    driverLicense: {
+      status: { type: String, enum: ['missing', 'submitted', 'approved', 'rejected'], default: 'missing' },
+      license: { type: mongoose.Schema.Types.ObjectId, ref: 'DriverDocument' },
+      vehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'DriverDocument' },
+      submittedAt: { type: Date },
+      reviewedAt: { type: Date },
+      note: { type: String, trim: true, maxlength: 300, default: '' }
+    },
     driverAvailable: { type: Boolean, default: true },
     // Drivers: average of the 1–5 ratings contractors and suppliers give after delivery.
     driverRating: {
@@ -146,6 +156,19 @@ userSchema.methods.ensureInviteCode = async function ensureInviteCode() {
   throw new Error('could not create an invite code');
 };
 
+/** A driver's license review, as the driver and admins see it. */
+export function licenseView(user) {
+  const l = user?.driverLicense || {};
+  return {
+    status: l.status || 'missing',
+    note: l.note || '',
+    license: l.license ? String(l.license) : null,
+    vehicle: l.vehicle ? String(l.vehicle) : null,
+    submittedAt: l.submittedAt || null,
+    reviewedAt: l.reviewedAt || null
+  };
+}
+
 /** A supplier's transport terms for display; null until he sets them. */
 export function publicDelivery(d) {
   if (!d || !d.set) return null;
@@ -200,6 +223,7 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
         ? { type: this.vehicle?.type || '', plate: this.vehicle?.plate || '', capacityTons: this.vehicle?.capacityTons ?? null }
         : undefined,
     driverAvailable: this.role === 'driver' ? this.driverAvailable !== false : undefined,
+    driverLicense: this.role === 'driver' ? licenseView(this) : undefined,
     driverRating:
       this.role === 'driver'
         ? { score: this.driverRating?.score ?? null, count: this.driverRating?.count || 0, deliveries: this.driverRating?.deliveries || 0 }

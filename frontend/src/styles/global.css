@@ -2515,3 +2515,17 @@ td.ltr, th.ltr { display: table-cell; }
 .filters-panel > .filters { padding: var(--space-4); padding-top: 0; }
 .filters-panel__summary { cursor: pointer; padding: var(--space-3) var(--space-4); font-weight: 700; list-style-position: inside; }
 .filters-panel[open] > .filters-panel__summary { padding-bottom: var(--space-2); }
+
+/* Shipment tracking */
+.track { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.track__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.track__steps li { display: flex; align-items: center; gap: .6rem; color: var(--color-text-subtle); }
+.track__steps li.is-done, .track__steps li.is-now { color: var(--color-text); }
+.track__steps li.is-now { font-weight: 700; }
+.track__dot { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--color-border-strong); background: var(--color-surface); color: #fff; }
+.track__steps li.is-done .track__dot { background: var(--color-success); border-color: var(--color-success); }
+.track__steps li.is-now .track__dot { border-color: var(--color-cta); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-cta) 20%, transparent); }
+.track__map { height: 240px; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--color-border); }
+.track__map-wrap { display: grid; gap: .35rem; }
+.license-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.license-thumbs img { width: 160px; height: 110px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: #fff; }

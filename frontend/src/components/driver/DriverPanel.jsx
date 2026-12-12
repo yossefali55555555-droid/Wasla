@@ -6,6 +6,7 @@ import { Spinner, EmptyState } from '../common/Feedback.jsx';
 import Icon from '../common/Icon.jsx';
 import { formatDateTime } from '../../utils/format.js';
 import { driverService } from '../../services/driver.js';
+import TrackShipment from './TrackShipment.jsx';
 
 const n = (v) => Number(v || 0).toLocaleString('ar-EG');
 
@@ -159,6 +160,7 @@ export default function DriverPanel({ order, role, onChanged }) {
       ) : null}
 
       <DriverLine driver={d?.driver} showPhone={Boolean(d?.driver?.phone)} linkToAccount={isAdmin} />
+      {order.status !== 'rejected' ? <TrackShipment order={order} onRefresh={onChanged} /> : null}
       {d?.pickedUpAt ? <p className="small muted mt-2">حمّل {formatDateTime(d.pickedUpAt)}</p> : d?.acceptedAt ? <p className="small muted mt-2">قبل {formatDateTime(d.acceptedAt)}</p> : null}
 
       {order.status === 'completed' && d?.driver && role !== 'admin' ? (
@@ -197,12 +199,14 @@ export default function DriverPanel({ order, role, onChanged }) {
         ) : (
           <div className="driver-pick-list" role="radiogroup">
             {drivers.map((dr) => (
-              <label key={dr.id} className={`driver-pick ${chosen === dr.id ? 'is-chosen' : ''} ${dr.available ? '' : 'is-off'}`}>
-                <input type="radio" name="driver" value={dr.id} checked={chosen === dr.id} onChange={() => setChosen(dr.id)} disabled={!dr.available} />
+              <label key={dr.id} className={`driver-pick ${chosen === dr.id ? 'is-chosen' : ''} ${dr.available && dr.fits !== false && dr.licensed !== false ? '' : 'is-off'}`}>
+                <input type="radio" name="driver" value={dr.id} checked={chosen === dr.id} onChange={() => setChosen(dr.id)} disabled={!dr.available || dr.fits === false || dr.licensed === false} />
                 <DriverLine driver={dr} />
                 <span className="small muted driver-pick__meta">
                   {dr.distanceKm !== null ? `${dr.distanceKm.toLocaleString('ar-EG')} كم من المورد` : ''}
                   {!dr.available ? ' · مش باخد طلبات دلوقتي' : ''}
+                  {dr.fits === false ? ` · عربيته ${dr.vehicleType || 'مش محددة'}، والطلب محتاج ${order.transport?.vehicle || ''}` : ''}
+                  {dr.licensed === false ? ' · رخصته لسه ما اتراجعتش' : ''}
                   {dr.declined ? ' · اعتذر قبل كده' : ''}
                 </span>
               </label>

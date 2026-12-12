@@ -3,7 +3,7 @@ import { asyncHandler as h } from '../utils/asyncHandler.js';
 import { requireAuth, requireApproved, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { publicLimiter, loginLimiter, registerLimiter, sensitiveLimiter, uploadLimiter, assistantLimiter, forgotLimiter } from '../middleware/rateLimit.js';
-import { parseDeliveryUpload, parseMessageUpload, parseCatalogImage } from '../middleware/upload.js';
+import { parseDeliveryUpload, parseMessageUpload, parseCatalogImage, parseLicenseImages } from '../middleware/upload.js';
 import * as auth from '../controllers/authController.js';
 import * as passwords from '../controllers/passwordController.js';
 import * as push from '../controllers/pushController.js';
@@ -34,6 +34,7 @@ import {
   profileSchema,
   offerBrandSchema,
   transportRatesSchema,
+  licenseReviewSchema,
   transportQuoteSchema,
   offerCreateSchema,
   offerActiveSchema,
@@ -161,8 +162,13 @@ router.get('/driver/orders/:id', ...driverOnly, h(drivers.getDriverOrder));
 router.post('/driver/orders/:id/accept', ...driverOnly, sensitiveLimiter, h(drivers.acceptOrder));
 router.post('/driver/orders/:id/decline', ...driverOnly, sensitiveLimiter, h(drivers.declineOrder));
 router.post('/driver/orders/:id/pickup', ...driverOnly, sensitiveLimiter, h(drivers.pickupOrder));
+router.post('/driver/orders/:id/location', ...driverOnly, h(drivers.shareLocation));
 router.post('/driver/orders/:id/withdraw', ...driverOnly, sensitiveLimiter, h(drivers.withdrawOrder));
 router.patch('/driver/availability', ...driverOnly, h(drivers.setAvailability));
+// License: allowed while the account is still pending review.
+router.post('/driver/license', requireAuth, requireRole('driver'), uploadLimiter, parseLicenseImages, h(drivers.uploadLicense));
+router.get('/driver/license/:docId', requireAuth, h(drivers.getLicenseImage));
+router.patch('/admin/drivers/:id/license', ...adminOnly, sensitiveLimiter, validate(licenseReviewSchema), h(drivers.reviewLicense));
 router.get('/orders/:id/drivers', ...approved, requireRole('supplier', 'admin'), h(drivers.listDriversForOrder));
 router.post('/orders/:id/dispatch', ...approved, requireRole('supplier', 'admin'), sensitiveLimiter, h(drivers.dispatchOrder));
 router.post('/orders/:id/driver-rating', ...approved, requireRole('contractor', 'supplier'), sensitiveLimiter, h(drivers.rateDriver));

@@ -144,7 +144,13 @@ const orderSchema = new mongoose.Schema(
       requestedAt: { type: Date },
       acceptedAt: { type: Date },
       pickedUpAt: { type: Date },
-      declinedBy: { type: [mongoose.Schema.Types.ObjectId], default: undefined }
+      declinedBy: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
+      // Driver's last shared position while the job is his (live tracking).
+      lastLocation: {
+        lat: { type: Number, min: -90, max: 90 },
+        lng: { type: Number, min: -180, max: 180 },
+        at: { type: Date }
+      }
     },
     // 1–5 rating of the driver, once each by the contractor and the supplier.
     driverRatings: {

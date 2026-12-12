@@ -90,3 +90,24 @@ export function parseCatalogImage(req, res, next) {
     next(error);
   });
 }
+
+const licenseFields = parser.fields([
+  { name: 'license', maxCount: 1 },
+  { name: 'vehicle', maxCount: 1 }
+]);
+
+/** Driver: driving license and (optional) vehicle license photos. */
+export function parseLicenseImages(req, res, next) {
+  if (!req.is('multipart/form-data')) {
+    return next(new AppError(400, 'لازم الصور تتبعت كـ multipart/form-data.', 'INVALID_CONTENT_TYPE'));
+  }
+  licenseFields(req, res, (error) => {
+    if (!error) return next();
+    if (error instanceof AppError) return next(error);
+    if (error instanceof multer.MulterError) {
+      const msg = error.code === 'LIMIT_FILE_SIZE' ? 'حجم الصورة كبير، الحد الأقصى 4 ميجا.' : 'صورة واحدة لكل رخصة.';
+      return next(new AppError(400, msg, error.code));
+    }
+    next(error);
+  });
+}

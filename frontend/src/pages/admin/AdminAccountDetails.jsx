@@ -12,6 +12,7 @@ import Icon from '../../components/common/Icon.jsx';
 import FounderBadge from '../../components/offers/FounderBadge.jsx';
 import SupplierRating from '../../components/offers/SupplierRating.jsx';
 import Money from '../../components/common/Money.jsx';
+import AdminLicenseReview from '../../components/admin/AdminLicenseReview.jsx';
 
 const n = (v) => Number(v || 0).toLocaleString('ar-EG');
 
@@ -157,6 +158,8 @@ export default function AdminAccountDetails() {
           </div>
         </dl>
       </section>
+
+      {user.role === 'driver' ? <AdminLicenseReview driver={user} onChanged={reload} /> : null}
 
       {user.role !== 'admin' ? (
         <div className="grid stats-row">
