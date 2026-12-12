@@ -37,6 +37,7 @@ import {
   transportRatesSchema,
   licenseReviewSchema,
   imageUrlSchema,
+  adminSupplierOffersSchema,
   transportQuoteSchema,
   offerCreateSchema,
   offerActiveSchema,
@@ -213,6 +214,9 @@ router.post('/admin/purge/orders', ...adminOnly, sensitiveLimiter, h(purge.purge
 router.get('/admin/price-changes', ...adminOnly, h(admin.listPriceChanges));
 router.patch('/admin/offers/:id/price-change', ...adminOnly, sensitiveLimiter, validate(priceDecisionSchema), h(admin.decidePriceChange));
 router.patch('/admin/offers/:id/status', ...adminOnly, sensitiveLimiter, validate(statusDecisionSchema), h(admin.setOfferStatus));
+router.delete('/admin/offers/:id', ...adminOnly, h(admin.adminDeleteOffer));
+router.delete('/admin/users/:id', ...adminOnly, h(admin.adminDeleteUser));
+router.post('/admin/suppliers/:id/offers', ...adminOnly, validate(adminSupplierOffersSchema), h(admin.adminAddSupplierOffers));
 router.get('/admin/orders/:id/seal', ...adminOnly, h(orders.verifyDeliverySeal));
 router.get('/admin/orders', ...adminOnly, validate(adminOrdersQuerySchema, 'query'), h(admin.listOrders));
 router.get('/admin/categories', ...adminOnly, h(admin.listCategories));

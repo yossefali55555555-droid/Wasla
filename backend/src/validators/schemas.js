@@ -580,3 +580,20 @@ export const imageUrlSchema = z.object({
     })
     .optional()
 });
+
+export const adminSupplierOffersSchema = z.object({
+  warehouseId: objectId('اختار المخزن.').optional(),
+  offers: z
+    .array(
+      z.object({
+        masterItemId: objectId('المنتج مش صحيح.'),
+        classType: z.enum(['A', 'B', 'C']),
+        material: optionalText(120, 'الخامة طويلة زيادة.'),
+        price: z.coerce.number().positive().max(100000000),
+        description: optionalText(1000, 'الوصف طويل زيادة.'),
+        brand: optionalText(60, 'الماركة طويلة زيادة.')
+      })
+    )
+    .min(1)
+    .max(500)
+});

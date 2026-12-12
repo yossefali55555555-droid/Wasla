@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { User, Offer, Order, Category, MasterItem, CatalogImage, imageRef } from '../models/index.js';
+import { User, Offer, Order, Category, MasterItem, CatalogImage, imageRef, OrderMessage, Upload, Notification, PasswordReset, PushSubscription, DriverDocument, WaDraft } from '../models/index.js';
+import { pickWarehouse, warehouseFields } from '../services/warehouseService.js';
 import { processCatalogImage } from '../services/imageService.js';
 import { defaultUnitTons, getRates, saveRates, DEFAULT_RATES } from '../services/transportService.js';
 
@@ -615,4 +616,89 @@ export async function setFounder(req, res) {
   if (!user) throw notFound('العلامة دي للموردين بس.');
   if (founder) await notifyUser(user._id, '🏅 بقيت «مورد مؤسس» في وصلة. العلامة دي هتظهر جنب عروضك للمقاولين. شكرًا إنك معانا من الأول!', '/supplier/offers');
   res.json({ user: user.toPublicJSON() });
+}
+
+// ── Admin clean-up (owner's request, Dec 2026) ───────────────
+
+/** Admin deletes an offer. Orders keep their own snapshot, so they don't change. */
+export async function adminDeleteOffer(req, res) {
+  ensureId(req.params.id, 'العرض مش موجود.');
+  const r = await Offer.deleteOne({ _id: req.params.id });
+  if (!r.deletedCount) throw notFound('العرض مش موجود.');
+  res.json({ ok: true });
+}
+
+/**
+ * Admin permanently deletes a supplier, contractor or driver account with
+ * everything tied to it: offers, orders it's part of (and their messages and
+ * photos), notifications. Admin accounts can't be deleted here.
+ */
+export async function adminDeleteUser(req, res) {
+  ensureId(req.params.id, 'الحساب مش موجود.');
+  const user = await User.findById(req.params.id);
+  if (!user) throw notFound('الحساب مش موجود.');
+  if (user.role === 'admin') throw badRequest('مينفعش تمسح حساب أدمن من هنا.');
+  if (String(user._id) === String(req.user._id)) throw badRequest('مينفعش تمسح حسابك.');
+  const orders = await Order.find({ $or: [{ supplier: user._id }, { contractor: user._id }] }).select('_id').lean();
+  const orderIds = orders.map((o) => o._id);
+  const [offers, msgs, ups] = await Promise.all([
+    Offer.deleteMany({ supplier: user._id }),
+    OrderMessage.deleteMany({ order: { $in: orderIds } }),
+    Upload.deleteMany({ order: { $in: orderIds } })
+  ]);
+  await Order.deleteMany({ _id: { $in: orderIds } });
+  // A driver on someone else's order: free the job.
+  await Order.updateMany({ 'dispatch.driver': user._id }, { $set: { 'dispatch.state': 'open' }, $unset: { 'dispatch.driver': 1, 'dispatch.acceptedAt': 1, 'dispatch.pickedUpAt': 1, 'dispatch.lastLocation': 1 } });
+  await Promise.all([
+    Notification.deleteMany({ user: user._id }),
+    PasswordReset.deleteMany({ user: user._id }),
+    PushSubscription.deleteMany({ user: user._id }),
+    DriverDocument.deleteMany({ owner: user._id }),
+    WaDraft.updateMany({ contractor: user._id }, { $unset: { contractor: 1 } })
+  ]);
+  await User.deleteOne({ _id: user._id });
+  res.json({ ok: true, deleted: { offers: offers.deletedCount, orders: orderIds.length, messages: msgs.deletedCount, uploads: ups.deletedCount } });
+}
+
+/**
+ * Admin adds offers to a supplier on one of his warehouses, already approved
+ * (the admin is the reviewer). Skips a product+class the supplier already has there.
+ */
+export async function adminAddSupplierOffers(req, res) {
+  ensureId(req.params.id, 'المورد مش موجود.');
+  const supplier = await User.findOne({ _id: req.params.id, role: 'supplier' });
+  if (!supplier) throw notFound('المورد مش موجود.');
+  const w = pickWarehouse(supplier, req.body.warehouseId);
+  if (!w) throw badRequest('المورد ده مالوش مخزن. ضيف مخزن الأول.');
+  const items = await MasterItem.find({ _id: { $in: req.body.offers.map((o) => o.masterItemId) } }).select('category defaultUnit').lean();
+  const itemById = new Map(items.map((i) => [String(i._id), i]));
+  const existing = await Offer.find({ supplier: supplier._id, warehouse: w._id }).select('masterItem classType').lean();
+  const have = new Set(existing.map((o) => `${o.masterItem}:${o.classType}`));
+  let created = 0;
+  let skipped = 0;
+  for (const o of req.body.offers) {
+    const item = itemById.get(String(o.masterItemId));
+    const key = `${o.masterItemId}:${o.classType}`;
+    if (!item || have.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    await Offer.create({
+      ...warehouseFields(w),
+      supplier: supplier._id,
+      category: item.category,
+      masterItem: item._id,
+      classType: o.classType,
+      material: o.material || '',
+      price: o.price,
+      unit: item.defaultUnit,
+      description: o.description || '',
+      brand: o.brand || '',
+      status: 'approved',
+      active: true
+    });
+    have.add(key);
+    created += 1;
+  }
+  res.json({ created, skipped });
 }
