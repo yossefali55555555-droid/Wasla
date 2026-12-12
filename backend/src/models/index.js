@@ -1,6 +1,6 @@
 export { User, ROLES, ACCOUNT_STATUSES, publicDelivery, transportEstimate, licenseView } from './User.js';
 export { Category } from './Category.js';
-export { MasterItem } from './MasterItem.js';
+export { MasterItem, imageRef } from './MasterItem.js';
 export { Offer, CLASS_TYPES, OFFER_STATUSES } from './Offer.js';
 export { Order, ORDER_STATUSES } from './Order.js';
 export { Notification } from './Notification.js';

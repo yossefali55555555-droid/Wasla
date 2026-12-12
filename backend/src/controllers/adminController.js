@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { User, Offer, Order, Category, MasterItem, CatalogImage } from '../models/index.js';
+import { User, Offer, Order, Category, MasterItem, CatalogImage, imageRef } from '../models/index.js';
 import { processCatalogImage } from '../services/imageService.js';
 import { defaultUnitTons, getRates, saveRates, DEFAULT_RATES } from '../services/transportService.js';
 
@@ -130,7 +130,7 @@ export async function userOverview(req, res) {
   const [offers, orders, categories] = await Promise.all([
     user.role === 'supplier'
       ? Offer.find({ supplier: user._id })
-          .populate('masterItem', 'name image')
+          .populate('masterItem', 'name image imageUrl')
           .populate('category', 'name icon')
           .sort({ createdAt: -1 })
           .limit(1000)
@@ -242,7 +242,7 @@ export async function listOffers(req, res) {
   const filter = {};
   if (q.status) filter.status = q.status;
   const offers = await Offer.find(filter)
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address phone status founder')
     .sort({ createdAt: -1 })
@@ -255,7 +255,7 @@ export async function listOffers(req, res) {
 
 export async function setOfferStatus(req, res) {
   ensureId(req.params.id, 'العرض مش موجود.');
-  const offer = await Offer.findById(req.params.id).populate('masterItem', 'name image');
+  const offer = await Offer.findById(req.params.id).populate('masterItem', 'name image imageUrl');
   if (!offer) throw notFound('العرض مش موجود.');
 
   offer.status = req.body.status;
@@ -273,7 +273,7 @@ export async function setOfferStatus(req, res) {
   );
 
   const populated = await Offer.findById(offer._id)
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address phone status founder')
     .lean();
@@ -283,7 +283,7 @@ export async function setOfferStatus(req, res) {
 /** Price changes waiting for approval, with the current market for the same item. */
 export async function listPriceChanges(req, res) {
   const offers = await Offer.find({ 'pendingPrice.price': { $exists: true } })
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address phone status founder')
     .sort({ 'pendingPrice.requestedAt': 1 })
@@ -313,7 +313,7 @@ export async function listPriceChanges(req, res) {
 /** Admin approves or rejects a pending price change. */
 export async function decidePriceChange(req, res) {
   ensureId(req.params.id, 'العرض مش موجود.');
-  const offer = await Offer.findById(req.params.id).populate('masterItem', 'name image');
+  const offer = await Offer.findById(req.params.id).populate('masterItem', 'name image imageUrl');
   if (!offer) throw notFound('العرض مش موجود.');
   if (!offer.pendingPrice || !offer.pendingPrice.price) throw conflict('مفيش تعديل سعر مستني على العرض ده.');
 
@@ -429,7 +429,8 @@ export async function listMasterItems(req, res) {
       categoryId: item.category?._id?.toString() || '',
       categoryName: item.category?.name || '',
       categoryIcon: item.category?.icon || '',
-      imageId: item.image ? item.image.toString() : null,
+      imageId: imageRef(item),
+      imageUrl: item.imageUrl || '',
       unitTons: item.unitTons ?? null,
       guessTons: defaultUnitTons(item.defaultUnit, item.name),
       offerCount: countMap.get(item._id.toString()) || 0
@@ -490,13 +491,27 @@ export async function updateMasterItem(req, res) {
       categoryId: item.category.toString(),
       categoryName: category?.name || '',
       categoryIcon: category?.icon || '',
-      imageId: item.image ? item.image.toString() : null,
+      imageId: imageRef(item),
+      imageUrl: item.imageUrl || '',
       unitTons: item.unitTons ?? null,
       guessTons: defaultUnitTons(item.defaultUnit, item.name),
       offerCount
     },
     updatedOffers
   });
+}
+
+/** Admin points a product's photo at an https link (replaces an uploaded one). */
+export async function setMasterItemImageUrl(req, res) {
+  ensureId(req.params.id, 'المنتج مش موجود.');
+  const item = await MasterItem.findById(req.params.id);
+  if (!item) throw notFound('المنتج مش موجود.');
+  const old = item.image;
+  item.image = null;
+  item.imageUrl = req.body.url;
+  await item.save();
+  if (old) await CatalogImage.deleteOne({ _id: old });
+  res.json({ imageId: item.imageUrl });
 }
 
 /** Admin sets (or replaces) a product's photo. The old one is removed. */
@@ -510,6 +525,7 @@ export async function setMasterItemImage(req, res) {
   const image = await CatalogImage.create({ ...processed, masterItem: item._id, uploadedBy: req.user._id });
   const old = item.image;
   item.image = image._id;
+  item.imageUrl = '';
   await item.save();
   if (old) await CatalogImage.deleteOne({ _id: old });
   res.json({ imageId: image._id.toString() });
@@ -519,11 +535,10 @@ export async function removeMasterItemImage(req, res) {
   ensureId(req.params.id, 'المنتج مش موجود.');
   const item = await MasterItem.findById(req.params.id);
   if (!item) throw notFound('المنتج مش موجود.');
-  if (item.image) {
-    await CatalogImage.deleteOne({ _id: item.image });
-    item.image = null;
-    await item.save();
-  }
+  if (item.image) await CatalogImage.deleteOne({ _id: item.image });
+  item.image = null;
+  item.imageUrl = '';
+  await item.save();
   res.json({ imageId: null });
 }
 

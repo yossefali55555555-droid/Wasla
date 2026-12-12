@@ -562,3 +562,13 @@ export const licenseReviewSchema = z.object({
   decision: z.enum(['approve', 'reject'], { errorMap: () => ({ message: 'اختار قبول أو رفض.' }) }),
   note: optionalText(300, 'الملاحظة طويلة زيادة.')
 });
+
+// A product photo hosted elsewhere: an https link to an image.
+export const imageUrlSchema = z.object({
+  url: z
+    .string({ required_error: 'حط لينك الصورة.' })
+    .trim()
+    .max(1000, 'اللينك طويل زيادة.')
+    .url('اللينك مش صحيح.')
+    .refine((u) => u.startsWith('https://'), 'لازم اللينك يبدأ بـ https://')
+});

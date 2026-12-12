@@ -26,5 +26,6 @@ export const adminService = {
     form.append('image', file);
     return api.upload(`/admin/master-items/${id}/image`, form).then((d) => d.imageId);
   },
-  removeItemImage: (id) => api.delete(`/admin/master-items/${id}/image`).then(() => null)
+  removeItemImage: (id) => api.delete(`/admin/master-items/${id}/image`).then(() => null),
+  setItemImageUrl: (id, url) => api.put(`/admin/master-items/${id}/image-url`, { url }).then((d) => d.imageId)
 };

@@ -460,10 +460,12 @@ export default function AdminCatalog() {
   );
 }
 
-/** Product photo: tap to upload or replace (compressed in the browser first). */
+/** Product photo: upload a file (compressed in the browser first) or paste an https link. */
 function ItemPhoto({ item, onChange }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [url, setUrl] = useState(item.imageUrl || '');
   const inputId = `item-photo-${item.id}`;
   const pick = async (event) => {
     const file = event.target.files?.[0];
@@ -480,6 +482,19 @@ function ItemPhoto({ item, onChange }) {
       setBusy(false);
     }
   };
+  const saveLink = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      onChange(await adminService.setItemImageUrl(item.id, url.trim()));
+      setLinking(false);
+      toast.success(`اتحط لينك صورة ${item.name}.`);
+    } catch (error) {
+      toast.error(error.fields?.url || error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const remove = async () => {
     setBusy(true);
     try {
@@ -492,15 +507,28 @@ function ItemPhoto({ item, onChange }) {
   };
   return (
     <div className="item-photo">
-      <label htmlFor={inputId} className="item-photo__pick" title={item.imageId ? 'غيّر الصورة' : 'ضيف صورة'}>
+      <label htmlFor={inputId} className="item-photo__pick" title={item.imageId ? 'غيّر الصورة (رفع)' : 'ارفع صورة'}>
         {busy ? <Spinner small /> : <ProductThumb imageId={item.imageId} name={item.name} size={48} />}
-        <span className="sr-only">{item.imageId ? `غيّر صورة ${item.name}` : `ضيف صورة لـ ${item.name}`}</span>
+        <span className="sr-only">{item.imageId ? `غيّر صورة ${item.name}` : `ارفع صورة لـ ${item.name}`}</span>
         <input id={inputId} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={pick} disabled={busy} />
       </label>
-      {item.imageId && !busy ? (
-        <button type="button" className="link-btn xsmall" onClick={remove}>
-          شيل
+      <span className="item-photo__links">
+        <button type="button" className="link-btn xsmall" onClick={() => setLinking((v) => !v)}>
+          لينك
         </button>
+        {item.imageId && !busy ? (
+          <button type="button" className="link-btn xsmall" onClick={remove}>
+            شيل
+          </button>
+        ) : null}
+      </span>
+      {linking ? (
+        <form className="item-photo__url" onSubmit={saveLink}>
+          <input className="input input-sm ltr" type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} aria-label={`لينك صورة ${item.name}`} autoFocus />
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !url.trim()}>
+            حفظ
+          </button>
+        </form>
       ) : null}
     </div>
   );

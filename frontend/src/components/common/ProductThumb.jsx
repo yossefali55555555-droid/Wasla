@@ -15,5 +15,17 @@ export default function ProductThumb({ imageId, name = '', size = 64, fill = fal
       </span>
     );
   }
-  return <img className={cls} style={style} src={catalogImageUrl(imageId)} alt={name} width={fill ? undefined : size} height={fill ? undefined : size} loading="lazy" decoding="async" />;
+  return (
+    <img
+      className={cls}
+      style={style}
+      src={catalogImageUrl(imageId)}
+      alt={name}
+      width={fill ? undefined : size}
+      height={fill ? undefined : size}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+    />
+  );
 }

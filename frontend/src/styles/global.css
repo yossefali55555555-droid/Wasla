@@ -2529,3 +2529,5 @@ td.ltr, th.ltr { display: table-cell; }
 .track__map-wrap { display: grid; gap: .35rem; }
 .license-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .license-thumbs img { width: 160px; height: 110px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: #fff; }
+.item-photo__links { display: flex; gap: .5rem; }
+.item-photo__url { display: flex; gap: .3rem; width: 240px; max-width: 60vw; }

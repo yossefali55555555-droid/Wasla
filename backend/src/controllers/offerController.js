@@ -51,13 +51,13 @@ export async function createOffer(req, res) {
     '/admin/offers'
   );
 
-  const populated = await Offer.findById(offer._id).populate('masterItem', 'name image').populate('category', 'name icon').populate('supplier', 'name company address founder delivery').lean();
+  const populated = await Offer.findById(offer._id).populate('masterItem', 'name image imageUrl').populate('category', 'name icon').populate('supplier', 'name company address founder delivery').lean();
   res.status(201).json({ offer: serializeOffer(populated) });
 }
 
 export async function listMyOffers(req, res) {
   const offers = await Offer.find({ supplier: req.user._id })
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address rating founder delivery')
     .sort({ createdAt: -1 })
@@ -119,7 +119,7 @@ export async function requestPriceChange(req, res) {
   }
 
   const populated = await Offer.findById(offer._id)
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address rating founder delivery')
     .lean();
@@ -134,7 +134,7 @@ export async function requestPriceChange(req, res) {
 export async function bulkPriceChange(req, res) {
   const { changes, note } = req.body;
   const ids = changes.map((c) => c.id);
-  const own = await Offer.find({ _id: { $in: ids }, supplier: req.user._id }).populate('masterItem', 'name image');
+  const own = await Offer.find({ _id: { $in: ids }, supplier: req.user._id }).populate('masterItem', 'name image imageUrl');
   const byId = new Map(own.map((o) => [o._id.toString(), o]));
   const now = new Date();
   const result = { requested: 0, updated: 0, unchanged: 0, skipped: [] };
@@ -181,7 +181,7 @@ export async function bulkPriceChange(req, res) {
   }
 
   const offers = await Offer.find({ supplier: req.user._id })
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address rating founder delivery')
     .sort({ createdAt: -1 })
@@ -348,7 +348,7 @@ export async function browseOffers(req, res) {
   }
 
   const rawOffers = await Offer.find(filter)
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address status rating founder delivery location')
     .lean();

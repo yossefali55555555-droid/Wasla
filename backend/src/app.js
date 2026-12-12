@@ -32,10 +32,10 @@ export function createApp() {
         useDefaults: true,
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", 'https://unpkg.com', "'sha256-M1wXHbGlSTSsGa27PMWWHMzJlrU9jzisRpaM62g9i2k='"],
+          scriptSrc: ["'self'", 'https://unpkg.com', "'sha256-x7gFX3I/+bGCOwhtipLy5MoailrGOKYfz8bhSPMPXk8='"],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://unpkg.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-          imgSrc: ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org', 'https://unpkg.com'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org', 'https://unpkg.com'],
           connectSrc: ["'self'", 'https://nominatim.openstreetmap.org'],
           workerSrc: ["'self'", 'blob:'],
           frameAncestors: ["'none'"],

@@ -36,6 +36,7 @@ import {
   offerWarehouseSchema,
   transportRatesSchema,
   licenseReviewSchema,
+  imageUrlSchema,
   transportQuoteSchema,
   offerCreateSchema,
   offerActiveSchema,
@@ -223,5 +224,6 @@ router.get('/admin/master-items/:id/impact', ...adminOnly, h(admin.masterItemImp
 router.delete('/admin/master-items/:id', ...adminOnly, sensitiveLimiter, h(admin.deleteMasterItem));
 router.post('/admin/master-items/:id/image', ...adminOnly, catalogImageLimiter, parseCatalogImage, h(admin.setMasterItemImage));
 router.delete('/admin/master-items/:id/image', ...adminOnly, sensitiveLimiter, h(admin.removeMasterItemImage));
+router.put('/admin/master-items/:id/image-url', ...adminOnly, catalogImageLimiter, validate(imageUrlSchema), h(admin.setMasterItemImageUrl));
 
 export default router;

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Category, MasterItem } from '../models/index.js';
+import { imageRef } from '../models/MasterItem.js';
 import { badRequest } from '../utils/AppError.js';
 
 export async function listCategories(req, res) {
@@ -32,7 +33,7 @@ export async function listMasterItems(req, res) {
       defaultUnit: item.defaultUnit,
       categoryId: item.category?._id?.toString() || '',
       categoryName: item.category?.name || '',
-      imageId: item.image ? item.image.toString() : null
+      imageId: imageRef(item)
     }))
   });
 }

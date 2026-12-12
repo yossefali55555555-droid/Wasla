@@ -3,6 +3,7 @@ import { publicRating } from '../services/supplierRating.js';
 import { orderLines } from '../services/orderItems.js';
 import { fromPoint } from './geo.js';
 import { publicDelivery, transportEstimate } from '../models/User.js';
+import { imageRef } from '../models/MasterItem.js';
 
 const idOf = (value) => {
   if (!value) return null;
@@ -38,7 +39,7 @@ export function serializeOffer(offer, extra = {}) {
     id: offer._id.toString(),
     masterItemId: masterItem ? masterItem._id.toString() : idOf(offer.masterItem),
     itemName: masterItem ? masterItem.name : '',
-    imageId: masterItem && masterItem.image ? masterItem.image.toString() : null,
+    imageId: masterItem ? imageRef(masterItem) : null,
     categoryId: category ? category._id.toString() : idOf(offer.category),
     categoryName: category ? category.name : '',
     categoryIcon: category ? category.icon : '',

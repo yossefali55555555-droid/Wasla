@@ -68,7 +68,7 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
 
   const ids = requested.map((r) => r.offerId);
   const offers = await Offer.find({ _id: { $in: ids } })
-    .populate('masterItem', 'name image unitTons defaultUnit')
+    .populate('masterItem', 'name image imageUrl unitTons defaultUnit')
     .populate('category', 'name')
     .populate('supplier', 'name company status delivery location');
   const byId = new Map(offers.map((o) => [o._id.toString(), o]));
@@ -329,7 +329,7 @@ export async function reorderOptions(req, res) {
   if (order.contractor.toString() !== req.user._id.toString()) throw forbidden('الطلب ده مش بتاعك.');
   const lines = orderLines(order);
   const offers = await Offer.find({ _id: { $in: lines.map((l) => l.offer) } })
-    .populate('masterItem', 'name image')
+    .populate('masterItem', 'name image imageUrl')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address status rating founder delivery')
     .lean();

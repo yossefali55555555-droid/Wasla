@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Category, Offer, User, MasterItem, CatalogImage, publicDelivery, transportEstimate } from '../models/index.js';
+import { Category, Offer, User, MasterItem, CatalogImage, publicDelivery, transportEstimate, imageRef } from '../models/index.js';
 import { publicRating } from '../services/supplierRating.js';
 import { haversineKm, fromPoint, roundKm } from '../utils/geo.js';
 import { notFound } from '../utils/AppError.js';
@@ -55,7 +55,7 @@ export async function dailyPrices(req, res) {
       avg: round(r.avg),
       max: round(r.max),
       suppliers: r.suppliers,
-      imageId: r.item.image ? String(r.item.image) : null
+      imageId: imageRef(r.item)
     });
   });
   // Steel and cement first: that's what people look up.
@@ -116,7 +116,7 @@ export async function publicCatalog(req, res) {
     .lean();
   const itemIds = [...new Set(offers.map((o) => String(o.masterItem)))];
   const [items, categories] = await Promise.all([
-    MasterItem.find({ _id: { $in: itemIds } }).select('name defaultUnit category image').lean(),
+    MasterItem.find({ _id: { $in: itemIds } }).select('name defaultUnit category image imageUrl').lean(),
     Category.find().select('name icon').lean()
   ]);
   const itemById = new Map(items.map((i) => [String(i._id), i]));
@@ -149,7 +149,7 @@ export async function publicCatalog(req, res) {
       const cat = catById.get(String(item.category));
       const catKey = cat ? String(cat._id) : 'other';
       if (!groups.has(catKey)) groups.set(catKey, { id: catKey, name: cat?.name || 'تاني', icon: cat?.icon || '', items: [] });
-      const row = { id: key, name: item.name, unit: item.defaultUnit, imageId: item.image ? String(item.image) : null, offers: [] };
+      const row = { id: key, name: item.name, unit: item.defaultUnit, imageId: imageRef(item), offers: [] };
       groups.get(catKey).items.push(row);
       byItem.set(key, row);
     }

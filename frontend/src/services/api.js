@@ -29,7 +29,10 @@ export function apiUrl(path) {
 
 /** Public product photo. */
 export function catalogImageUrl(id) {
-  return id ? apiUrl(`/public/images/${encodeURIComponent(id)}`) : '';
+  if (!id) return '';
+  // A product photo can also be an https link set by the admin.
+  if (/^https:\/\//.test(id)) return id;
+  return apiUrl(`/public/images/${encodeURIComponent(id)}`);
 }
 
 export function uploadUrl(id) {
