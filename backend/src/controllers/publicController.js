@@ -111,7 +111,7 @@ export async function publicCatalog(req, res) {
     .select('location rating delivery')
     .lean();
   const supplierById = new Map(suppliers.map((s) => [String(s._id), s]));
-  const offers = await Offer.find({ status: 'approved', active: true, supplier: { $in: suppliers.map((s) => s._id) } })
+  const offers = await Offer.find({ status: 'approved', active: true, stock: { $ne: null }, supplier: { $in: suppliers.map((s) => s._id) } })
     .select('masterItem category classType material brand price unit supplier location')
     .lean();
   const itemIds = [...new Set(offers.map((o) => String(o.masterItem)))];

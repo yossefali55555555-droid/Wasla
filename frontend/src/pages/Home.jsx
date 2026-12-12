@@ -4,18 +4,12 @@ import Icon from '../components/common/Icon.jsx';
 import { InstallAppCard } from '../components/common/InstallApp.jsx';
 import { homePathFor } from '../utils/format.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
-import Money from '../components/common/Money.jsx';
+import JourneyCard from '../components/home/JourneyCard.jsx';
+import RotatingWord from '../components/home/RotatingWord.jsx';
+import StickyCta from '../components/home/StickyCta.jsx';
+import { useLiveItems, PriceTicker, QuickQuote } from '../components/home/LivePrices.jsx';
 
-// Illustrative sample for the hero sheet (not live data).
-const SAMPLE = {
-  item: 'حديد تسليح 16 مم',
-  unit: 'طن',
-  rows: [
-    { supplier: 'مخازن النيل للحديد', price: 41800, km: 3.2, badge: 'nearest' },
-    { supplier: 'الشروق للتوريدات', price: 40950, km: 11.6, badge: 'cheapest' },
-    { supplier: 'حديد الدلتا', price: 43200, km: 7.4 }
-  ]
-};
+const WORDS = ['الحديد', 'الأسمنت', 'الزلط', 'الطوب', 'السيراميك', 'الدهانات'];
 
 const STEPS = [
   { title: 'قارن واطلب', text: 'شوف أسعار نفس المنتج من كل الموردين المعتمدين، وحدد مكان التسليم على الخريطة.' },
@@ -34,15 +28,21 @@ const FEATURES = [
 export default function Home() {
   useDocumentTitle('');
   const { user } = useAuth();
-  const max = Math.max(...SAMPLE.rows.map((r) => r.price));
-  const min = Math.min(...SAMPLE.rows.map((r) => r.price));
+  const live = useLiveItems();
 
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero__inner">
           <div>
-            <h1 id="hero-title">مواد البناء من المورد للموقع، بسعر واضح وتسليم موثّق</h1>
+            <h1 id="hero-title">
+              <span className="sr-only">اطلب مواد البناء من المورد لحد موقعك، بسعر واضح وتسليم موثّق</span>
+              <span aria-hidden="true">
+                اطلب <RotatingWord words={WORDS} />
+                <br />
+                من المورد لحد موقعك
+              </span>
+            </h1>
             <p className="hero__lead">
               وصلة بتجمع المقاولين وموردين مواد البناء في مصر. قارن الأسعار، اطلب، وتابع الطلب لحد ما البضاعة توصل ويتوقّع على استلامها.
             </p>
@@ -64,52 +64,17 @@ export default function Home() {
             </div>
           </div>
 
-          <figure className="sheet" aria-label={`مثال لمقارنة أسعار ${SAMPLE.item}`}>
-            <div className="sheet__head">
-              <div>
-                <p className="sheet__title">{SAMPLE.item}</p>
-                <p className="sheet__sub">سعر ال{SAMPLE.unit} من 3 موردين قريبين</p>
-              </div>
-              <span className="badge badge-class">فئة A</span>
-            </div>
-            {SAMPLE.rows.map((row) => (
-              <div className="sheet__row" key={row.supplier}>
-                <div>
-                  <div className="sheet__supplier">
-                    {row.supplier}
-                    {row.badge === 'cheapest' ? (
-                      <span className="badge badge-cheapest">
-                        <Icon name="trendDown" size={14} />
-                        الأرخص
-                      </span>
-                    ) : null}
-                    {row.badge === 'nearest' ? (
-                      <span className="badge badge-nearest">
-                        <Icon name="pin" size={14} />
-                        الأقرب
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="sheet__meta">
-                    <Icon name="pin" size={13} />
-                    {row.km.toLocaleString('ar-EG')} كم من الموقع
-                  </div>
-                </div>
-                <div className="sheet__price"><Money value={row.price} /></div>
-                <div className="sheet__bar" aria-hidden="true">
-                  <span className={row.price === min ? 'cheap' : ''} style={{ width: `${Math.round((row.price / max) * 100)}%` }} />
-                </div>
-              </div>
-            ))}
-            <figcaption className="sheet__foot">
-              <span>متوسط السعر <Money value={Math.round(SAMPLE.rows.reduce((s, r) => s + r.price, 0) / SAMPLE.rows.length)} /></span>
-              <span>مثال توضيحي</span>
-            </figcaption>
-          </figure>
+          <JourneyCard />
         </div>
       </section>
 
+      <PriceTicker items={live} />
+
       <div className="container">
+        <div className="section">
+          <QuickQuote items={live} signedIn={Boolean(user)} />
+        </div>
+
         <section className="section" aria-labelledby="steps-title">
           <div className="lead-section">
             <h2 id="steps-title">الطلب من أوله لآخره في مكان واحد</h2>
@@ -185,6 +150,7 @@ export default function Home() {
           </div>
         </section>
       </div>
+      {!user ? <StickyCta /> : null}
     </>
   );
 }
