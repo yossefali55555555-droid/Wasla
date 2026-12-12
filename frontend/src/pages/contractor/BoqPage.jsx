@@ -235,7 +235,8 @@ export default function BoqPage() {
           classType: l.classType,
           material: l.material,
           categoryName: '',
-          supplier: { id: l.supplier.id, name: l.supplier.name, company: l.supplier.company }
+          supplier: { id: l.supplier.id, name: l.supplier.name, company: l.supplier.company },
+          warehouse: l.warehouse || null
         },
         l.quantity
       );

@@ -14,12 +14,13 @@ const BATCH = 100;
  * Many offers at once: download an Excel file with every catalog product
  * already listed, type prices, upload it back. Products can't be typed in.
  */
-export default function OfferImport({ disabled, onDone }) {
+export default function OfferImport({ disabled, onDone, warehouses = [] }) {
   const toast = useToast();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState('');
   const [preview, setPreview] = useState(null); // { fileName, lines, problems }
   const [done, setDone] = useState(null);
+  const [warehouseId, setWarehouseId] = useState('');
 
   const download = async () => {
     setBusy('template');
@@ -68,7 +69,7 @@ export default function OfferImport({ disabled, onDone }) {
           material,
           description
         }));
-        const { result } = await api.post('/offers/import', { rows });
+        const { result } = await api.post('/offers/import', { rows, warehouseId: warehouseId || warehouses[0]?.id });
         total.created += result.created;
         total.updated += result.updated;
         total.requested += result.requested;
@@ -172,6 +173,18 @@ export default function OfferImport({ disabled, onDone }) {
               <p className="small muted">
                 المنتجات الجديدة هتتراجع من الإدارة قبل ما تظهر. ولو عندك عرض شغال على نفس المنتج ونفس الفئة، السعر الجديد بيروح للإدارة توافق عليه والعرض يفضل بسعره القديم لحد كده.
               </p>
+              {warehouses.length > 1 ? (
+                <div className="field">
+                  <label htmlFor="import-warehouse">العروض دي من أنهي مخزن؟</label>
+                  <select id="import-warehouse" className="select" value={warehouseId || warehouses[0].id} onChange={(e) => setWarehouseId(e.target.value)}>
+                    {warehouses.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
               <button type="button" className="btn btn-primary btn-lg" onClick={send} disabled={busy === 'send'} data-testid="offer-import-send">
                 {busy === 'send' ? <Spinner small /> : <Icon name="check" size={18} />} ابعت {formatQty(preview.lines.length)} عرض
               </button>

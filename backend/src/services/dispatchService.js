@@ -152,7 +152,8 @@ export function serializeForDriver(order, driverId, here = null) {
   const mine = Boolean(d.driver && String(d.driver._id || d.driver) === String(driverId));
   const supplier = order.supplier && order.supplier._id ? order.supplier : {};
   const contractor = order.contractor && order.contractor._id ? order.contractor : {};
-  const pickup = point(supplier.location);
+  // Load at the order's warehouse (older orders: the supplier's place).
+  const pickup = point(order.pickup?.location) || point(supplier.location);
   const dropoff = point(order.deliveryLocation);
   const km = (a, b) => (a && b ? roundKm(haversineKm(a, b)) : null);
   const active = order.status === 'confirmed';
@@ -177,7 +178,7 @@ export function serializeForDriver(order, driverId, here = null) {
     })),
     note: mine ? order.note || '' : '',
     pickup: {
-      name: supplier.company || supplier.name || '',
+      name: `${supplier.company || supplier.name || ''}${order.pickup?.name ? ` (${order.pickup.name})` : ''}`,
       address: supplier.address || '',
       location: pickup,
       phone: mine ? supplier.phone || '' : undefined

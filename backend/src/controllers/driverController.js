@@ -194,7 +194,7 @@ async function loadForDispatcher(req) {
 /** Drivers to choose from: best rated first, then nearest to the supplier. */
 export async function listDriversForOrder(req, res) {
   const order = await loadForDispatcher(req);
-  const from = fromPoint(order.supplier.location);
+  const from = fromPoint(order.pickup?.location) || fromPoint(order.supplier.location);
   const drivers = await User.find({ role: 'driver', status: 'approved' }).select(`${DRIVER_SELECT} location`).limit(500).lean();
   const list = drivers
     .map((d) => {

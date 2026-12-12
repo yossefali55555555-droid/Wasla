@@ -3,8 +3,9 @@ import { Offer, MasterItem, User, Order } from '../models/index.js';
 import { notifyAdmins } from '../services/notificationService.js';
 import { publicRating, MIN_COMPLETED } from '../services/supplierRating.js';
 import { buildPriceAnalysis } from '../services/priceAnalysis.js';
+import { pickWarehouse, warehouseFields, offerOrigin } from '../services/warehouseService.js';
 import { serializeOffer } from '../utils/serialize.js';
-import { roundKm } from '../utils/geo.js';
+import { roundKm, haversineKm } from '../utils/geo.js';
 import { badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
 import { formatEGP } from '../utils/money.js';
 
@@ -13,7 +14,7 @@ import { formatEGP } from '../utils/money.js';
  * the admin-maintained master catalog — a supplier can never type a product name.
  */
 export async function createOffer(req, res) {
-  const { categoryId, masterItemId, classType, material, price, description, brand } = req.body;
+  const { categoryId, masterItemId, classType, material, price, description, brand, warehouseId } = req.body;
 
   const masterItem = await MasterItem.findById(masterItemId).populate('category', 'name');
   if (!masterItem) {
@@ -22,11 +23,16 @@ export async function createOffer(req, res) {
   if (masterItem.category._id.toString() !== categoryId) {
     throw badRequest('المنتج ده مش تابع للقسم اللي اخترته.', { fields: { masterItemId: 'المنتج مش في القسم ده.' } });
   }
-  if (!req.user.location) {
-    throw badRequest('لازم تحدد مكان نشاطك من صفحة البروفايل قبل ما تضيف عروض.');
+  const warehouse = pickWarehouse(req.user, warehouseId);
+  if (!warehouse) {
+    throw badRequest(
+      warehouseId ? 'المخزن ده مش موجود.' : 'لازم تضيف مخزن واحد على الأقل من صفحة البروفايل قبل ما تضيف عروض.',
+      { fields: { warehouseId: 'اختار المخزن اللي البضاعة هتطلع منه.' } }
+    );
   }
 
   const offer = await Offer.create({
+    ...warehouseFields(warehouse),
     supplier: req.user._id,
     masterItem: masterItem._id,
     category: masterItem.category._id,
@@ -193,12 +199,14 @@ export async function bulkPriceChange(req, res) {
  *   the offer stays live at its current price.
  */
 export async function importOffers(req, res) {
-  if (!req.user.location) throw badRequest('لازم تحدد مكان نشاطك من صفحة البروفايل قبل ما تضيف عروض.');
+  const warehouse = pickWarehouse(req.user, req.body.warehouseId);
+  if (!warehouse) throw badRequest(req.body.warehouseId ? 'المخزن ده مش موجود.' : 'لازم تضيف مخزن واحد على الأقل من صفحة البروفايل قبل ما تضيف عروض.');
   const { rows } = req.body;
   const ids = [...new Set(rows.map((r) => r.masterItemId))];
   const [items, existing] = await Promise.all([
     MasterItem.find({ _id: { $in: ids } }).populate('category', 'name').lean(),
-    Offer.find({ supplier: req.user._id, masterItem: { $in: ids }, status: { $ne: 'rejected' } }).sort({ createdAt: -1 })
+    // Offers of this warehouse (one offer per product and class per warehouse).
+    Offer.find({ supplier: req.user._id, masterItem: { $in: ids }, status: { $ne: 'rejected' }, warehouse: warehouse._id }).sort({ createdAt: -1 })
   ]);
   const itemById = new Map(items.map((i) => [i._id.toString(), i]));
   const offerByKey = new Map();
@@ -229,6 +237,7 @@ export async function importOffers(req, res) {
 
     if (!offer) {
       const created = await Offer.create({
+        ...warehouseFields(warehouse),
         supplier: req.user._id,
         masterItem: item._id,
         category: item.category._id,
@@ -322,28 +331,10 @@ export async function browseOffers(req, res) {
     throw badRequest('لازم تبعت خط العرض وخط الطول مع بعض.');
   }
 
-  let supplierIds;
-  const distanceBySupplier = new Map();
-
-  if (hasLocation) {
-    const rows = await User.aggregate([
-      {
-        $geoNear: {
-          near: { type: 'Point', coordinates: [q.lng, q.lat] },
-          distanceField: 'distanceMeters',
-          spherical: true,
-          key: 'location',
-          query: { role: 'supplier', status: 'approved' }
-        }
-      },
-      { $project: { _id: 1, distanceMeters: 1 } }
-    ]);
-    supplierIds = rows.map((row) => row._id);
-    rows.forEach((row) => distanceBySupplier.set(row._id.toString(), roundKm(row.distanceMeters / 1000)));
-  } else {
-    const rows = await User.find({ role: 'supplier', status: 'approved' }).select('_id').lean();
-    supplierIds = rows.map((row) => row._id);
-  }
+  // Distance is from each offer's warehouse.
+  const site = hasLocation ? { lat: q.lat, lng: q.lng } : null;
+  const rows = await User.find({ role: 'supplier', status: 'approved' }).select('_id').lean();
+  const supplierIds = rows.map((row) => row._id);
 
   const filter = { status: 'approved', active: true, supplier: { $in: supplierIds } };
   if (q.category) filter.category = q.category;
@@ -359,14 +350,15 @@ export async function browseOffers(req, res) {
   const rawOffers = await Offer.find(filter)
     .populate('masterItem', 'name image')
     .populate('category', 'name icon')
-    .populate('supplier', 'name company address status rating founder delivery')
+    .populate('supplier', 'name company address status rating founder delivery location')
     .lean();
 
   let offers = rawOffers
     .filter((offer) => offer.masterItem && offer.supplier && offer.supplier.status === 'approved')
-    .map((offer) =>
-      serializeOffer(offer, hasLocation ? { distanceKm: distanceBySupplier.get(offer.supplier._id.toString()) } : {})
-    );
+    .map((offer) => {
+      const from = site ? offerOrigin(offer) : null;
+      return serializeOffer(offer, site ? { distanceKm: from ? roundKm(haversineKm(from, site)) : undefined } : {});
+    });
 
   const sort = hasLocation && q.sort === 'nearest' ? 'nearest' : q.sort === 'nearest' ? 'price_asc' : q.sort;
   const sorters = {
@@ -426,4 +418,14 @@ export async function supplierSummary(req, res) {
   });
   const me = await User.findById(supplierId).select('rating').lean();
   res.json({ offers, orders, completedValue, rating: publicRating(me?.rating), ratingMinimum: MIN_COMPLETED });
+}
+
+/** Supplier moves one of his offers to another of his warehouses. */
+export async function setOfferWarehouse(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw notFound('العرض مش موجود.');
+  const w = pickWarehouse(req.user, req.body.warehouseId);
+  if (!w) throw badRequest('المخزن ده مش موجود.');
+  const offer = await Offer.findOneAndUpdate({ _id: req.params.id, supplier: req.user._id }, { $set: warehouseFields(w) }, { new: true });
+  if (!offer) throw notFound('العرض مش موجود.');
+  res.json({ warehouse: { id: String(w._id), name: w.name } });
 }

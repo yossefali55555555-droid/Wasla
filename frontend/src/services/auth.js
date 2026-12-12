@@ -27,6 +27,9 @@ export const authService = {
   addSite: (site) => api.post('/auth/sites', site).then((d) => d.user),
   updateSite: (id, site) => api.put(`/auth/sites/${id}`, site).then((d) => d.user),
   deleteSite: (id) => api.delete(`/auth/sites/${id}`).then((d) => d.user),
+  addWarehouse: (w) => api.post('/auth/warehouses', w).then((d) => d.user),
+  updateWarehouse: (id, w) => api.put(`/auth/warehouses/${id}`, w).then((d) => d.user),
+  deleteWarehouse: (id) => api.delete(`/auth/warehouses/${id}`).then((d) => d.user),
   async updateProfile(payload) {
     const data = await api.put('/auth/profile', payload);
     return data.user;

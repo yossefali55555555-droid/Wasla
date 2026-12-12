@@ -5,6 +5,7 @@ import { generateDeliveryPin } from './deliverySeal.js';
 import { backfillSupplierRatings } from './supplierRating.js';
 import { User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit, PushSubscription, AppSetting, PasswordReset, OrderMessage, WaDraft } from '../models/index.js';
 import { SEED_CATALOG } from './seedData.js';
+import { backfillWarehouses } from './warehouseService.js';
 
 export const BCRYPT_ROUNDS = 12;
 
@@ -110,6 +111,7 @@ export function ensureBootstrapped() {
       await ensureAdmin();
       await backfillDeliveryPins();
       await backfillSupplierRatings();
+      await backfillWarehouses();
       const categoryCount = await Category.estimatedDocumentCount();
       if (categoryCount === 0) {
         await seedCatalog();

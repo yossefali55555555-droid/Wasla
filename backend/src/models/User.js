@@ -6,7 +6,7 @@ export const ROLES = ['contractor', 'supplier', 'admin', 'driver', 'staff'];
 export const VEHICLE_TYPES = ['ربع نقل', 'نص نقل', 'نقل جامبو', 'تريلا', 'قلاب', 'تروسيكل', 'تاني'];
 export const ACCOUNT_STATUSES = ['pending', 'approved', 'rejected'];
 
-const pointSchema = new mongoose.Schema(
+export const pointSchema = new mongoose.Schema(
   {
     type: { type: String, enum: ['Point'], required: true },
     // GeoJSON order: [longitude, latitude]
@@ -95,6 +95,18 @@ const userSchema = new mongoose.Schema(
       deliveries: { type: Number, default: 0 }
     },
     // Contractors: saved project sites to deliver to (max 20).
+    // Suppliers only: their warehouses. Every offer comes from one of them;
+    // distance, transport and the driver's pickup are from that warehouse.
+    warehouses: {
+      type: [
+        new mongoose.Schema({
+          name: { type: String, required: true, trim: true, maxlength: 60 },
+          address: { type: String, trim: true, maxlength: 300, default: '' },
+          location: { type: pointSchema, required: true }
+        })
+      ],
+      default: undefined
+    },
     sites: {
       type: [
         new mongoose.Schema({
@@ -200,6 +212,15 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
     isDemo: Boolean(this.isDemo),
     founder: this.role === 'supplier' ? Boolean(this.founder) : undefined,
     delivery: this.role === 'supplier' ? publicDelivery(this.delivery) : undefined,
+    warehouses:
+      this.role === 'supplier'
+        ? (this.warehouses || []).map((w) => ({
+            id: w._id.toString(),
+            name: w.name,
+            address: w.address || '',
+            location: { lat: w.location.coordinates[1], lng: w.location.coordinates[0] }
+          }))
+        : undefined,
     sites:
       this.role === 'contractor'
         ? (this.sites || []).map((site) => ({

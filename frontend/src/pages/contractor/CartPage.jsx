@@ -26,7 +26,7 @@ export default function CartPage() {
   const [checkout, setCheckout] = useState(null); // supplier id being ordered
   useDocumentTitle('السلة');
 
-  const group = cart.groups.find((g) => g.supplier.id === checkout) || null;
+  const group = cart.groups.find((g) => g.key === checkout) || null;
 
   return (
     <div className="container">
@@ -47,10 +47,11 @@ export default function CartPage() {
         </div>
       ) : (
         cart.groups.map((g) => (
-          <section className="card cart-group" key={g.supplier.id} data-testid="cart-group">
+          <section className="card cart-group" key={g.key} data-testid="cart-group">
             <div className="cart-group__head">
               <h2 className="mb-0">
                 <Icon name="store" size={20} /> {supplierLabel(g.supplier)}
+                {g.warehouse?.name ? <span className="muted small"> · من {g.warehouse.name}</span> : null}
               </h2>
               <span className="muted small">{formatQty(g.lines.length)} {g.lines.length === 1 ? 'منتج' : 'منتجات'}</span>
             </div>
@@ -97,7 +98,7 @@ export default function CartPage() {
               <DeliveryInfo delivery={g.supplier.delivery} />
             </div>
             <p className="xsmall muted">السعر بيتثبت على الطلب لحظة الإرسال من عرض المورد الحالي.</p>
-            <button type="button" className="btn btn-cta btn-lg" onClick={() => setCheckout(g.supplier.id)} data-testid="cart-checkout">
+            <button type="button" className="btn btn-cta btn-lg" onClick={() => setCheckout(g.key)} data-testid="cart-checkout">
               <Icon name="send" size={18} /> ابعت الطلب لـ {supplierLabel(g.supplier)}
             </button>
           </section>
@@ -124,7 +125,7 @@ function CheckoutModal({ group, onClose }) {
 
   useEffect(() => {
     setErrors({});
-  }, [group.supplier.id]);
+  }, [group.key]);
 
   const submit = async (event) => {
     event.preventDefault();

@@ -11,6 +11,7 @@ import { refreshSupplierRating } from '../services/supplierRating.js';
 import { generateDeliveryPin, samePin, computeSeal, verifySeal, SEAL_VERSION, FAR_FROM_SITE_KM } from '../services/deliverySeal.js';
 import { lineTotal, roundMoney, roundQuantity, formatEGP, formatQuantity } from '../utils/money.js';
 import { getRates, quoteTransport } from '../services/transportService.js';
+import { offerOrigin } from '../services/warehouseService.js';
 import { AppError, badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
 import { deliveryFieldsSchema } from '../validators/schemas.js';
 
@@ -121,7 +122,18 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
   // Transport: Wasla's own price for this load and distance, fixed now. The
   // contractor pays it to whoever delivers, outside the goods invoice.
   const terms = publicDelivery(supplier.delivery);
-  const from = fromPoint(supplier.location);
+  // One order leaves from one warehouse.
+  const whKeys = new Set(offers.map((o) => String(o.warehouse || 'main')));
+  if (whKeys.size > 1) {
+    throw badRequest('البنود دي من أكتر من مخزن عند نفس المورد. اطلب كل مخزن في طلب لوحده.');
+  }
+  const first = offers[0];
+  const from = offerOrigin(first, supplier);
+  const pickup = first.warehouse
+    ? { warehouse: first.warehouse, name: first.warehouseName || '', location: first.location }
+    : supplier.location
+      ? { name: '', location: supplier.location }
+      : null;
   const quote = from
     ? quoteTransport(
         await getRates(),
@@ -164,6 +176,7 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
     deliveryLocation: toPoint(deliveryLocation),
     deliveryAddress,
     transport,
+    ...(pickup ? { pickup } : {}),
     ...siteRef,
     originalTotal,
     status: 'pending',
@@ -204,15 +217,15 @@ export async function quoteOrderTransport(req, res) {
   items.forEach((i) => {
     const o = byId.get(String(i.offerId));
     if (!o || !o.supplier || !o.masterItem) return;
-    const key = String(o.supplier._id);
-    if (!groups.has(key)) groups.set(key, { supplier: o.supplier, lines: [] });
+    const key = `${o.supplier._id}:${o.warehouse || 'main'}`;
+    if (!groups.has(key)) groups.set(key, { supplier: o.supplier, from: offerOrigin(o), warehouseId: o.warehouse ? String(o.warehouse) : null, lines: [] });
     groups.get(key).lines.push({ unit: o.unit, itemName: o.masterItem.name, quantity: i.quantity, unitTons: o.masterItem.unitTons });
   });
   const rates = await getRates();
-  const quotes = [...groups.entries()].map(([supplierId, g]) => {
-    const q = quoteTransport(rates, g.lines, fromPoint(g.supplier.location), location);
+  const quotes = [...groups.values()].map((g) => {
+    const q = quoteTransport(rates, g.lines, g.from, location);
     const terms = publicDelivery(g.supplier.delivery);
-    return { supplierId, ...(q || { amount: null }), days: terms ? terms.days : null };
+    return { supplierId: String(g.supplier._id), warehouseId: g.warehouseId, ...(q || { amount: null }), days: terms ? terms.days : null };
   });
   res.json({ quotes });
 }

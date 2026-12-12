@@ -14,5 +14,6 @@ export const offerService = {
   changePrice: (id, price, note) => api.patch(`/offers/${id}/price`, { price, note }).then((d) => d.offer),
   cancelPrice: (id) => api.delete(`/offers/${id}/price`),
   setBrand: (id, brand) => api.patch(`/offers/${id}/brand`, { brand }).then((d) => d.brand),
+  setWarehouse: (id, warehouseId) => api.patch(`/offers/${id}/warehouse`, { warehouseId }).then((d) => d.warehouse),
   supplierSummary: () => api.get('/supplier/summary')
 };

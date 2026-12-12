@@ -203,8 +203,9 @@ export async function createWhatsappOrders(req, res) {
   if (!contractor) throw notFound('المقاول مش موجود.');
   if (contractor.status !== 'approved') throw conflict('حساب المقاول ده مش مفعّل. فعّله الأول من الحسابات.');
 
-  const offers = await Offer.find({ _id: { $in: items.map((i) => i.offerId) } }).select('supplier').lean();
-  const supplierOf = new Map(offers.map((o) => [o._id.toString(), o.supplier.toString()]));
+  const offers = await Offer.find({ _id: { $in: items.map((i) => i.offerId) } }).select('supplier warehouse').lean();
+  // One order per supplier warehouse.
+  const supplierOf = new Map(offers.map((o) => [o._id.toString(), `${o.supplier}:${o.warehouse || 'main'}`]));
   const groups = new Map();
   items.forEach((item) => {
     const supplier = supplierOf.get(item.offerId);

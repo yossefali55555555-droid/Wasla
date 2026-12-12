@@ -77,6 +77,7 @@ export function CartProvider({ children }) {
           brand: offer.brand || '',
           imageId: offer.imageId || null,
           supplier: { id: supplierId, name: offer.supplier.name, company: offer.supplier.company || '', delivery: offer.supplier.delivery || null },
+          warehouse: offer.warehouse || null,
           addedAt: Date.now()
         }
       ];
@@ -100,9 +101,11 @@ export function CartProvider({ children }) {
   const value = useMemo(() => {
     const groups = [];
     lines.forEach((line) => {
-      let group = groups.find((g) => g.supplier.id === line.supplier.id);
+      // One order per supplier warehouse.
+      const key = `${line.supplier.id}:${line.warehouse?.id || 'main'}`;
+      let group = groups.find((g) => g.key === key);
       if (!group) {
-        group = { supplier: line.supplier, lines: [] };
+        group = { key, supplier: line.supplier, warehouse: line.warehouse || null, lines: [] };
         groups.push(group);
       }
       group.lines.push(line);

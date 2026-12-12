@@ -22,7 +22,7 @@ const OFFER_FILTERS = [
 import { formatDateTime } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
 
-const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', brand: '', unitConfirmed: false };
+const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', brand: '', warehouseId: '', unitConfirmed: false };
 
 /**
  * Supplier offer creation + management.
@@ -120,7 +120,8 @@ export default function SupplierOffers() {
         price,
         unitConfirmed: true,
         description: form.description.trim(),
-        brand: form.brand.trim()
+        brand: form.brand.trim(),
+        warehouseId: form.warehouseId || warehouses[0]?.id
       });
       offers.setData((list) => [created, ...(list || [])]);
       setForm((prev) => ({ ...EMPTY_FORM, categoryId: prev.categoryId }));
@@ -164,7 +165,8 @@ export default function SupplierOffers() {
     }
   };
 
-  const noLocation = !user.location;
+  const warehouses = user.warehouses || [];
+  const noLocation = warehouses.length === 0;
   const filterDef = OFFER_FILTERS.find((f) => f.value === offerFilter) || OFFER_FILTERS[0];
   const shownOffers = (offers.data || []).filter(filterDef.test);
 
@@ -185,14 +187,14 @@ export default function SupplierOffers() {
           </span>
         </div>
       ) : null}
-      <OfferImport disabled={noLocation} onDone={offers.reload} />
+      <OfferImport disabled={noLocation} warehouses={warehouses} onDone={offers.reload} />
 
       <div className="grid sidebar">
         <section className="card" aria-labelledby="new-offer-title">
           <h2 id="new-offer-title">عرض جديد</h2>
           {noLocation ? (
             <div className="alert alert-warning mb-3">
-              لازم تحدد مكان نشاطك الأول. <Link to="/profile">روح لحسابي</Link>
+              لازم تضيف مخزن واحد على الأقل الأول. <Link to="/profile#warehouses">ضيف مخزن</Link>
             </div>
           ) : null}
           {categories.loading && !categories.data ? <Loading /> : null}
@@ -286,6 +288,22 @@ export default function SupplierOffers() {
                   />
                   <FieldError message={errors.material} />
                 </div>
+
+                {warehouses.length > 1 ? (
+                  <div className="field span-2">
+                    <label htmlFor="offer-warehouse">
+                      المخزن<span className="required">*</span>
+                    </label>
+                    <select id="offer-warehouse" className="select" value={form.warehouseId || warehouses[0].id} onChange={set('warehouseId')}>
+                      {warehouses.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="field-hint">المسافة والنقل بيتحسبوا من المخزن ده.</span>
+                  </div>
+                ) : null}
 
                 <div className="field span-2">
                   <label htmlFor="offer-brand">الماركة (اختياري)</label>
@@ -407,6 +425,7 @@ export default function SupplierOffers() {
                     <td>
                       {offer.material}
                       <BrandCell offer={offer} onSaved={(brand) => offers.setData((list) => list.map((o) => (o.id === offer.id ? { ...o, brand } : o)))} />
+                      <WarehouseCell offer={offer} warehouses={warehouses} onSaved={(warehouse) => offers.setData((list) => list.map((o) => (o.id === offer.id ? { ...o, warehouse } : o)))} />
                     </td>
                     <td className="nowrap">
                       <Money value={offer.price} /> / {offer.unit}
@@ -612,5 +631,38 @@ function BrandCell({ offer, onSaved }) {
         إلغاء
       </button>
     </form>
+  );
+}
+
+/** Which warehouse the offer leaves from; changeable when there are several. */
+function WarehouseCell({ offer, warehouses, onSaved }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!warehouses.length) return null;
+  const current = offer.warehouse?.id || '';
+  if (warehouses.length === 1) {
+    return <div className="xsmall muted">من {offer.warehouse?.name || warehouses[0].name}</div>;
+  }
+  const change = async (event) => {
+    const id = event.target.value;
+    setBusy(true);
+    try {
+      onSaved(await offerService.setWarehouse(offer.id, id));
+      toast.success('اتغيّر المخزن.');
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <select className="select input-sm mt-1" value={current} onChange={change} disabled={busy} aria-label={`مخزن ${offer.itemName}`}>
+      {!current ? <option value="">اختار المخزن</option> : null}
+      {warehouses.map((w) => (
+        <option key={w.id} value={w.id}>
+          من {w.name}
+        </option>
+      ))}
+    </select>
   );
 }

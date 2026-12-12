@@ -198,10 +198,13 @@ export const offerCreateSchema = z.object({
   price,
   unitConfirmed: z.literal(true, { errorMap: () => ({ message: 'لازم تأكد وحدة القياس.' }) }),
   description: optionalText(1000, 'الوصف طويل زيادة.'),
-  brand: optionalText(60, 'اسم الماركة طويل زيادة.')
+  brand: optionalText(60, 'اسم الماركة طويل زيادة.'),
+  warehouseId: objectId('اختار المخزن.').optional()
 });
 
 export const offerBrandSchema = z.object({ brand: optionalText(60, 'اسم الماركة طويل زيادة.') });
+
+export const offerWarehouseSchema = z.object({ warehouseId: objectId('اختار المخزن.') });
 
 
 export const offerPriceSchema = z.object({
@@ -230,7 +233,8 @@ export const offerImportSchema = z.object({
       })
     )
     .min(1, 'مفيش ولا سعر في الملف.')
-    .max(100, 'أقصى ١٠٠ سطر في الدفعة.')
+    .max(100, 'أقصى ١٠٠ سطر في الدفعة.'),
+  warehouseId: objectId('اختار المخزن.').optional()
 });
 
 export const cancelOrderSchema = z.object({ reason: optionalText(300, 'السبب طويل زيادة.') });

@@ -48,6 +48,7 @@ export function serializeOffer(offer, extra = {}) {
     unit: offer.unit,
     description: offer.description || '',
     brand: offer.brand || '',
+    warehouse: offer.warehouse ? { id: offer.warehouse.toString(), name: offer.warehouseName || '' } : null,
     status: offer.status,
     pendingPrice:
       offer.pendingPrice && offer.pendingPrice.price
@@ -128,6 +129,7 @@ export function serializeOrder(order, viewer) {
     note: order.note || '',
     deliveryLocation: fromPoint(order.deliveryLocation),
     deliveryAddress: order.deliveryAddress || '',
+    pickupName: order.pickup?.name || '',
     transport:
       order.transport && (order.transport.set || typeof order.transport.amount === 'number')
         ? {

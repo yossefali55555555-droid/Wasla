@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { pointSchema } from './User.js';
 
 export const CLASS_TYPES = ['A', 'B', 'C'];
 export const OFFER_STATUSES = ['pending', 'approved', 'rejected'];
@@ -16,6 +17,11 @@ const offerSchema = new mongoose.Schema(
     description: { type: String, trim: true, maxlength: 1000, default: '' },
     // Maker as contractors ask for it ("عز", "السويدي"). Optional.
     brand: { type: String, trim: true, maxlength: 60, default: '' },
+    // The supplier's warehouse the goods leave from (a subdocument of
+    // supplier.warehouses), with its place copied here for distance queries.
+    warehouse: { type: mongoose.Schema.Types.ObjectId },
+    warehouseName: { type: String, trim: true, default: '' },
+    location: { type: pointSchema, default: undefined },
     status: { type: String, enum: OFFER_STATUSES, default: 'pending', index: true },
     active: { type: Boolean, default: true },
     reviewedAt: { type: Date },

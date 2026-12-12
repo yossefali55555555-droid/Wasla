@@ -33,6 +33,7 @@ import {
   loginSchema,
   profileSchema,
   offerBrandSchema,
+  offerWarehouseSchema,
   transportRatesSchema,
   licenseReviewSchema,
   transportQuoteSchema,
@@ -114,6 +115,10 @@ router.put('/auth/profile', ...approved, sensitiveLimiter, validate(profileSchem
 router.post('/auth/sites', ...contractor, validate(siteSchema), h(auth.addSite));
 router.put('/auth/sites/:siteId', ...contractor, validate(siteSchema), h(auth.updateSite));
 router.delete('/auth/sites/:siteId', ...contractor, h(auth.deleteSite));
+router.post('/auth/warehouses', ...supplier, validate(siteSchema), h(auth.addWarehouse));
+router.put('/auth/warehouses/:warehouseId', ...supplier, validate(siteSchema), h(auth.updateWarehouse));
+router.delete('/auth/warehouses/:warehouseId', ...supplier, h(auth.deleteWarehouse));
+router.patch('/offers/:id/warehouse', ...supplier, validate(offerWarehouseSchema), h(offers.setOfferWarehouse));
 
 // ── Catalog (read-only for every approved user) ────────
 router.get('/catalog/categories', ...approved, h(catalog.listCategories));

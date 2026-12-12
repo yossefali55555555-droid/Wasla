@@ -260,8 +260,9 @@ async function offersForItems(itemIds, user) {
   for (const offer of offers) {
     if (!offer.supplier || offer.supplier.status !== 'approved' || !offer.masterItem) continue;
     const extra = {};
-    if (origin && offer.supplier.location) {
-      extra.distanceKm = roundKm(haversineKm(origin, fromPoint(offer.supplier.location)));
+    const from = fromPoint(offer.location) || (offer.supplier.location ? fromPoint(offer.supplier.location) : null);
+    if (origin && from) {
+      extra.distanceKm = roundKm(haversineKm(origin, from));
     }
     const serialized = serializeOffer(offer, extra);
     const key = offer.masterItem._id.toString();

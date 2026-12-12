@@ -1428,3 +1428,23 @@ test('transport is priced by Wasla per order and shown before ordering', async (
   assert.equal(res.status, 200);
   assert.ok(res.body.rates.vehicles.length >= 1);
 });
+
+test('supplier warehouses: offers leave from a warehouse, orders load there', async () => {
+  let res = await ctx.supplier.get('/api/auth/me');
+  assert.ok(res.body.user.warehouses.length >= 1, 'first warehouse made from his place');
+  res = await ctx.supplier.post('/api/auth/warehouses', { name: 'مخزن العبور', address: 'العبور', location: { lat: 30.2, lng: 31.47 } });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  const w = res.body.user.warehouses.find((x) => x.name === 'مخزن العبور');
+  assert.ok(w);
+  res = await ctx.contractor.post('/api/auth/warehouses', { name: 'x', location: { lat: 30, lng: 31 } });
+  assert.equal(res.status, 403, 'contractors have no warehouses');
+  res = await ctx.supplier.patch(`/api/offers/${ctx.offerId}/warehouse`, { warehouseId: w.id });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await ctx.supplier.delete(`/api/auth/warehouses/${w.id}`);
+  assert.equal(res.status, 409, 'a warehouse with offers cannot be removed');
+  const site = { lat: 30.21, lng: 31.48 };
+  res = await ctx.contractor.post('/api/orders', { deliveryLocation: site, deliveryAddress: 'العبور', offerId: ctx.offerId, quantity: 1 });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  assert.equal(res.body.order.pickupName, 'مخزن العبور');
+  assert.ok(res.body.order.transport.distanceKm < 5, 'distance from the chosen warehouse');
+});

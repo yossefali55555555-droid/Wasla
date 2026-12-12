@@ -62,6 +62,12 @@ const orderSchema = new mongoose.Schema(
     note: { type: String, trim: true, maxlength: 500, default: '' },
     deliveryLocation: { type: pointSchema, required: true },
     deliveryAddress: { type: String, trim: true, maxlength: 300, default: '' },
+    // Where the driver loads: the supplier's warehouse at ordering time.
+    pickup: {
+      warehouse: { type: mongoose.Schema.Types.ObjectId },
+      name: { type: String, trim: true, default: '' },
+      location: { type: pointSchema, default: undefined }
+    },
     // Transport as the supplier priced it when the order was placed. Paid to the
     // supplier on top of the goods; never part of the goods invoice.
     transport: {

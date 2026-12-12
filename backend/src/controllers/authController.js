@@ -1,9 +1,9 @@
 import bcrypt from 'bcrypt';
-import { User } from '../models/index.js';
+import { User, Offer } from '../models/index.js';
 import { BCRYPT_ROUNDS } from '../services/bootstrapService.js';
 import { notifyAdmins, notifyUser } from '../services/notificationService.js';
 import { issueCsrfToken, rotateCsrfToken } from '../middleware/csrf.js';
-import { AppError, badRequest, notFound } from '../utils/AppError.js';
+import { AppError, badRequest, notFound, conflict } from '../utils/AppError.js';
 import { toPoint } from '../utils/geo.js';
 import { SESSION_COOKIE_NAME } from '../config/session.js';
 import { env } from '../config/env.js';
@@ -73,6 +73,8 @@ export async function register(req, res) {
   if (data.role === 'supplier') {
     doc.paymentNumber = data.paymentNumber;
     doc.accountNumber = data.accountNumber;
+    // His place becomes his first warehouse; he can add more later.
+    if (doc.location) doc.warehouses = [{ name: 'المخزن الرئيسي', address: data.address || '', location: doc.location }];
   }
   if (data.role === 'driver') {
     doc.vehicle = { type: data.vehicleType, plate: data.plate || '', capacityTons: data.capacityTons };
@@ -164,6 +166,9 @@ export async function updateProfile(req, res) {
     if (data.capacityTons !== undefined) user.set('vehicle.capacityTons', data.capacityTons ?? undefined);
   }
   if (data.location) user.location = toPoint(data.location);
+  if (data.location && user.role === 'supplier' && !(user.warehouses || []).length) {
+    user.warehouses = [{ name: 'المخزن الرئيسي', address: user.address || '', location: user.location }];
+  }
   if (typeof data.emailNotifications === 'boolean') user.emailNotifications = data.emailNotifications;
 
   await user.save();
@@ -209,4 +214,40 @@ export async function myInvite(req, res) {
     User.countDocuments({ invitedBy: user._id, status: 'approved' })
   ]);
   res.json({ code, invited, approved });
+}
+
+/** Supplier warehouses: add, edit, remove. Each returns the updated user. */
+export async function addWarehouse(req, res) {
+  const user = await User.findById(req.user._id);
+  if (!user.warehouses) user.warehouses = [];
+  if (user.warehouses.length >= 20) throw badRequest('أقصى عدد مخازن ٢٠.');
+  user.warehouses.push({ name: req.body.name, address: req.body.address || '', location: toPoint(req.body.location) });
+  // The first warehouse also becomes the supplier's place on the map.
+  if (!user.location) user.location = toPoint(req.body.location);
+  await user.save();
+  res.status(201).json({ user: user.toPublicJSON() });
+}
+
+export async function updateWarehouse(req, res) {
+  const user = await User.findById(req.user._id);
+  const w = user.warehouses?.id(req.params.warehouseId);
+  if (!w) throw notFound('المخزن مش موجود.');
+  w.name = req.body.name;
+  w.address = req.body.address || '';
+  w.location = toPoint(req.body.location);
+  await user.save();
+  // Offers from this warehouse move with it (orders already placed keep theirs).
+  await Offer.updateMany({ supplier: user._id, warehouse: w._id }, { $set: { warehouseName: w.name, location: w.location } });
+  res.json({ user: user.toPublicJSON() });
+}
+
+export async function deleteWarehouse(req, res) {
+  const user = await User.findById(req.user._id);
+  const w = user.warehouses?.id(req.params.warehouseId);
+  if (!w) throw notFound('المخزن مش موجود.');
+  const inUse = await Offer.countDocuments({ supplier: user._id, warehouse: w._id, status: { $ne: 'rejected' } });
+  if (inUse) throw conflict(`فيه ${inUse} عرض من المخزن ده. انقلهم لمخزن تاني أو امسحهم الأول.`);
+  w.deleteOne();
+  await user.save();
+  res.json({ user: user.toPublicJSON() });
 }

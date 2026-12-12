@@ -112,7 +112,7 @@ export async function publicCatalog(req, res) {
     .lean();
   const supplierById = new Map(suppliers.map((s) => [String(s._id), s]));
   const offers = await Offer.find({ status: 'approved', active: true, supplier: { $in: suppliers.map((s) => s._id) } })
-    .select('masterItem category classType material brand price unit supplier')
+    .select('masterItem category classType material brand price unit supplier location')
     .lean();
   const itemIds = [...new Set(offers.map((o) => String(o.masterItem)))];
   const [items, categories] = await Promise.all([
@@ -128,7 +128,7 @@ export async function publicCatalog(req, res) {
     const item = itemById.get(String(o.masterItem));
     const sup = supplierById.get(String(o.supplier));
     if (!item || !sup) return;
-    const from = fromPoint(sup.location);
+    const from = fromPoint(o.location) || fromPoint(sup.location);
     const distanceKm = site && from ? roundKm(haversineKm(from, site)) : undefined;
     const rating = publicRating(sup.rating);
     const entry = {

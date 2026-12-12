@@ -114,7 +114,7 @@ export async function priceBoq(lines, { location, classType } = {}) {
 
   const site = location && Number.isFinite(location.lat) ? location : null;
   const distanceOf = (o) => {
-    const p = fromPoint(o.supplier.location);
+    const p = fromPoint(o.location) || fromPoint(o.supplier.location);
     return site && p ? haversineKm(site, p) : null;
   };
 
@@ -127,6 +127,7 @@ export async function priceBoq(lines, { location, classType } = {}) {
     unitPrice: offer.price,
     total: lineTotal(offer.price, line.quantity),
     offerId: offer._id.toString(),
+    warehouse: offer.warehouse ? { id: offer.warehouse.toString(), name: offer.warehouseName || '' } : null,
     classType: offer.classType,
     material: offer.material || '',
     supplier: {
