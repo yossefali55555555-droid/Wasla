@@ -643,7 +643,7 @@ export async function adminDeleteUser(req, res) {
   const orderIds = orders.map((o) => o._id);
   const [offers, msgs, ups] = await Promise.all([
     Offer.deleteMany({ supplier: user._id }),
-    OrderMessage.deleteMany({ order: { $in: orderIds } }),
+    OrderMessage.collection.deleteMany({ order: { $in: orderIds } }),
     Upload.deleteMany({ order: { $in: orderIds } })
   ]);
   await Order.deleteMany({ _id: { $in: orderIds } });
