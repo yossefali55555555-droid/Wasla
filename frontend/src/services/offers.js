@@ -9,6 +9,8 @@ export const offerService = {
   browse: (filters) => api.get('/offers', filters),
   mine: () => api.get('/offers/mine').then((d) => d.offers),
   warehousesAnalysis: () => api.get('/supplier/warehouses/analysis'),
+  setStock: (id, body) => api.patch(`/offers/${id}/stock`, body).then((d) => d.offer),
+  stockMoves: (warehouse) => api.get('/supplier/stock-moves', warehouse ? { warehouse } : {}).then((d) => d.moves),
   create: (payload) => api.post('/offers', payload).then((d) => d.offer),
   remove: (id) => api.delete(`/offers/${id}`),
   setActive: (id, active) => api.patch(`/offers/${id}/active`, { active }),

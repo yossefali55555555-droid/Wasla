@@ -2554,3 +2554,13 @@ td.ltr, th.ltr { display: table-cell; }
 .wh-status { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: var(--space-2) 0; color: var(--color-text-muted); }
 .alert-success.alert { align-items: center; }
 .wh-filters label { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-sm); }
+
+/* ── Stock ── */
+.tile__badge--out { background: var(--color-danger); }
+.tile.is-out .tile__media { opacity: .55; }
+.tile__stock { font-size: 12px; font-weight: 700; color: var(--color-success); }
+.tile__stock.is-out { color: var(--color-danger); }
+.stock-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.stock-pill.ok { background: var(--color-success-bg); color: var(--color-success); }
+.stock-pill.low { background: var(--color-warning-bg); color: var(--color-warning); }
+.stock-pill.out, .stock-pill.none { background: var(--color-danger-bg); color: var(--color-danger); }

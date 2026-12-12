@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
-import { User, Offer, Order, Category, MasterItem, CatalogImage, imageRef, OrderMessage, Upload, Notification, PasswordReset, PushSubscription, DriverDocument, WaDraft } from '../models/index.js';
+import { User, Offer, Order, Category, MasterItem, CatalogImage, imageRef, OrderMessage, Upload, Notification, PasswordReset, PushSubscription, DriverDocument, WaDraft, StockMove } from '../models/index.js';
 import { pickWarehouse, warehouseFields } from '../services/warehouseService.js';
+import { logMove } from '../services/stockService.js';
 import { processCatalogImage } from '../services/imageService.js';
 import { defaultUnitTons, getRates, saveRates, DEFAULT_RATES } from '../services/transportService.js';
 
@@ -654,6 +655,7 @@ export async function adminDeleteUser(req, res) {
     PasswordReset.deleteMany({ user: user._id }),
     PushSubscription.deleteMany({ user: user._id }),
     DriverDocument.deleteMany({ owner: user._id }),
+    StockMove.deleteMany({ supplier: user._id }),
     WaDraft.updateMany({ contractor: user._id }, { $unset: { contractor: 1 } })
   ]);
   await User.deleteOne({ _id: user._id });
@@ -670,7 +672,7 @@ export async function adminAddSupplierOffers(req, res) {
   if (!supplier) throw notFound('المورد مش موجود.');
   const w = pickWarehouse(supplier, req.body.warehouseId);
   if (!w) throw badRequest('المورد ده مالوش مخزن. ضيف مخزن الأول.');
-  const items = await MasterItem.find({ _id: { $in: req.body.offers.map((o) => o.masterItemId) } }).select('category defaultUnit').lean();
+  const items = await MasterItem.find({ _id: { $in: req.body.offers.map((o) => o.masterItemId) } }).select('name category defaultUnit').lean();
   const itemById = new Map(items.map((i) => [String(i._id), i]));
   const existing = await Offer.find({ supplier: supplier._id, warehouse: w._id }).select('masterItem classType').lean();
   const have = new Set(existing.map((o) => `${o.masterItem}:${o.classType}`));
@@ -683,7 +685,7 @@ export async function adminAddSupplierOffers(req, res) {
       skipped += 1;
       continue;
     }
-    await Offer.create({
+    const made = await Offer.create({
       ...warehouseFields(w),
       supplier: supplier._id,
       category: item.category,
@@ -694,9 +696,12 @@ export async function adminAddSupplierOffers(req, res) {
       unit: item.defaultUnit,
       description: o.description || '',
       brand: o.brand || '',
+      stock: o.stock,
+      stockIn: o.stock,
       status: 'approved',
       active: true
     });
+    await logMove({ ...made.toObject(), masterItem: { name: item.name } }, 'opening', o.stock).catch(() => null);
     have.add(key);
     created += 1;
   }

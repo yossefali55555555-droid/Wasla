@@ -94,6 +94,10 @@ const orderSchema = new mongoose.Schema(
     originalTotal: { type: Number, required: true, min: 0 },
 
     status: { type: String, enum: ORDER_STATUSES, default: 'pending', index: true },
+    // The order's quantities are held from the offers' stock (orders placed
+    // before stock existed aren't), and whether that hold was settled.
+    stockReserved: { type: Boolean, default: false },
+    stockSettled: { type: Boolean, default: false },
 
     // Supplier confirmation
     expectedDelivery: { type: Date },

@@ -51,6 +51,14 @@ export function supplierTemplate(items) {
           input: true,
           validation: { list: ['A', 'B', 'C'], title: 'الفئة', prompt: 'A أعلى جودة، C اقتصادي. لو سبتها فاضية هتبقى A.', error: 'اختار A أو B أو C من القايمة.' }
         },
+        {
+          header: 'الرصيد في المخزن',
+          key: 'stock',
+          type: 'decimal',
+          width: 16,
+          input: true,
+          validation: { decimal: { min: 0 }, title: 'الرصيد', prompt: 'الكمية اللي عندك في المخزن بنفس وحدة المنتج. العرض الجديد مش هيظهر للمقاولين من غير رصيد.', error: 'الرصيد لازم يكون رقم صفر أو أكبر.' }
+        },
         { header: 'المواصفات / الماركة', key: 'material', width: 28, input: true },
         { header: 'ملاحظات للمقاول', key: 'description', width: 28, input: true },
         codeColumn
@@ -65,7 +73,8 @@ export function supplierTemplate(items) {
       '٥. تقدر تفلتر بالقسم من السهم اللي في أول سطر عشان توصل لمنتجاتك بسرعة.',
       '٦. احفظ الملف وارفعه من صفحة «عروضي» في وصلة. هتشوف ملخص قبل ما يتبعت.',
       '٧. العروض الجديدة بتتراجع من الإدارة قبل ما تظهر للمقاولين.',
-      '٨. لو عندك عرض قديم على نفس المنتج ونفس الفئة، السعر الجديد بيتبعت طلب تغيير سعر للإدارة، والعرض يفضل شغال بسعره القديم لحد الموافقة.'
+      '٨. لو عندك عرض قديم على نفس المنتج ونفس الفئة، السعر الجديد بيتبعت طلب تغيير سعر للإدارة، والعرض يفضل شغال بسعره القديم لحد الموافقة.',
+      '٩. الرصيد في المخزن: الكمية اللي عندك بنفس وحدة المنتج. العرض الجديد من غير رصيد مش هيظهر للمقاولين لحد ما تكتب رصيده. الرصيد بيقل لوحده لما الطلبات تتسلم.'
     ])
   ]);
 }
@@ -169,6 +178,12 @@ export function supplierRowsFromTemplate(sheet, catalog) {
     }
     seen.add(key);
     const material = clean(cells['المواصفات / الماركة']).slice(0, 200);
+    const rawStock = clean(cells['الرصيد في المخزن']);
+    const stock = rawStock ? toNumber(rawStock) : undefined;
+    if (rawStock && !(stock >= 0)) {
+      problems.push({ row, name: item.name, message: `الرصيد «${rawStock}» مش رقم صحيح.` });
+      return;
+    }
     lines.push({
       masterItemId: item.id,
       name: item.name,
@@ -177,7 +192,8 @@ export function supplierRowsFromTemplate(sheet, catalog) {
       classType: cls,
       price: Math.round(price * 100) / 100,
       material: material.length >= 2 ? material : '',
-      description: clean(cells['ملاحظات للمقاول']).slice(0, 500)
+      description: clean(cells['ملاحظات للمقاول']).slice(0, 500),
+      ...(stock !== undefined ? { stock } : {})
     });
   });
   return { lines, problems };

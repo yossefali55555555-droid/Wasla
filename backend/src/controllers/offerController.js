@@ -1,6 +1,6 @@
 import { analyzeWarehouses } from '../services/warehouseAnalysis.js';
 import mongoose from 'mongoose';
-import { Offer, MasterItem, User, Order } from '../models/index.js';
+import { Offer, MasterItem, User, Order, StockMove } from '../models/index.js';
 import { notifyAdmins } from '../services/notificationService.js';
 import { publicRating, MIN_COMPLETED } from '../services/supplierRating.js';
 import { buildPriceAnalysis } from '../services/priceAnalysis.js';
@@ -8,14 +8,15 @@ import { pickWarehouse, warehouseFields, offerOrigin } from '../services/warehou
 import { serializeOffer } from '../utils/serialize.js';
 import { roundKm, haversineKm } from '../utils/geo.js';
 import { badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
-import { formatEGP } from '../utils/money.js';
+import { formatEGP, roundQuantity } from '../utils/money.js';
+import { changeStock, logMove } from '../services/stockService.js';
 
 /**
  * Supplier creates an offer. The item name, category and unit always come from
  * the admin-maintained master catalog — a supplier can never type a product name.
  */
 export async function createOffer(req, res) {
-  const { categoryId, masterItemId, classType, material, price, description, brand, warehouseId } = req.body;
+  const { categoryId, masterItemId, classType, material, price, description, brand, warehouseId, stock } = req.body;
 
   const masterItem = await MasterItem.findById(masterItemId).populate('category', 'name');
   if (!masterItem) {
@@ -43,9 +44,12 @@ export async function createOffer(req, res) {
     unit: masterItem.defaultUnit,
     description,
     brand: brand || '',
+    stock: roundQuantity(stock),
+    stockIn: roundQuantity(stock),
     status: 'pending',
     active: true
   });
+  await logMove({ ...offer.toObject(), masterItem: masterItem }, 'opening', offer.stock).catch(() => null);
 
   await notifyAdmins(
     `عرض جديد مستني المراجعة: ${masterItem.name} (فئة ${classType}) بسعر ${formatEGP(price)} / ${masterItem.defaultUnit} من ${req.user.company || req.user.name}`,
@@ -247,9 +251,11 @@ export async function importOffers(req, res) {
         price: row.price,
         unit: item.defaultUnit,
         description: row.description || '',
+        ...(row.stock !== undefined ? { stock: roundQuantity(row.stock), stockIn: roundQuantity(row.stock) } : {}),
         status: 'pending',
         active: true
       });
+      if (row.stock !== undefined) await logMove({ ...created.toObject(), masterItem: item }, 'opening', created.stock).catch(() => null);
       offerByKey.set(key, created);
       result.created += 1;
       continue;
@@ -337,7 +343,8 @@ export async function browseOffers(req, res) {
   const rows = await User.find({ role: 'supplier', status: 'approved' }).select('_id').lean();
   const supplierIds = rows.map((row) => row._id);
 
-  const filter = { status: 'approved', active: true, supplier: { $in: supplierIds } };
+  // An offer shows only once its warehouse stock is set (out of stock still shows, as «نفد»).
+  const filter = { status: 'approved', active: true, stock: { $ne: null }, supplier: { $in: supplierIds } };
   if (q.category) filter.category = q.category;
   if (q.masterItem) filter.masterItem = q.masterItem;
   if (q.classType) filter.classType = q.classType;
@@ -434,4 +441,34 @@ export async function setOfferWarehouse(req, res) {
 /** Supplier: full analysis of each warehouse (offers, coverage, missing products, orders). */
 export async function warehousesAnalysis(req, res) {
   res.json(await analyzeWarehouses(req.user));
+}
+
+/** Supplier: goods came in (add) or counted the warehouse (set). */
+export async function setOfferStock(req, res) {
+  const offer = await findOwnOffer(req);
+  if (offer.status === 'rejected') throw conflict('العرض ده مرفوض.');
+  const updated = await changeStock(offer, req.body.mode, req.body.quantity, req.body.note || '');
+  const populated = await Offer.findById(updated._id).populate('masterItem', 'name image imageUrl').populate('category', 'name icon').populate('supplier', 'name company address rating founder delivery').lean();
+  res.json({ offer: serializeOffer(populated) });
+}
+
+/** Supplier: latest stock movements, optionally for one warehouse. */
+export async function listStockMoves(req, res) {
+  const filter = { supplier: req.user._id };
+  if (req.query.warehouse && mongoose.isValidObjectId(req.query.warehouse)) filter.warehouse = req.query.warehouse;
+  const moves = await StockMove.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+  res.json({
+    moves: moves.map((m) => ({
+      id: String(m._id),
+      itemName: m.itemName,
+      classType: m.classType,
+      unit: m.unit,
+      kind: m.kind,
+      change: m.change,
+      balance: m.balance,
+      order: m.order ? String(m.order) : null,
+      note: m.note || '',
+      createdAt: m.createdAt
+    }))
+  });
 }

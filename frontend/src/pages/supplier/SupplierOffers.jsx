@@ -1,3 +1,4 @@
+import StockModal, { StockPill } from '../../components/offers/StockModal.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -22,7 +23,7 @@ const OFFER_FILTERS = [
 import { formatDateTime } from '../../utils/format.js';
 import Money from '../../components/common/Money.jsx';
 
-const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', brand: '', warehouseId: '', unitConfirmed: false };
+const EMPTY_FORM = { categoryId: '', masterItemId: '', classType: '', material: '', price: '', description: '', brand: '', warehouseId: '', stock: '', unitConfirmed: false };
 
 /**
  * Supplier offer creation + management.
@@ -58,6 +59,7 @@ export default function SupplierOffers() {
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState(null);
   const [priceFor, setPriceFor] = useState(null);
+  const [stockFor, setStockFor] = useState(null);
 
   // Dependent dropdown: load master items whenever the category changes.
   useEffect(() => {
@@ -108,6 +110,8 @@ export default function SupplierOffers() {
     if (form.material.trim().length < 2) next.material = 'اكتب الخامة / المواصفات.';
     const price = Number(form.price);
     if (!(price > 0)) next.price = 'السعر لازم يكون رقم أكبر من صفر.';
+    const stock = Number(form.stock);
+    if (form.stock === '' || !(stock >= 0)) next.stock = 'اكتب الرصيد اللي عندك في المخزن.';
     if (!form.unitConfirmed) next.unitConfirmed = 'أكّد وحدة القياس.';
     setErrors(next);
     if (Object.keys(next).length) {
@@ -126,7 +130,8 @@ export default function SupplierOffers() {
         unitConfirmed: true,
         description: form.description.trim(),
         brand: form.brand.trim(),
-        warehouseId: form.warehouseId || warehouses[0]?.id
+        warehouseId: form.warehouseId || warehouses[0]?.id,
+        stock
       });
       offers.setData((list) => [created, ...(list || [])]);
       setForm((prev) => ({ ...EMPTY_FORM, categoryId: prev.categoryId }));
@@ -335,6 +340,26 @@ export default function SupplierOffers() {
                 </div>
 
                 <div className="field">
+                  <label htmlFor="offer-stock">
+                    الرصيد في المخزن {unit ? `(${unit})` : ''}
+                    <span className="required">*</span>
+                  </label>
+                  <input
+                    id="offer-stock"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    className={`input ${errors.stock ? 'invalid' : ''}`}
+                    value={form.stock}
+                    onChange={set('stock')}
+                    data-testid="offer-stock-input"
+                  />
+                  <FieldError message={errors.stock} />
+                  <span className="field-hint">المقاول مش هيقدر يطلب أكتر من المتاح، والرصيد بيقل لوحده لما الطلب يتسلم.</span>
+                </div>
+
+                <div className="field">
                   <span className="label">7. تأكيد الوحدة</span>
                   <label className="checkbox">
                     <input type="checkbox" checked={form.unitConfirmed} onChange={set('unitConfirmed')} disabled={!unit} data-testid="unit-confirm" />
@@ -414,6 +439,7 @@ export default function SupplierOffers() {
                   <th>الفئة</th>
                   <th>الخامة</th>
                   <th>السعر</th>
+                  <th>الرصيد</th>
                   <th>الحالة</th>
                   <th>تاريخ الإضافة</th>
                   <th>إجراءات</th>
@@ -439,6 +465,16 @@ export default function SupplierOffers() {
                           <Icon name="clock" size={14} /> <Money value={offer.pendingPrice.price} /> مستني موافقة الإدارة{' '}
                           <button type="button" className="link-btn" onClick={() => cancelPriceChange(offer)}>
                             إلغاء
+                          </button>
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="nowrap">
+                      <StockPill offer={offer} />
+                      {offer.status !== 'rejected' ? (
+                        <div>
+                          <button type="button" className="link-btn small" onClick={() => setStockFor(offer)} data-testid="edit-stock">
+                            {offer.stock === null ? 'اكتب الرصيد' : 'عدّل الرصيد'}
                           </button>
                         </div>
                       ) : null}
@@ -471,6 +507,17 @@ export default function SupplierOffers() {
           </div>
         ) : null}
       </section>
+
+      {stockFor ? (
+        <StockModal
+          offer={stockFor}
+          onClose={() => setStockFor(null)}
+          onSaved={(updated) => {
+            offers.setData((list) => list.map((o) => (o.id === updated.id ? updated : o)));
+            setStockFor(null);
+          }}
+        />
+      ) : null}
 
       {priceFor ? (
         <PriceModal

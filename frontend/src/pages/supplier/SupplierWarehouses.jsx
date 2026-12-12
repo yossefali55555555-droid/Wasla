@@ -9,12 +9,15 @@ import { Loading, ErrorState } from '../../components/common/Feedback.jsx';
 import { Figures, ReportTable } from '../../components/reports/ReportKit.jsx';
 import SitesCard from '../../components/common/SitesCard.jsx';
 import Money from '../../components/common/Money.jsx';
+import StockModal, { StockPill } from '../../components/offers/StockModal.jsx';
+import { formatDateTime } from '../../utils/format.js';
 import { formatQty } from '../../utils/format.js';
 
 const n = (v) => formatQty(v ?? 0);
 const percent = (v) => (v === null || v === undefined ? '—' : `${n(Math.round(v * 100))}٪`);
 const ACTION_TARGET = {
   missing: 'wh-missing',
+  stock: 'wh-stock',
   prices: 'wh-prices',
   shortages: 'wh-shortages',
   paused: 'wh-waiting',
@@ -73,7 +76,7 @@ export default function SupplierWarehouses() {
                 ))}
               </div>
             ) : null}
-            <WarehouseAnalysis w={current} days={analysis.data.demandDays} />
+            <WarehouseAnalysis w={current} days={analysis.data.demandDays} onChanged={analysis.reload} />
           </section>
         ) : null}
       </div>
@@ -108,7 +111,7 @@ function jump(id) {
   if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function WarehouseAnalysis({ w, days }) {
+function WarehouseAnalysis({ w, days, onChanged }) {
   const tone = healthTone(w.health);
   return (
     <div className="stack" data-testid={`wh-${w.id}`}>
@@ -128,6 +131,7 @@ function WarehouseAnalysis({ w, days }) {
       <Figures
         items={[
           { label: 'عروض شغالة', value: w.offers.live, tone: 'main', hint: `من ${n(w.offers.total)} عرض في المخزن` },
+          { label: 'نفد أو قرب يخلص', value: w.stock.out + w.stock.low, tone: w.stock.out ? 'warn' : '', hint: `${n(w.stock.out)} نفد، ${n(w.stock.low)} قرب يخلص` },
           { label: 'تغطية الكتالوج (٪)', value: w.coverage.percent ?? 0, hint: `${n(w.coverage.carried)} منتج من ${n(w.coverage.catalogItems)}` },
           { label: 'منتجات ناقصة', value: w.missing.total, tone: w.missing.wanted ? 'warn' : '', hint: `${n(w.missing.wanted)} منها اتطلب آخر ${n(days)} يوم` },
           { label: `طلبات آخر ${n(days)} يوم`, value: w.orders.recentTotal, hint: `${n(w.orders.total)} طلب من الأول` },
@@ -136,6 +140,8 @@ function WarehouseAnalysis({ w, days }) {
       />
 
       <Alerts alerts={w.alerts} />
+      <Stock w={w} onChanged={onChanged} />
+      <Moves warehouseId={w.id} />
       <Missing w={w} days={days} />
       <Coverage w={w} />
       <Prices w={w} />
@@ -389,6 +395,108 @@ function Waiting({ w }) {
       <Link to="/supplier/offers" className="btn btn-outline btn-sm mt-2">
         إدارة العروض
       </Link>
+    </div>
+  );
+}
+
+const STOCK_FILTERS = [
+  ['', 'الكل'],
+  ['attention', 'محتاج انتباه'],
+  ['out', 'نفد'],
+  ['low', 'قرب يخلص'],
+  ['none', 'مالوش رصيد']
+];
+
+function Stock({ w, onChanged }) {
+  const [filter, setFilter] = useState(w.stock.out + w.stock.low + w.stock.none ? 'attention' : '');
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState(null);
+  const rows = w.stock.rows.filter(
+    (r) =>
+      (!filter || (filter === 'attention' ? r.state !== 'ok' : r.state === filter)) && (!query.trim() || r.name.includes(query.trim()))
+  );
+  const shown = rows.slice(0, 80);
+  return (
+    <div id="wh-stock" className="scroll-target">
+      <h3>رصيد المخزون</h3>
+      <p className="muted small">
+        الرصيد بيقل لوحده بالكمية اللي اتسلمت لما الطلب يتسلم. الطلبات المفتوحة بتحجز كميتها، فالمتاح للمقاول = الرصيد ناقص المحجوز. «قرب يخلص» يعني فاضل ١٥٪ أو أقل من اللي دخل.
+      </p>
+      <div className="row wh-filters">
+        <div className="segmented" role="group" aria-label="فلتر الرصيد">
+          {STOCK_FILTERS.map(([k, label]) => (
+            <button key={k} type="button" className={filter === k ? 'active' : ''} onClick={() => setFilter(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <input className="input" placeholder="دوّر على منتج" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="دوّر على منتج في الرصيد" />
+      </div>
+      <ReportTable
+        testId="wh-stock-table"
+        empty={filter ? 'مفيش منتجات بالفلتر ده.' : 'مفيش عروض في المخزن ده.'}
+        columns={[
+          { header: 'المنتج', key: 'name' },
+          { header: 'الفئة', key: 'classType' },
+          { header: 'الرصيد', type: 'decimal', value: (r) => r.stock ?? 0 },
+          { header: 'محجوز لطلبات', type: 'decimal', key: 'reserved' },
+          { header: 'الحالة', value: (r) => <StockPill offer={r} /> },
+          { header: 'فاضل', value: (r) => (r.percentLeft === null ? '—' : `${n(r.percentLeft)}٪`) },
+          {
+            header: '',
+            value: (r) => (
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ ...r, itemName: r.name })} data-testid="wh-edit-stock">
+                {r.stock === null ? 'اكتب الرصيد' : 'عدّل'}
+              </button>
+            )
+          }
+        ]}
+        rows={shown}
+      />
+      {rows.length > shown.length ? <p className="muted small mb-0">ظاهر {n(shown.length)} من {n(rows.length)}. استخدم البحث عشان توصل للباقي.</p> : null}
+      {editing ? (
+        <StockModal
+          offer={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            onChanged();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const MOVE_LABELS = { opening: 'رصيد مبدئي', add: 'بضاعة دخلت', adjust: 'جرد', delivery: 'طلب اتسلم' };
+
+function Moves({ warehouseId }) {
+  const moves = useAsync(() => offerService.stockMoves(warehouseId), [warehouseId]);
+  const [open, setOpen] = useState(false);
+  const list = moves.data || [];
+  return (
+    <div>
+      <div className="row-between">
+        <h3 className="mb-0">حركة المخزون</h3>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {open ? 'اخفي' : `اعرض آخر ${n(list.length)} حركة`}
+        </button>
+      </div>
+      {open ? (
+        <ReportTable
+          testId="wh-moves-table"
+          empty="لسه مفيش حركة على المخزن ده."
+          columns={[
+            { header: 'الوقت', value: (r) => formatDateTime(r.createdAt) },
+            { header: 'المنتج', value: (r) => `${r.itemName} (${r.classType})` },
+            { header: 'الحركة', value: (r) => (r.order ? <Link to={`/orders/${r.order}`}>{MOVE_LABELS[r.kind]}</Link> : MOVE_LABELS[r.kind]) },
+            { header: 'الكمية', value: (r) => `${r.change > 0 ? '+' : ''}${n(r.change)} ${r.unit}` },
+            { header: 'الرصيد بعدها', type: 'decimal', key: 'balance' },
+            { header: 'ملاحظة', key: 'note' }
+          ]}
+          rows={list}
+        />
+      ) : null}
     </div>
   );
 }

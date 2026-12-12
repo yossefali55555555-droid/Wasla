@@ -135,6 +135,8 @@ export async function createDemo(adminId) {
         price: Math.max(1, roundMoney(base * factor)),
         unit: item.defaultUnit,
         description: 'عرض تجريبي',
+        stock: 1000,
+        stockIn: 1000,
         status: 'approved',
         active: true,
         reviewedAt: now,

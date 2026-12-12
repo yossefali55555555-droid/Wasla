@@ -12,6 +12,7 @@ import { generateDeliveryPin, samePin, computeSeal, verifySeal, SEAL_VERSION, FA
 import { lineTotal, roundMoney, roundQuantity, formatEGP, formatQuantity } from '../utils/money.js';
 import { getRates, quoteTransport } from '../services/transportService.js';
 import { offerOrigin } from '../services/warehouseService.js';
+import { reserveStock, releaseOrderStock, consumeOrderStock } from '../services/stockService.js';
 import { AppError, badRequest, notFound, forbidden, conflict } from '../utils/AppError.js';
 import { deliveryFieldsSchema } from '../validators/schemas.js';
 
@@ -158,7 +159,14 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
       }
     : { set: false };
   const single = lines.length === 1 ? lines[0] : null;
-  const order = await Order.create({
+  // Hold the quantities from the warehouse stock (all lines or none).
+  await reserveStock(
+    lines,
+    new Map(lines.map((l) => [String(l.offer), { name: l.itemName, unit: l.unit }]))
+  );
+  let order;
+  try {
+  order = await Order.create({
     items: lines,
     offer: lines[0].offer,
     itemName: orderTitle(lines),
@@ -180,9 +188,14 @@ export async function placeOrder(contractor, body, { via = 'app', by = null } = 
     ...siteRef,
     originalTotal,
     status: 'pending',
+    stockReserved: true,
     createdVia: via,
     ...(by ? { createdBy: by } : {})
   });
+  } catch (error) {
+    await releaseOrderStock({ _id: null, stockReserved: true, items: lines }, { force: true });
+    throw error;
+  }
 
   const fromWhatsapp = via === 'whatsapp' ? ' (اتسجل من واتساب)' : '';
   await notifyUser(
@@ -370,6 +383,7 @@ export async function cancelOrder(req, res) {
     { new: true }
   ).populate(ORDER_POPULATE);
   if (!updated) throw conflict('الطلب اتغيّرت حالته ومينفعش يتلغى دلوقتي.');
+  await releaseOrderStock(updated);
 
   await notifyUser(
     updated.supplier._id,
@@ -396,6 +410,7 @@ export async function rejectOrder(req, res) {
     { new: true }
   ).populate(ORDER_POPULATE);
   if (!updated) throw conflict('مينفعش ترفض طلب اتأكد أو اتقفل.');
+  await releaseOrderStock(updated);
 
   await notifyUser(
     updated.contractor._id,
@@ -616,6 +631,7 @@ export async function confirmDelivery(req, res) {
     await Upload.deleteMany({ _id: { $in: [signatureDoc._id, photoDoc?._id].filter(Boolean) } });
     throw new AppError(409, 'الطلب ده اتسلم قبل كده.', 'ALREADY_COMPLETED');
   }
+  await consumeOrderStock(updated).catch((error) => console.error('[stock] consume failed', error?.message));
 
   const contractorLabel = req.user.company || req.user.name;
   const supplierLabel = updated.supplier.company || updated.supplier.name;

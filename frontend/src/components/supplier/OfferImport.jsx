@@ -62,7 +62,8 @@ export default function OfferImport({ disabled, onDone, warehouses = [] }) {
     const total = { created: 0, updated: 0, requested: 0, unchanged: 0, skipped: [] };
     try {
       for (let i = 0; i < preview.lines.length; i += BATCH) {
-        const rows = preview.lines.slice(i, i + BATCH).map(({ masterItemId, classType, price, material, description }) => ({
+        const rows = preview.lines.slice(i, i + BATCH).map(({ masterItemId, classType, price, material, description, stock }) => ({
+          ...(stock !== undefined ? { stock } : {}),
           masterItemId,
           classType,
           price,

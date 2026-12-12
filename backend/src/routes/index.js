@@ -38,6 +38,7 @@ import {
   licenseReviewSchema,
   imageUrlSchema,
   adminSupplierOffersSchema,
+  offerStockSchema,
   transportQuoteSchema,
   offerCreateSchema,
   offerActiveSchema,
@@ -144,6 +145,8 @@ router.post('/offers/import', ...supplier, sensitiveLimiter, validate(offerImpor
 router.patch('/offers/prices', ...supplier, sensitiveLimiter, validate(bulkPriceSchema), h(offers.bulkPriceChange));
 router.patch('/offers/:id/price', ...supplier, sensitiveLimiter, validate(offerPriceSchema), h(offers.requestPriceChange));
 router.patch('/offers/:id/brand', ...supplier, validate(offerBrandSchema), h(offers.setOfferBrand));
+router.patch('/offers/:id/stock', ...supplier, validate(offerStockSchema), h(offers.setOfferStock));
+router.get('/supplier/stock-moves', ...supplier, h(offers.listStockMoves));
 router.delete('/offers/:id/price', ...supplier, h(offers.cancelPriceChange));
 router.delete('/offers/:id', ...supplier, h(offers.deleteOffer));
 

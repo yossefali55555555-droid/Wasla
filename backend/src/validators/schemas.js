@@ -199,7 +199,17 @@ export const offerCreateSchema = z.object({
   unitConfirmed: z.literal(true, { errorMap: () => ({ message: 'لازم تأكد وحدة القياس.' }) }),
   description: optionalText(1000, 'الوصف طويل زيادة.'),
   brand: optionalText(60, 'اسم الماركة طويل زيادة.'),
-  warehouseId: objectId('اختار المخزن.').optional()
+  warehouseId: objectId('اختار المخزن.').optional(),
+  stock: z.coerce
+    .number({ invalid_type_error: 'اكتب الرصيد اللي عندك في المخزن.' })
+    .min(0, 'الرصيد مينفعش يكون بالسالب.')
+    .max(100000000, 'الرصيد كبير زيادة.')
+});
+
+export const offerStockSchema = z.object({
+  mode: z.enum(['add', 'set']),
+  quantity: z.coerce.number({ invalid_type_error: 'اكتب الكمية.' }).min(0, 'الكمية مينفعش تكون بالسالب.').max(100000000, 'الكمية كبيرة زيادة.'),
+  note: optionalText(200, 'الملاحظة طويلة زيادة.')
 });
 
 export const offerBrandSchema = z.object({ brand: optionalText(60, 'اسم الماركة طويل زيادة.') });
@@ -229,7 +239,8 @@ export const offerImportSchema = z.object({
         classType: z.enum(['A', 'B', 'C'], { errorMap: () => ({ message: 'الفئة لازم تكون A أو B أو C.' }) }),
         price,
         material: z.string().trim().max(200, 'المواصفات طويلة زيادة.').optional().transform((v) => (v && v.length >= 2 ? v : '')),
-        description: optionalText(500, 'الملاحظة طويلة زيادة.')
+        description: optionalText(500, 'الملاحظة طويلة زيادة.'),
+        stock: z.coerce.number().min(0).max(100000000).optional()
       })
     )
     .min(1, 'مفيش ولا سعر في الملف.')
@@ -591,7 +602,8 @@ export const adminSupplierOffersSchema = z.object({
         material: optionalText(120, 'الخامة طويلة زيادة.'),
         price: z.coerce.number().positive().max(100000000),
         description: optionalText(1000, 'الوصف طويل زيادة.'),
-        brand: optionalText(60, 'الماركة طويلة زيادة.')
+        brand: optionalText(60, 'الماركة طويلة زيادة.'),
+        stock: z.coerce.number().min(0).max(100000000)
       })
     )
     .min(1)

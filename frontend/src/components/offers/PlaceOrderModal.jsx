@@ -7,7 +7,7 @@ import QuantityStepper from '../orders/QuantityStepper.jsx';
 import { Spinner, FieldError } from '../common/Feedback.jsx';
 import { orderService } from '../../services/orders.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { previewTotal, formatKm } from '../../utils/format.js';
+import { previewTotal, formatKm, formatQty } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 import Money from '../common/Money.jsx';
 import DeliveryInfo from './DeliveryInfo.jsx';
@@ -47,6 +47,8 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
     event.preventDefault();
     const nextErrors = {};
     if (!(quantity > 0)) nextErrors.quantity = 'الكمية لازم تكون أكبر من صفر.';
+    else if (typeof offer.available === 'number' && quantity > offer.available)
+      nextErrors.quantity = offer.available > 0 ? `المتاح ${formatQty(offer.available)} ${offer.unit} بس.` : 'المنتج ده نفد من المخزن.';
     if (!location) nextErrors.deliveryLocation = 'حدد مكان التسليم على الخريطة.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
@@ -84,7 +86,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
           <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
             إلغاء
           </button>
-          <button type="submit" form="place-order-form" className="btn btn-cta" disabled={busy} data-testid="place-order-submit">
+          <button type="submit" form="place-order-form" className="btn btn-cta" disabled={busy || offer.available === 0} data-testid="place-order-submit">
             {busy ? <Spinner small /> : <Icon name="cart" size={18} />} ابعت الطلب
           </button>
         </>
@@ -113,7 +115,20 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
 
         <div className="grid two">
           <div className="stack-sm">
-            <QuantityStepper id="order-qty" label="الكمية" unit={offer.unit} value={quantity} onChange={setQuantity} min={0.001} max={1000000} />
+            <QuantityStepper
+              id="order-qty"
+              label="الكمية"
+              unit={offer.unit}
+              value={quantity}
+              onChange={setQuantity}
+              min={0.001}
+              max={typeof offer.available === 'number' && offer.available > 0 ? offer.available : 1000000}
+            />
+            {typeof offer.available === 'number' ? (
+              <span className={`small ${offer.available > 0 ? 'muted' : 'text-danger'}`} data-testid="order-available">
+                {offer.available > 0 ? `المتاح في المخزن: ${formatQty(offer.available)} ${offer.unit}` : 'المنتج ده نفد من المخزن ومينفعش يتطلب دلوقتي.'}
+              </span>
+            ) : null}
             <FieldError message={errors.quantity} />
           </div>
           <div className="invoice-live">

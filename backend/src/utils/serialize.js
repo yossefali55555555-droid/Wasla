@@ -64,6 +64,10 @@ export function serializeOffer(offer, extra = {}) {
         ? (({ from, to, approvedAt }) => ({ from, to, approvedAt }))(offer.priceHistory[offer.priceHistory.length - 1])
         : null,
     active: offer.active,
+    stock: offer.stock ?? null,
+    reserved: offer.reserved || 0,
+    available: offer.stock === null || offer.stock === undefined ? null : Math.max(0, Math.round((offer.stock - (offer.reserved || 0)) * 1000) / 1000),
+    stockIn: offer.stockIn || 0,
     supplier: supplier
       ? {
           id: supplier._id.toString(),

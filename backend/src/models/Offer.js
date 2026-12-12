@@ -24,6 +24,13 @@ const offerSchema = new mongoose.Schema(
     location: { type: pointSchema, default: undefined },
     status: { type: String, enum: OFFER_STATUSES, default: 'pending', index: true },
     active: { type: Boolean, default: true },
+    // Stock in the warehouse (in the offer's unit). An offer without stock
+    // isn't shown to contractors. Orders reserve from it while open and take
+    // the delivered quantity off it when they're delivered.
+    stock: { type: Number, min: 0, default: null },
+    reserved: { type: Number, min: 0, default: 0 },
+    // Everything that ever came in (opening + additions), to tell when it's running low.
+    stockIn: { type: Number, min: 0, default: 0 },
     reviewedAt: { type: Date },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 

@@ -76,7 +76,7 @@ export default function CartPage() {
                           value={line.quantity}
                           onChange={(q) => cart.setQuantity(line.offerId, q)}
                           min={0.001}
-                          max={1000000}
+                          max={typeof line.available === 'number' && line.available > 0 ? line.available : 1000000}
                         />
                       </div>
                       <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => cart.remove(line.offerId)}>

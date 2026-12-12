@@ -17,20 +17,24 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
   const badge = (offer.badges || []).map((b) => BADGE_TEXT[b] || null).find(Boolean);
   const supplier = offer.supplier.company || offer.supplier.name;
   const score = offer.supplier.rating?.score;
+  const out = offer.available === 0;
 
   const addToCart = (event) => {
     event.stopPropagation();
     const result = cart.add(offer, 1);
-    if (result === 'full') toast.error('السلة فيها ٣٠ منتج من المورد ده، ودي أقصى عدد للطلب الواحد.');
+    if (result === 'out') toast.error(`${offer.itemName} نفد من المخزن.`);
+    else if (result === 'limit') toast.error(`المتاح من ${offer.itemName} ${formatQty(offer.available)} ${offer.unit} بس، وده اللي في السلة.`);
+    else if (result === 'full') toast.error('السلة فيها ٣٠ منتج من المورد ده، ودي أقصى عدد للطلب الواحد.');
     else if (result === 'updated') toast.success(`زوّدنا ${offer.itemName} في السلة.`);
     else toast.success(`اتضاف ${offer.itemName} للسلة.`);
   };
 
   return (
-    <article className="tile" data-testid="offer-card">
+    <article className={`tile${out ? ' is-out' : ''}`} data-testid="offer-card">
       <div className="tile__media">
         <ProductThumb imageId={offer.imageId} name={offer.itemName} fill />
-        {badge ? <span className="tile__badge">{badge}</span> : null}
+        {out ? <span className="tile__badge tile__badge--out">نفد</span> : badge ? <span className="tile__badge">{badge}</span> : null}
+        {out ? null : (
         <button
           type="button"
           className={`tile__add${inCart ? ' is-in' : ''}`}
@@ -40,6 +44,7 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
         >
           <Icon name={inCart ? 'check' : 'plus'} size={20} />
         </button>
+        )}
       </div>
       <button type="button" className="tile__body" onClick={() => onOrder(offer)} data-testid="order-button">
         <span className="tile__name">{offer.itemName}</span>
@@ -55,6 +60,11 @@ export default function OfferCard({ offer, onOrder, showDistance }) {
           {formatQty(offer.price)} <small>ج.م</small>
         </span>
         <span className="tile__unit">لكل {offer.unit}</span>
+        {typeof offer.available === 'number' ? (
+          <span className={`tile__stock${out ? ' is-out' : ''}`} data-testid="offer-stock">
+            {out ? 'نفد من المخزن' : `متاح ${formatQty(offer.available)} ${offer.unit}`}
+          </span>
+        ) : null}
       </button>
     </article>
   );

@@ -54,9 +54,19 @@ export function CartProvider({ children }) {
     let result = 'added';
     setLines((prev) => {
       const existing = prev.find((l) => l.offerId === offer.id);
+      const cap = typeof offer.available === 'number' ? offer.available : Infinity;
+      if (cap <= 0) {
+        result = 'out';
+        return prev;
+      }
       if (existing) {
+        const next = Math.round((existing.quantity + quantity) * 1000) / 1000;
+        if (next > cap) {
+          result = 'limit';
+          return prev.map((l) => (l.offerId === offer.id ? { ...l, quantity: cap, available: cap } : l));
+        }
         result = 'updated';
-        return prev.map((l) => (l.offerId === offer.id ? { ...l, quantity: Math.round((l.quantity + quantity) * 1000) / 1000 } : l));
+        return prev.map((l) => (l.offerId === offer.id ? { ...l, quantity: next, available: offer.available ?? null } : l));
       }
       const supplierId = offer.supplier.id;
       if (prev.filter((l) => l.supplier.id === supplierId).length >= MAX_LINES_PER_SUPPLIER) {
@@ -67,7 +77,8 @@ export function CartProvider({ children }) {
         ...prev,
         {
           offerId: offer.id,
-          quantity,
+          quantity: Math.min(quantity, cap),
+          available: offer.available ?? null,
           itemName: offer.itemName,
           unit: offer.unit,
           price: offer.price,

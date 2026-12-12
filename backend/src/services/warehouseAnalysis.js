@@ -98,6 +98,33 @@ export async function analyzeWarehouses(supplier) {
     const carried = new Set(mine.filter((o) => o.status !== 'rejected').map((o) => String(o.masterItem)));
     const liveItems = new Set(live.map((o) => String(o.masterItem)));
 
+    // Warehouse stock per offer.
+    const stockRows = mine
+      .filter((o) => o.status !== 'rejected')
+      .map((o) => {
+        const set = o.stock !== null && o.stock !== undefined;
+        const available = set ? Math.max(0, Math.round((o.stock - (o.reserved || 0)) * 1000) / 1000) : null;
+        const ratio = set && o.stockIn > 0 ? available / o.stockIn : null;
+        const state = !set ? 'none' : available <= 0 ? 'out' : ratio !== null && ratio <= 0.15 ? 'low' : 'ok';
+        return {
+          id: String(o._id),
+          name: itemById.get(String(o.masterItem))?.name || 'منتج',
+          classType: o.classType,
+          unit: o.unit,
+          status: o.status,
+          active: o.active,
+          stock: set ? o.stock : null,
+          reserved: o.reserved || 0,
+          available,
+          stockIn: o.stockIn || 0,
+          percentLeft: ratio === null ? null : Math.round(ratio * 100),
+          state
+        };
+      });
+    const order = { none: 0, out: 1, low: 2, ok: 3 };
+    stockRows.sort((a, b) => order[a.state] - order[b.state] || (a.percentLeft ?? 999) - (b.percentLeft ?? 999) || a.name.localeCompare(b.name, 'ar'));
+    const stockCount = (s) => stockRows.filter((r) => r.state === s).length;
+
     const offerView = (o) => ({
       id: String(o._id),
       name: itemById.get(String(o.masterItem))?.name || 'منتج',
@@ -199,6 +226,9 @@ export async function analyzeWarehouses(supplier) {
     if (!w.location?.coordinates?.length) push('danger', 'المخزن ده مالوش مكان على الخريطة، فالنقل مش هيتحسب صح.', 'warehouse');
     if (!w.address) push('warning', 'اكتب عنوان المخزن بالتفصيل عشان السواق يوصل بسهولة.', 'warehouse');
     if (!live.length) push('danger', 'مفيش ولا عرض شغال من المخزن ده، فالمقاولين مش شايفينه.', 'offers');
+    if (stockCount('none')) push('danger', `${stockCount('none').toLocaleString('ar-EG')} عرض مالوش رصيد، فمش ظاهر للمقاولين لحد ما تكتب الرصيد.`, 'stock');
+    if (stockCount('out')) push('danger', `${stockCount('out').toLocaleString('ar-EG')} منتج نفد من المخزن ومينفعش يتطلب.`, 'stock');
+    if (stockCount('low')) push('warning', `${stockCount('low').toLocaleString('ar-EG')} منتج فاضل منه ١٥٪ أو أقل من اللي دخل.`, 'stock');
     const hotMissing = missingAll.filter((m) => m.demand > 0);
     if (hotMissing.length)
       push('warning', `فيه ${hotMissing.length.toLocaleString('ar-EG')} منتج المقاولين طلبوه آخر ${DEMAND_DAYS.toLocaleString('ar-EG')} يوم ومش عندك في المخزن ده.`, 'missing');
@@ -248,6 +278,14 @@ export async function analyzeWarehouses(supplier) {
         live: liveItems.size,
         percent: coveragePercent,
         categories: coverage
+      },
+      stock: {
+        rows: stockRows,
+        none: stockCount('none'),
+        out: stockCount('out'),
+        low: stockCount('low'),
+        ok: stockCount('ok'),
+        reservedLines: stockRows.filter((r) => r.reserved > 0).length
       },
       missing: { total: missingAll.length, wanted: hotMissing.length, items: missingAll.slice(0, MISSING_LIMIT) },
       prices: { cheaper, equal, higher, noCompetitor, higherList: higherList.slice(0, 30) },

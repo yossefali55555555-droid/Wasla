@@ -177,7 +177,8 @@ test('suppliers can only create offers from the master catalog', async () => {
     classType: 'A',
     material: 'نحاس',
     price: 1500,
-    unitConfirmed: true
+    unitConfirmed: true,
+    stock: 1000
   });
   assert.equal(res.status, 400);
 
@@ -189,7 +190,8 @@ test('suppliers can only create offers from the master catalog', async () => {
     classType: 'A',
     material: 'نحاس',
     price: 1500,
-    unitConfirmed: true
+    unitConfirmed: true,
+    stock: 1000
   });
   assert.equal(res.status, 400);
 
@@ -212,6 +214,7 @@ test('suppliers can only create offers from the master catalog', async () => {
     price: 1500,
     unit: 'طن',
     unitConfirmed: true,
+    stock: 1000,
     description: 'ضمان 5 سنين'
   });
   assert.equal(res.status, 201, JSON.stringify(res.body));
@@ -226,7 +229,8 @@ test('suppliers can only create offers from the master catalog', async () => {
     classType: 'B',
     material: 'نحاس صيني',
     price: 1100,
-    unitConfirmed: true
+    unitConfirmed: true,
+    stock: 1000
   });
   assert.equal(res.status, 201);
   ctx.offer2Id = res.body.offer.id;
@@ -623,7 +627,8 @@ test('cart: one order with several lines from one supplier, delivered per line',
     classType: 'A',
     material: 'بلاستيك',
     price: 250.5,
-    unitConfirmed: true
+    unitConfirmed: true,
+    stock: 1000
   });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   const secondOffer = res.body.offer.id;
@@ -879,7 +884,8 @@ test('master item deletion cascades to offers; categories delete only when empty
     classType: 'C',
     material: 'خامة',
     price: 10,
-    unitConfirmed: true
+    unitConfirmed: true,
+    stock: 1000
   });
   assert.equal(res.status, 201);
 
