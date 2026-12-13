@@ -26,8 +26,8 @@ export default function PublicCatalog() {
   const [error, setError] = useState(null);
   const [site, setSite] = useState(null);
   const [locating, setLocating] = useState(false);
-  const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
+  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
+  const [cat, setCat] = useState(() => new URLSearchParams(window.location.search).get('category') || '');
   const [open, setOpen] = useState(null);
 
   const load = (where = site) => {

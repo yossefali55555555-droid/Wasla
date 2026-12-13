@@ -7,7 +7,10 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import JourneyCard from '../components/home/JourneyCard.jsx';
 import RotatingWord from '../components/home/RotatingWord.jsx';
 import StickyCta from '../components/home/StickyCta.jsx';
-import { useLiveItems, PriceTicker, QuickQuote } from '../components/home/LivePrices.jsx';
+import { useCatalog, useLiveItems, PriceTicker, QuickQuote } from '../components/home/LivePrices.jsx';
+import ShopByCategory from '../components/home/ShopByCategory.jsx';
+import BoqBanner from '../components/home/BoqBanner.jsx';
+import HeaderSearch from '../components/layout/HeaderSearch.jsx';
 
 const WORDS = ['الحديد', 'الأسمنت', 'الزلط', 'الطوب', 'السيراميك', 'الدهانات'];
 
@@ -28,7 +31,8 @@ const FEATURES = [
 export default function Home() {
   useDocumentTitle('');
   const { user } = useAuth();
-  const live = useLiveItems();
+  const catalog = useCatalog();
+  const live = useLiveItems(catalog ?? null);
 
   return (
     <>
@@ -71,9 +75,23 @@ export default function Home() {
       <PriceTicker items={live} />
 
       <div className="container">
+        <div className="section home-search mobile-only">
+          <HeaderSearch />
+        </div>
+
+        <div className="section">
+          <ShopByCategory catalog={catalog} />
+        </div>
+
         <div className="section">
           <QuickQuote items={live} signedIn={Boolean(user)} />
         </div>
+
+        {!user || user.role === 'contractor' ? (
+          <div className="section">
+            <BoqBanner signedIn={Boolean(user)} />
+          </div>
+        ) : null}
 
         <section className="section" aria-labelledby="steps-title">
           <div className="lead-section">

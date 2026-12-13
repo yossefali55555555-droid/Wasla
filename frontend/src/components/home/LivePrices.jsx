@@ -7,9 +7,15 @@ import Money from '../common/Money.jsx';
 import { formatQty } from '../../utils/format.js';
 import { useReducedMotion } from './useReducedMotion.js';
 
+/** The public catalog (categories → products with offers), loaded once. */
+export function useCatalog() {
+  return useAsync(() => api.get('/public/catalog'), []).data;
+}
+
 /** Live products with today's lowest price, from the public catalog. */
-export function useLiveItems() {
-  const { data } = useAsync(() => api.get('/public/catalog'), []);
+export function useLiveItems(catalog) {
+  const own = useAsync(() => (catalog === undefined ? api.get('/public/catalog') : Promise.resolve(null)), []).data;
+  const data = catalog === undefined ? own : catalog;
   return useMemo(
     () =>
       (data?.categories || [])

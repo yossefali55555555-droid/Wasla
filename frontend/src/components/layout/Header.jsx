@@ -1,3 +1,4 @@
+import HeaderSearch from './HeaderSearch.jsx';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
@@ -105,7 +106,7 @@ export default function Header() {
           ))}
         </nav>
 
-        <div className="header-spacer" />
+        <div className="header-spacer">{!user ? <HeaderSearch /> : null}</div>
 
         <div className="header-actions">
           {user ? (
