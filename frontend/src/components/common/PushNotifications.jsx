@@ -5,6 +5,8 @@ import { getPushState, enablePush, disablePush, syncPush } from '../../pwa/push.
 import Icon from './Icon.jsx';
 
 const DISMISS_KEY = 'wasla-push-prompt-dismissed';
+const ASK_AFTER_MS = 12000; // let people see the page first
+const ASK_AGAIN_DAYS = 7;
 
 function usePushState() {
   const [state, setState] = useState('loading');
@@ -84,11 +86,22 @@ export function PushPrompt() {
   const [state, setState] = usePushState();
   const [hidden, setHidden] = useState(() => {
     try {
-      return localStorage.getItem(DISMISS_KEY) === '1';
+      const at = Number(localStorage.getItem(DISMISS_KEY));
+      // Old value '1' = dismissed before this change: ask again after a week from now.
+      if (localStorage.getItem(DISMISS_KEY) === '1') {
+        localStorage.setItem(DISMISS_KEY, String(Date.now()));
+        return true;
+      }
+      return Boolean(at) && Date.now() - at < ASK_AGAIN_DAYS * 86400000;
     } catch {
       return false;
     }
   });
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), ASK_AFTER_MS);
+    return () => clearTimeout(t);
+  }, []);
   const [busy, setBusy] = useState(false);
 
   // Device already allowed: make sure it is linked to the signed-in account.
@@ -96,12 +109,12 @@ export function PushPrompt() {
     if (state === 'enabled') syncPush();
   }, [state, user?.id]);
 
-  if (hidden || state !== 'disabled') return null;
+  if (hidden || !ready || state !== 'disabled') return null;
 
   const dismiss = () => {
     setHidden(true);
     try {
-      localStorage.setItem(DISMISS_KEY, '1');
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
     } catch {
       /* ignore */
     }
@@ -129,8 +142,10 @@ export function PushPrompt() {
 
   return (
     <div className="push-prompt" role="region" aria-label="تفعيل الإشعارات" data-testid="push-prompt">
-      <Icon name="bell" size={20} />
-      <span>{text}</span>
+      <span className="push-prompt__icon" aria-hidden="true">
+        <Icon name="bell" size={20} />
+      </span>
+      <span className="push-prompt__text">{text}</span>
       <div className="push-prompt__actions">
         <button type="button" className="btn btn-cta btn-sm" onClick={enable} disabled={busy}>
           فعّل

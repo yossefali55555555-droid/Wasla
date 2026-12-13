@@ -41,7 +41,6 @@ export default function Footer() {
         <nav className="site-footer__col" aria-label="عن وصلة">
           <h3>عن وصلة</h3>
           <Link to="/guarantee">ضمان وصلة</Link>
-          <Link to="/image-credits">مصادر الصور</Link>
         </nav>
       </div>
       <p className="site-footer__copy">© {new Date().getFullYear()} وصلة. كل الحقوق محفوظة.</p>
