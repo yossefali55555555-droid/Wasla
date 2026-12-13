@@ -135,6 +135,7 @@ export function serializeOrder(order, viewer) {
     deliveryLocation: fromPoint(order.deliveryLocation),
     deliveryAddress: order.deliveryAddress || '',
     pickupName: order.pickup?.name || '',
+    pickupLocation: fromPoint(order.pickup?.location),
     transport:
       order.transport && (order.transport.set || typeof order.transport.amount === 'number')
         ? {

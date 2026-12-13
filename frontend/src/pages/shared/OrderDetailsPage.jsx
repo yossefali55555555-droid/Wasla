@@ -8,7 +8,7 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { orderService } from '../../services/orders.js';
 import { Loading, ErrorState, OrderStatus, BackLink, Spinner, WhatsappBadge } from '../../components/common/Feedback.jsx';
-import OrderTimeline from '../../components/orders/OrderTimeline.jsx';
+import OrderJourney from '../../components/orders/OrderJourney.jsx';
 import OrderChat from '../../components/orders/OrderChat.jsx';
 import DeliveryConfirmModal from '../../components/orders/DeliveryConfirmModal.jsx';
 import DriverPanel from '../../components/driver/DriverPanel.jsx';
@@ -261,6 +261,7 @@ export default function OrderDetailsPage() {
         </div>
       ) : null}
 
+      <OrderJourney order={order} onRefresh={reload} />
       <DriverPanel order={order} role={user.role} onChanged={reload} />
 
       {/* Contractor: on-site delivery confirmation */}
@@ -581,11 +582,6 @@ export default function OrderDetailsPage() {
         </div>
 
         <div className="stack">
-          <div className="card">
-            <h2>مراحل الطلب</h2>
-            <OrderTimeline order={order} />
-          </div>
-
           <div className="card">
             <h2>الأطراف</h2>
             <dl className="kv">

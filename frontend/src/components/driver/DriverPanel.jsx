@@ -6,7 +6,6 @@ import { Spinner, EmptyState } from '../common/Feedback.jsx';
 import Icon from '../common/Icon.jsx';
 import { formatDateTime } from '../../utils/format.js';
 import { driverService } from '../../services/driver.js';
-import TrackShipment from './TrackShipment.jsx';
 
 const n = (v) => Number(v || 0).toLocaleString('ar-EG');
 
@@ -148,7 +147,7 @@ export default function DriverPanel({ order, role, onChanged }) {
         ) : null}
       </div>
 
-      {order.status === 'confirmed' ? (
+      {role === 'contractor' ? null : order.status === 'confirmed' ? (
         <p className="driver-panel__state">
           <Icon name={stateText.icon} size={18} /> {stateText.text}
           {d?.state === 'open' && d.declinedCount && role !== 'contractor' ? <span className="muted small"> ({n(d.declinedCount)} اعتذروا)</span> : null}
@@ -160,7 +159,6 @@ export default function DriverPanel({ order, role, onChanged }) {
       ) : null}
 
       <DriverLine driver={d?.driver} showPhone={Boolean(d?.driver?.phone)} linkToAccount={isAdmin} />
-      {order.status !== 'rejected' ? <TrackShipment order={order} onRefresh={onChanged} /> : null}
       {d?.pickedUpAt ? <p className="small muted mt-2">حمّل {formatDateTime(d.pickedUpAt)}</p> : d?.acceptedAt ? <p className="small muted mt-2">قبل {formatDateTime(d.acceptedAt)}</p> : null}
 
       {order.status === 'completed' && d?.driver && role !== 'admin' ? (

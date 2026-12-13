@@ -3,6 +3,7 @@ import { OrderStatus, WhatsappBadge } from '../common/Feedback.jsx';
 import { formatQty, formatDateTime, formatDateLong, linesText } from '../../utils/format.js';
 import Icon from '../common/Icon.jsx';
 import Money from '../common/Money.jsx';
+import { TripStrip } from './OrderJourney.jsx';
 
 /** Compact order summary used in contractor/supplier order lists. */
 export default function OrderCard({ order, viewerRole, actions }) {
@@ -65,6 +66,8 @@ export default function OrderCard({ order, viewerRole, actions }) {
           <dd>{formatDateTime(order.createdAt)}</dd>
         </div>
       </dl>
+
+      {order.status !== 'rejected' ? <TripStrip order={order} compact /> : null}
 
       {order.hasShortage ? (
         <div className="alert alert-warning">
