@@ -23,7 +23,7 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#071a2c' : '#003C6C');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1626' : '#0E1A2B');
   }, [theme]);
 
   const toggleTheme = useCallback(() => {

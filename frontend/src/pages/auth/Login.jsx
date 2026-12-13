@@ -5,9 +5,9 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Spinner, FieldError } from '../../components/common/Feedback.jsx';
 import { homePathFor } from '../../utils/format.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
+import BrandLogo from '../../components/common/BrandLogo.jsx';
 import Icon from '../../components/common/Icon.jsx';
 
-const BASE = import.meta.env.BASE_URL;
 
 export default function Login() {
   useDocumentTitle('تسجيل الدخول');
@@ -46,7 +46,7 @@ export default function Login() {
     <div className="auth-page">
       <div className="card auth-card">
         <div className="auth-card__logo">
-          <img src={`${BASE}images/wasla-logo-full.png`} alt="وصلة WASLA" />
+          <BrandLogo />
         </div>
         <h1 style={{ textAlign: 'center', fontSize: 'var(--fs-xl)' }}>أهلًا بيك تاني</h1>
         <p className="auth-sub">

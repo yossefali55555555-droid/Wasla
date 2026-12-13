@@ -85,10 +85,7 @@ export default function Header() {
     <header className="site-header">
       <div className="site-header__inner">
         <Link to={user ? homePathFor(user) : '/'} className="brand" aria-label="وصلة — الرئيسية">
-          {/* Icon only on the navy header (never the dark-blue wordmark). */}
-          <span className="brand__chip">
-            <img src={`${BASE}images/wasla-logo-icon.png`} alt="" width="40" height="30" />
-          </span>
+          <img className="brand__mark" src={`${BASE}images/wasla-logo-icon.png`} alt="" width="48" height="34" />
           <span className="brand__name">
             وصلة<span>WASLA</span>
           </span>

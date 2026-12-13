@@ -9,9 +9,9 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { savedInviteCode, clearInviteCode } from '../../utils/invite.js';
 import { api } from '../../services/api.js';
 import VehicleFields, { toNumberOrEmpty } from '../../components/driver/VehicleFields.jsx';
+import BrandLogo from '../../components/common/BrandLogo.jsx';
 import Icon from '../../components/common/Icon.jsx';
 
-const BASE = import.meta.env.BASE_URL;
 
 const EMPTY = {
   name: '',
@@ -126,7 +126,7 @@ export default function Register() {
     <div className="auth-page">
       <div className="card auth-card" style={{ maxWidth: 720 }}>
         <div className="auth-card__logo">
-          <img src={`${BASE}images/wasla-logo-full.png`} alt="وصلة WASLA" />
+          <BrandLogo />
         </div>
         <h1 style={{ textAlign: 'center', fontSize: 'var(--fs-xl)' }}>افتح حساب على وصلة</h1>
         <p className="auth-sub">

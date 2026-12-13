@@ -1,64 +1,71 @@
 /* ───────────────────────────────────────────────
    Wasla design tokens.
-   Brand: navy for structure, blue for actions, sky for data and focus,
-   gold reserved for the primary call to action and the active marker.
+   Brand (from the logo): deep navy for structure, electric blue for
+   actions and links, orange for the main call to action and markers,
+   cyan as a highlight on dark backgrounds.
    Surfaces are flat and separated by hairline borders, not shadows.
    ─────────────────────────────────────────────── */
 
 :root {
   /* Brand (fixed) */
-  --brand-navy: #003c6c;
-  --brand-blue: #00549c;
-  --brand-sky: #3ca8e4;
+  --brand-navy: #0e1a2b;
+  --brand-navy-2: #15263d;
+  --brand-blue: #0567f8;
+  --brand-sky: #07e3fc;
+  --brand-orange: #fe6c04;
   /* Accent (was gold): markers, badges, focus. Stars keep their own colour. */
-  --brand-gold: #2f9be0;
+  --brand-gold: #fe6c04;
   --star: #f2a900;
   --brand-success: #1e8e5a;
   --brand-danger: #d64545;
 
   /* Surfaces */
-  --color-bg: #f2f6fa;
+  --color-bg: #f3f6fb;
   --color-surface: #ffffff;
-  --color-surface-2: #f7f9fc;
-  --color-surface-3: #eaf0f6;
-  --color-border: #dde4ec;
-  --color-border-strong: #c3cfdc;
+  --color-surface-2: #f6f8fc;
+  --color-surface-3: #ebf1fa;
+  --color-border: #dde4ee;
+  --color-border-strong: #c4cfde;
 
   /* Ink */
-  --color-text: #13263b;
-  --color-text-muted: #5d6e81;
+  --color-text: #15233a;
+  --color-text-muted: #5b6b80;
   --color-text-subtle: #8796a7;
-  --color-heading: #003c6c;
-  --color-link: #00549c;
+  --color-heading: #0e1a2b;
+  --color-link: #0559d9;
   --color-on-brand: #ffffff;
-  --color-on-gold: #ffffff;
+  --color-on-gold: #0e1a2b;
 
   /* Semantic */
-  --color-primary: #00549c;
-  --color-primary-hover: #003c6c;
-  --color-primary-soft: #e6f0f8;
-  --color-cta: #0a72bd;
-  --color-cta-hover: #075a96;
-  --color-accent: #3ca8e4;
+  --color-primary: #0567f8;
+  --color-primary-hover: #0450c2;
+  --color-primary-soft: #e8f1fe;
+  --color-cta: #0567f8;
+  --color-cta-hover: #0450c2;
+  /* Main call to action: brand orange with navy text (7:1 contrast). */
+  --color-action: #fe6c04;
+  --color-action-hover: #ff8327;
+  --color-on-action: #0e1a2b;
+  --color-accent: #0598d8;
   --color-success: #1e8e5a;
   --color-success-bg: #e8f5ee;
   --color-danger: #d64545;
   --color-danger-bg: #fcecec;
   --color-warning: #9a6200;
   --color-warning-bg: #fff6dd;
-  --color-info-bg: #eaf4fb;
+  --color-info-bg: #e9f2ff;
 
   /* Header */
-  --header-bg: #003c6c;
+  --header-bg: #0e1a2b;
   --header-text: #ffffff;
   --header-text-muted: rgba(255, 255, 255, 0.72);
   --header-height: 64px;
 
   /* Charts */
-  --chart-bar: #3ca8e4;
+  --chart-bar: #0567f8;
   --chart-bar-cheap: #1e8e5a;
   --chart-bar-pricey: #d64545;
-  --chart-track: #eaf0f6;
+  --chart-track: #ebf1fa;
 
   /* Typography (Cairo for headings, Tajawal for text) */
   --font-heading: 'Cairo', 'Tajawal', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
@@ -92,47 +99,47 @@
   --shadow-sm: 0 1px 2px rgba(10, 35, 60, 0.05);
   --shadow-md: 0 6px 20px rgba(10, 35, 60, 0.08);
   --shadow-lg: 0 24px 60px rgba(5, 25, 45, 0.24);
-  --focus-ring: 0 0 0 3px rgba(60, 168, 228, 0.4);
+  --focus-ring: 0 0 0 3px rgba(5, 103, 248, 0.35);
   --touch-min: 48px;
   --container: 1200px;
-  --overlay: rgba(4, 22, 40, 0.55);
+  --overlay: rgba(8, 15, 28, 0.6);
 }
 
 [data-theme='dark'] {
-  --color-bg: #0a1622;
-  --color-surface: #111f2d;
-  --color-surface-2: #152636;
-  --color-surface-3: #1b3043;
-  --color-border: #233a50;
-  --color-border-strong: #33506b;
+  --color-bg: #0a1220;
+  --color-surface: #101c2e;
+  --color-surface-2: #14233a;
+  --color-surface-3: #1a2d48;
+  --color-border: #22364f;
+  --color-border-strong: #314a6b;
 
-  --color-text: #e3ecf5;
+  --color-text: #e4ecf7;
   --color-text-muted: #9cb0c4;
   --color-text-subtle: #6f8499;
   /* Light blue headings stay readable on dark surfaces */
-  --color-heading: #9dd5fb;
-  --color-link: #74c4f3;
-  --color-on-gold: #ffffff;
+  --color-heading: #f2f6fc;
+  --color-link: #5ea2ff;
+  --color-on-gold: #0e1a2b;
 
-  --color-primary: #2a86d8;
-  --color-primary-hover: #3ca8e4;
-  --color-primary-soft: #14324d;
-  --color-cta: #2a86d8;
-  --color-cta-hover: #3c97e6;
-  --color-accent: #3ca8e4;
+  --color-primary: #3d8bff;
+  --color-primary-hover: #64a3ff;
+  --color-primary-soft: #132c52;
+  --color-cta: #3d8bff;
+  --color-cta-hover: #64a3ff;
+  --color-accent: #07e3fc;
   --color-success: #43c58c;
   --color-success-bg: #10342a;
   --color-danger: #f07575;
   --color-danger-bg: #3a1b20;
   --color-warning: #f2b54a;
   --color-warning-bg: #352a12;
-  --color-info-bg: #12304a;
+  --color-info-bg: #112a4c;
 
-  --header-bg: #061a2d;
+  --header-bg: #0b1626;
   --header-text: #e3ecf5;
   --header-text-muted: rgba(227, 236, 245, 0.7);
 
-  --chart-track: #1b3043;
+  --chart-track: #1a2d48;
   --chart-bar-cheap: #43c58c;
   --chart-bar-pricey: #f07575;
 

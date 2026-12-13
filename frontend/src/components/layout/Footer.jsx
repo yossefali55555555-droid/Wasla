@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import BrandLogo from '../common/BrandLogo.jsx';
 
-const BASE = import.meta.env.BASE_URL;
 
 /** Site footer: what Wasla is, and the pages people look for. */
 export default function Footer() {
@@ -10,10 +10,7 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="site-footer__cols">
         <div className="site-footer__about">
-          {/* Full logo (dark-blue wordmark) is only used on light backgrounds; in dark mode it sits on a white chip. */}
-          <span className="footer-logo-chip">
-            <img src={`${BASE}images/wasla-logo-full.png`} alt="وصلة WASLA" width="96" height="54" loading="lazy" />
-          </span>
+          <BrandLogo className="footer-logo" />
           <p>
             وصلة بتوصّل المقاول بأكتر من مورد لمواد البناء: قارن الأسعار، اطلب، وتابع العربية لحد الموقع. والفاتورة النهائية على الكمية اللي استلمتها
             فعلًا بتوقيع السواق.

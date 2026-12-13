@@ -204,7 +204,7 @@ function LiveMap({ tracking, from, to }) {
           marker.current = L.marker(at).addTo(map.current).bindTooltip('السواق');
           const pts = [at];
           if (from) {
-            L.circleMarker([from.lat, from.lng], { radius: 7, color: '#0a72bd' }).addTo(map.current).bindTooltip('المخزن');
+            L.circleMarker([from.lat, from.lng], { radius: 7, color: '#0567f8' }).addTo(map.current).bindTooltip('المخزن');
             pts.push([from.lat, from.lng]);
           }
           if (to) {
