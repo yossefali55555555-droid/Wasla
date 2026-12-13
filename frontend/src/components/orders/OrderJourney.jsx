@@ -120,7 +120,8 @@ const STAGES = [
  */
 export default function OrderJourney({ order, onRefresh }) {
   const s = journeyState(order);
-  const [showMap, setShowMap] = useState(false);
+  // The driver's position on the map shows right away; it can be hidden.
+  const [showMap, setShowMap] = useState(true);
 
   useEffect(() => {
     if (!s.live || !onRefresh) return undefined;

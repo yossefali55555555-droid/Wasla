@@ -2787,3 +2787,76 @@ a.ltr[href^="tel:"] { display: inline-flex; align-items: center; min-height: 36p
   .trip__truck, .trip__done, .trip__goal { transition: none; }
   .trip.is-moving .trip__truck, .journey-card__live i { animation: none; }
 }
+
+/* ═══════════ Motion layer: small movements that guide the eye ═══════════
+   Everything here is switched off for visitors who ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Each page slides in softly when you open it. */
+  .page-enter { animation: page-in .38s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* Grids of products and figures arrive one after another. */
+  .tile-grid > *, .report-figures > *, .stats-grid > *, .quick-actions > * { animation: rise .45s cubic-bezier(.2, .8, .2, 1) both; }
+  .tile-grid > :nth-child(2), .report-figures > :nth-child(2), .stats-grid > :nth-child(2), .quick-actions > :nth-child(2) { animation-delay: 40ms; }
+  .tile-grid > :nth-child(3), .report-figures > :nth-child(3), .stats-grid > :nth-child(3), .quick-actions > :nth-child(3) { animation-delay: 80ms; }
+  .tile-grid > :nth-child(4), .report-figures > :nth-child(4), .stats-grid > :nth-child(4), .quick-actions > :nth-child(4) { animation-delay: 120ms; }
+  .tile-grid > :nth-child(5), .report-figures > :nth-child(5), .stats-grid > :nth-child(5) { animation-delay: 160ms; }
+  .tile-grid > :nth-child(6), .report-figures > :nth-child(6), .stats-grid > :nth-child(6) { animation-delay: 200ms; }
+  .tile-grid > :nth-child(7) { animation-delay: 240ms; }
+  .tile-grid > :nth-child(8) { animation-delay: 280ms; }
+  .tile-grid > :nth-child(n+9) { animation-delay: 320ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+
+  /* Things you can tap lift a little under the mouse, and press in when tapped. */
+  @media (hover: hover) and (pointer: fine) {
+    .tile, .stat-link, .order-card, .quick-action, .quote__chip, .wh-chip { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .tile:hover, .stat-link:hover, .quick-action:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(16, 40, 70, .12); }
+    .order-card:hover { box-shadow: 0 8px 22px rgba(16, 40, 70, .1); }
+    .tile:hover .tile__media img { transform: scale(1.05); }
+    .tile__media img { transition: transform .35s ease; }
+  }
+  .btn { transition: transform .12s ease, background-color .2s ease, box-shadow .2s ease, border-color .2s ease; }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+  .tile__add:active { transform: scale(.9); }
+
+  /* The main action shines once in a while. */
+  .btn-cta.btn-lg { position: relative; overflow: hidden; }
+  .btn-cta.btn-lg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .28) 50%, transparent 70%); transform: translateX(120%); animation: shine 5s ease-in-out 1.2s infinite; pointer-events: none; }
+  @keyframes shine { 0%, 70% { transform: translateX(120%); } 100% { transform: translateX(-120%); } }
+
+  /* Counters bump when they change (cart, notifications). */
+  .cart-count, .bottom-nav__badge, .badge-count { animation: bump .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+  @keyframes bump { 0% { transform: scale(.4); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+  /* An order on its way: its status has a moving dot. */
+  .status-confirmed { position: relative; }
+  .trip--compact.is-moving .trip__done { background-image: linear-gradient(90deg, rgba(255, 255, 255, .45) 0 30%, transparent 30%); background-size: 24px 100%; animation: flow 1s linear infinite; }
+  @keyframes flow { from { background-position: 0 0; } to { background-position: -24px 0; } }
+
+  /* Bars and stage dots grow into place. */
+  .report-bar__fill, .meter__fill, .rating-bar__fill { animation: grow-x .9s cubic-bezier(.2, .8, .2, 1) both; transform-origin: right; }
+  @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .stage.is-done .stage__dot, .stage.is-now .stage__dot { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .stage:nth-child(2) .stage__dot { animation-delay: .08s; }
+  .stage:nth-child(3) .stage__dot { animation-delay: .16s; }
+  .stage:nth-child(4) .stage__dot { animation-delay: .24s; }
+  .stage:nth-child(5) .stage__dot { animation-delay: .32s; }
+  .stage.is-now .stage__dot { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1) both, ring 1.8s ease-out .6s infinite; }
+  @keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-cta) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+
+  /* Alerts and toasts slide in. */
+  .alert { animation: rise .35s ease both; }
+  .toast { animation: toast-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+
+  /* Loading: a soft shimmer instead of a still block. */
+  .loading-block { position: relative; overflow: hidden; }
+  .loading-block::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-cta) 8%, transparent), transparent); animation: shimmer 1.4s linear infinite; }
+  @keyframes shimmer { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+
+  /* The active tab in the bottom bar settles in. */
+  .bottom-nav a.active .bottom-nav__icon, .bottom-nav a[aria-current="page"] svg { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+
+  /* Live map marker breathes. */
+  .journey-card .track__map { animation: rise .4s ease both; }
+}

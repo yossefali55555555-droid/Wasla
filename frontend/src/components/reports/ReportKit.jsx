@@ -1,3 +1,4 @@
+import { useCountUp } from '../../hooks/useCountUp.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
@@ -102,13 +103,20 @@ export function monthLabel(key) {
 }
 
 /** Big figures in one row. items: [{ label, value, money?, tone?, hint? }] */
+function FigureValue({ value, money }) {
+  const shown = useCountUp(value);
+  return money ? <Money value={shown} /> : formatQty(shown);
+}
+
 export function Figures({ items }) {
   return (
     <div className="report-figures">
       {items.map((item) => (
         <div key={item.label} className={`report-figure ${item.tone || ''}`} title={item.hint || undefined}>
           <span className="report-figure__label">{item.label}</span>
-          <span className="report-figure__value">{item.money ? <Money value={item.value} /> : formatQty(item.value)}</span>
+          <span className="report-figure__value">
+            <FigureValue value={item.value} money={item.money} />
+          </span>
           {item.hint ? <span className="report-figure__hint">{item.hint}</span> : null}
         </div>
       ))}

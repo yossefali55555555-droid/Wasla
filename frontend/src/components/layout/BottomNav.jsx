@@ -60,7 +60,7 @@ export default function BottomNav() {
         >
           <span className="bottom-nav__icon">
             <Icon name={item.icon} size={22} />
-            {item.cart && cart.count > 0 ? <span className="bottom-nav__badge">{cart.count}</span> : null}
+            {item.cart && cart.count > 0 ? <span className="bottom-nav__badge" key={cart.count}>{cart.count}</span> : null}
           </span>
           <span className="bottom-nav__label">{item.label}</span>
         </NavLink>

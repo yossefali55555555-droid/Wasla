@@ -29,7 +29,9 @@ export default function AppLayout() {
       <Header />
       {user && user.status === 'approved' ? <PushPrompt key={user.id} /> : null}
       <main id="main" className="app-main">
-        <Outlet />
+        <div className="page-enter" key={location.pathname}>
+          <Outlet />
+        </div>
       </main>
       <Footer />
       {showAssistant ? <AssistantWidget key={user.id} /> : null}

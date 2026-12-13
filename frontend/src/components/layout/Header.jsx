@@ -132,7 +132,7 @@ export default function Header() {
           {cart.enabled ? (
             <Link to="/contractor/cart" className="icon-btn cart-btn" aria-label={`السلة (${cart.count})`} title="السلة" data-testid="cart-link">
               <Icon name="cart" />
-              {cart.count > 0 ? <span className="cart-count" data-testid="cart-count">{cart.count}</span> : null}
+              {cart.count > 0 ? <span className="cart-count" key={cart.count} data-testid="cart-count">{cart.count}</span> : null}
             </Link>
           ) : null}
 
