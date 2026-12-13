@@ -1231,6 +1231,8 @@ test('drivers: confirmed orders open to all drivers, first to accept takes it; s
   assert.match(res.body.order.deliveryPin, /^\d{4}$/);
   res = await d2.post(`/api/driver/orders/${id}/accept`, {});
   assert.equal(res.status, 409, 'second driver cannot take it');
+  res = await ctx.supplier2.post(`/api/orders/${id}/dispatch`, { driverId: d2.id });
+  assert.equal(res.status, 409, 'supplier cannot swap a driver who accepted');
   res = await d2.get(`/api/driver/orders/${id}`);
   assert.equal(res.status, 404);
   res = await ctx.contractor.get(`/api/orders/${id}`);

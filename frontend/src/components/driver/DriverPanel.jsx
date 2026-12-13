@@ -85,7 +85,9 @@ export default function DriverPanel({ order, role, onChanged }) {
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState('');
   const d = order.dispatch;
-  const canDispatch = (role === 'supplier' || role === 'admin') && order.status === 'confirmed' && (d?.state !== 'picked_up' || role === 'admin');
+  // After a driver accepts, only the admin can change him.
+  const canDispatch =
+    (role === 'supplier' || role === 'admin') && order.status === 'confirmed' && (!['accepted', 'picked_up'].includes(d?.state) || role === 'admin');
   const isAdmin = role === 'admin';
 
   if (order.status === 'pending' || (order.status === 'rejected' && !d?.driver)) return null;

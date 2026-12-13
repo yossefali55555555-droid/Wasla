@@ -211,7 +211,14 @@ export async function dispatchOrder(req, res) {
   const order = await loadForDispatcher(req);
   const isAdmin = req.user.role === 'admin';
   if (order.status !== 'confirmed') throw conflict('اختيار السواق بيبقى بعد تأكيد الطلب وقبل التسليم.');
-  if (order.dispatch?.state === 'picked_up' && !isAdmin) throw conflict('الطلب اتحمّل خلاص مع السواق. كلّم الإدارة لو محتاج تغيّره.');
+  // Once a driver accepted, the job is his: only the admin can move it.
+  if (['accepted', 'picked_up'].includes(order.dispatch?.state) && !isAdmin) {
+    throw conflict(
+      order.dispatch.state === 'picked_up'
+        ? 'الطلب اتحمّل خلاص مع السواق. كلّم الإدارة لو محتاج تغيّره.'
+        : 'السواق قبل التوصيلة خلاص، فمينفعش تغيّره. كلّم الإدارة لو فيه مشكلة.'
+    );
+  }
 
   const previous = order.dispatch?.driver ? String(order.dispatch.driver) : null;
   const driverId = req.body?.driverId || null;
