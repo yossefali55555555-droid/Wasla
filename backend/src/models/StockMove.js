@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 
-export const STOCK_MOVE_KINDS = ['opening', 'add', 'adjust', 'delivery'];
+export const STOCK_MOVE_KINDS = ['opening', 'add', 'adjust', 'delivery', 'return'];
 
-/** One change to an offer's stock: opening balance, more goods, a count fix, or a delivery. */
+/** One change to an offer's stock: opening balance, more goods, a count fix, a delivery, or a shortage coming back. */
 const stockMoveSchema = new mongoose.Schema(
   {
     supplier: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },

@@ -87,8 +87,13 @@ export async function consumeOrderStock(order) {
       ],
       { new: true }
     ).populate('masterItem', 'name');
-    if (updated && out > 0) {
-      await logMove(updated, 'delivery', -out, { order: order._id }).catch(() => null);
+    if (updated) {
+      // Shown as two moves: the whole order left the warehouse, then the
+      // shortage (what the contractor didn't receive) came back to stock.
+      const back = roundQuantity(Math.max(0, qty - out));
+      const after = roundQuantity(updated.stock ?? 0);
+      await logMove({ ...updated.toObject(), stock: roundQuantity(after - back), masterItem: updated.masterItem }, 'delivery', -qty, { order: order._id }).catch(() => null);
+      if (back > 0) await logMove(updated, 'return', back, { order: order._id, note: 'عجز في التسليم رجع المخزن' }).catch(() => null);
     }
   }
 }

@@ -481,7 +481,7 @@ function Stock({ w, onChanged }) {
   );
 }
 
-const MOVE_LABELS = { opening: 'رصيد مبدئي', add: 'بضاعة دخلت', adjust: 'جرد', delivery: 'طلب اتسلم' };
+const MOVE_LABELS = { opening: 'رصيد مبدئي', add: 'بضاعة دخلت', adjust: 'جرد', delivery: 'طلب خرج', return: 'مرتجع (عجز)' };
 
 function Moves({ warehouseId }) {
   const moves = useAsync(() => offerService.stockMoves(warehouseId), [warehouseId]);
