@@ -29,6 +29,22 @@ const CHIPS = {
 
 const chipsFor = (role) => CHIPS[role] || CHIPS.contractor;
 
+/** The questions people ask most, grouped, shown as buttons (no typing needed). */
+const MENU = {
+  contractor: [
+    { title: 'أسعار ومنتجات', icon: 'tag', items: ['أرخص حديد تسليح 16 مم', 'أرخص أسمنت', 'سعر 10 طن زلط', 'ببني حمام محتاج إيه؟', 'تأسيس كهرباء شقة'] },
+    { title: 'طلباتي', icon: 'truck', items: ['حالة طلباتي', 'السواق فين؟', 'إزاي أأكد الاستلام؟', 'المورد اتأخر'] },
+    { title: 'إزاي أعمل', icon: 'info', items: ['إزاي أطلب؟', 'النقل بيتحسب إزاي؟', 'إزاي أرفع مقايسة؟', 'إزاي أدفع للمورد؟', 'يعني إيه نفد؟'] },
+    { title: 'مشاكل', icon: 'alert', items: ['يعني إيه العجز؟', 'البضاعة وصلت بايظة', 'عايز ألغي طلب'] }
+  ],
+  supplier: [
+    { title: 'أسعاري ومخزوني', icon: 'tag', items: ['سعري فين من السوق؟', 'إيه اللي قرب يخلص؟', 'إزاي أزود الرصيد؟', 'إزاي أغير السعر؟'] },
+    { title: 'الطلبات', icon: 'inbox', items: ['طلبات جديدة', 'إزاي أأكد الطلب؟', 'إزاي أختار سواق؟', 'يعني إيه العجز؟'] },
+    { title: 'إزاي أعمل', icon: 'info', items: ['إزاي أضيف عرض؟', 'عرضي مش ظاهر ليه؟', 'إزاي أضيف مخزن؟', 'النقل بيتحسب إزاي؟', 'مين بيشوف رقم الدفع بتاعي؟'] }
+  ]
+};
+const menuFor = (role) => MENU[role] || MENU.contractor;
+
 const FAQ = {
   password: {
     all: {
@@ -213,6 +229,40 @@ const FAQ = {
   app: {
     all: { text: 'تقدر تنزّل وصلة على موبايلك زي أي تطبيق: دوس «حمّل التطبيق» في الشريط اللي فوق. على آيفون من Safari: زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».' }
   },
+  transport: {
+    all: {
+      text: 'النقل بيتحسب لوحده مع كل طلب، والمورد ما بيحددوش. الفلوس دي كلها للسواق، والمقاول بيدفعهاله مباشرة:',
+      steps: [
+        'وزن الطلب بالطن من الكمية والوحدة.',
+        'المسافة بين المخزن والموقع على الطريق.',
+        'لكل عربية سعر ثابت + سعر لكل كيلو، وفيه أقل سعر للنقلة.',
+        'الموقع بيجرب كل العربيات وياخد الأرخص، والسعر بيتثبت على الطلب وقت ما تطلب.'
+      ]
+    }
+  },
+  stock: {
+    contractor: { text: 'جنب كل عرض مكتوب المتاح في مخزن المورد. «نفد» يعني الرصيد خلص ومينفعش يتطلب لحد ما المورد يزوّده، ومش هتقدر تطلب أكتر من المتاح.' },
+    supplier: {
+      text: 'كل عرض ليه رصيد في المخزن. الطلبات المفتوحة بتحجز كميتها، ولما الطلب يتسلم الكمية اللي وصلت بتتخصم لوحدها:',
+      steps: ['من «مخازني» أو «عروضي» دوس «عدّل الرصيد».', '«بضاعة دخلت» بتزوّد الرصيد، و«جرد» بيكتب الرقم الفعلي.', 'لو الرصيد خلص العرض بيظهر «نفد» للمقاولين.'],
+      links: [{ label: 'مخازني', to: '/supplier/warehouses' }]
+    }
+  },
+  tracking: {
+    contractor: { text: 'افتح الطلب وهتلاقي «رحلة الطلب»: العربية بين المخزن والموقع، ومكان السواق على الخريطة أول ما يحمّل، والصفحة بتتحدث كل ٣٠ ثانية. الاستلام بيتفتح بعد ما السواق يحمّل ويتحرك.', links: [{ label: 'طلباتي', to: '/contractor/orders' }] },
+    supplier: { text: 'من صفحة الطلب تقدر تختار سواق أو تبعته لكل السواقين. أول ما السواق يقبل مينفعش تغيّره، وتقدر تتابع مكانه في «رحلة الطلب».', links: [{ label: 'الطلبات', to: '/supplier/orders' }] }
+  },
+  boq: {
+    contractor: { text: 'صوّر المقايسة أو ارفع ملف الإكسل، ووصلة بتطلّعلك المنتجات والكميات وأرخص الموردين، وتقدر تحطها كلها في السلة مرة واحدة.', links: [{ label: 'ارفع مقايسة', to: '/contractor/boq' }] },
+    supplier: { text: 'المقايسة دي للمقاولين: بيرفعوها ويطلع منها طلبات بأرخص العروض. كل ما أسعارك أحسن ورصيدك مكتوب، طلباتك من المقايسات بتزيد.' }
+  },
+  warehouses: {
+    supplier: { text: 'من «مخازني» تضيف مخازنك بمكانها على الخريطة، وكل عرض بيبقى من مخزن معيّن، والنقل بيتحسب من المخزن ده. وهناك كمان تحليل كل مخزن والناقص منه.', links: [{ label: 'مخازني', to: '/supplier/warehouses' }] },
+    contractor: { text: 'كل عرض من مخزن معيّن عند المورد، والمسافة والنقل بيتحسبوا من المخزن ده لموقعك.' }
+  },
+  pickDriver: {
+    supplier: { text: 'أول ما تأكد الطلب بيتعرض لكل السواقين اللي عربيتهم مناسبة. ولو عايز سواق معيّن، من صفحة الطلب دوس «اختار سواق». بعد ما السواق يقبل مينفعش تغيّره.', links: [{ label: 'الطلبات', to: '/supplier/orders' }] }
+  },
   support: {
     all: { text: 'لو عندك مشكلة في طلب أو حساب، كلّم إدارة وصلة. ولو المشكلة مع طلب، الأفضل تتواصل مع الطرف التاني من رقمه اللي في تفاصيل الطلب.' }
   }
@@ -250,7 +300,7 @@ async function loadCatalog() {
 /** Approved, active offers from approved suppliers for the given items. */
 async function offersForItems(itemIds, user) {
   if (itemIds.length === 0) return new Map();
-  const offers = await Offer.find({ masterItem: { $in: itemIds }, status: 'approved', active: true })
+  const offers = await Offer.find({ masterItem: { $in: itemIds }, status: 'approved', active: true, stock: { $ne: null } })
     .populate('masterItem', 'name')
     .populate('category', 'name icon')
     .populate('supplier', 'name company address status location founder')
@@ -273,7 +323,7 @@ async function offersForItems(itemIds, user) {
   return byItem;
 }
 
-async function productAnswer(items, user, { title, intro }) {
+async function productAnswer(items, user, { title, intro, qty }) {
   const byItem = await offersForItems(items.map((i) => i.id), user);
   const role = user.role;
 
@@ -297,14 +347,14 @@ async function productAnswer(items, user, { title, intro }) {
 
   const groups = items.map((item) => ({ item, offers: (byItem.get(item.id) || []).slice(0, 3), total: (byItem.get(item.id) || []).length }));
   const withOffers = groups.filter((g) => g.total > 0).length;
-  let text = intro || 'دي العروض اللي لقيتها، مترتبة من الأرخص:';
+  let text = intro || (qty ? `دي العروض لكمية ${formatQuantity(qty)}، ومعاها الإجمالي (من غير النقل):` : 'دي العروض اللي لقيتها، مترتبة من الأرخص:');
   if (withOffers === 0) {
     text = 'لقيت المنتجات دي في الكتالوج، بس مفيش موردين عارضينها دلوقتي. جرّب تاني بعدين أو اسأل عن منتج تاني.';
   }
   return {
     text,
-    blocks: [{ type: 'offers', title, groups, hasLocation: Boolean(user.location) }],
-    chips: user.location ? ['حالة طلباتي', 'إزاي أطلب؟'] : ['إزاي أرتب حسب الأقرب؟', 'حالة طلباتي']
+    blocks: [{ type: 'offers', title, groups, hasLocation: Boolean(user.location), qty: qty || null }],
+    chips: ['النقل بيتحسب إزاي؟', 'إزاي أطلب؟', 'حالة طلباتي']
   };
 }
 
@@ -336,7 +386,14 @@ async function ordersAnswer(user, { onlyPending = false } = {}) {
       itemName: order.itemName,
       qtyText: orderLines(order).length > 1 ? `${formatQuantity(orderLines(order).length)} منتجات` : `${formatQuantity(order.quantity)} ${order.unit}`,
       status: order.status,
-      statusLabel: STATUS_LABELS[order.status],
+      statusLabel:
+        order.status === 'confirmed' && order.dispatch?.state === 'picked_up'
+          ? 'السواق في الطريق'
+          : order.status === 'confirmed' && order.dispatch?.state === 'accepted'
+            ? 'السواق رايح يحمّل'
+            : order.status === 'confirmed'
+              ? 'متأكد، مستني سواق'
+              : STATUS_LABELS[order.status],
       total: order.status === 'completed' ? order.finalInvoice : order.originalTotal,
       counterpart: other ? other.company || other.name : '',
       expectedDelivery: order.status === 'confirmed' ? order.expectedDelivery : null,
@@ -351,7 +408,7 @@ async function ordersAnswer(user, { onlyPending = false } = {}) {
   return {
     text,
     blocks: [{ type: 'orders', orders: rows }, { type: 'links', links: [{ label: 'كل الطلبات', to: user.role === 'supplier' ? '/supplier/orders' : user.role === 'contractor' ? '/contractor/orders' : '/admin/orders' }] }],
-    chips: chipsFor(user.role).slice(0, 3)
+    chips: user.role === 'supplier' ? ['إزاي أأكد الطلب؟', 'إزاي أختار سواق؟', 'إيه اللي قرب يخلص؟'] : ['السواق فين؟', 'إزاي أأكد الاستلام؟', 'المورد اتأخر']
   };
 }
 
@@ -403,7 +460,7 @@ function welcome(user) {
     user.role === 'supplier'
       ? `أهلًا ${name}! أنا مساعد وصلة. أقدر أقارن أسعارك بالسوق، وأوريك الطلبات الجديدة، وأشرحلك أي حاجة في الموقع.`
       : `أهلًا ${name}! أنا مساعد وصلة. اكتب اسم أي منتج وأنا أجيبلك أرخص العروض، أو قولي بتشتغل في إيه (حمام، مطبخ، كهرباء…) وأقولك هتحتاج إيه.`;
-  return { text, blocks: [], chips: chipsFor(user.role) };
+  return { text, blocks: [], chips: [], menu: menuFor(user.role) };
 }
 
 /** Main entry: returns { text, blocks, chips }. */
@@ -418,13 +475,17 @@ export async function answer(user, message) {
           ? 'أقدر أساعدك في: مقارنة أسعارك بالسوق، والطلبات الجديدة، وإضافة العروض وتعديلها، والتأكيد والتسليم، والعجز والفواتير، وبيانات حسابك. اختار سؤال أو اكتب سؤالك:'
           : 'أقدر أساعدك في: البحث عن منتج وأرخص سعر، وإيه اللي هتحتاجه لشغلانة معينة، ومتابعة طلباتك، وإزاي تطلب وتستلم وتدفع، والعجز والمرتجعات. اختار سؤال أو اكتب سؤالك:',
       blocks: [],
-      chips: chipsFor(user.role)
+      chips: [],
+      menu: menuFor(user.role)
     };
   }
   if (intent === 'faq') return faqAnswer(topic, user.role) || welcome(user);
   if (intent === 'orders') return ordersAnswer(user);
   if (intent === 'supplierNew') return ordersAnswer(user, { onlyPending: true });
   if (intent === 'pricePosition') return pricePositionAnswer(user);
+  if (intent === 'stockStatus') return stockAnswer(user);
+
+  const wanted = parseQuantity(message);
 
   const catalog = await loadCatalog();
 
@@ -439,8 +500,8 @@ export async function answer(user, message) {
     }
   }
 
-  const matches = scoreItems(catalog, message).slice(0, 4);
-  if (matches.length) return productAnswer(matches, user, { title: 'نتايج البحث' });
+  const matches = scoreItems(catalog, wanted ? wanted.rest : message).slice(0, 4);
+  if (matches.length) return productAnswer(matches, user, { title: 'نتايج البحث', qty: wanted?.qty });
 
   // No product matched: fall back to a work bundle or FAQ topic the message mentioned.
   if (bundle) {
@@ -454,8 +515,49 @@ export async function answer(user, message) {
   }
 
   return {
-    text: 'معلش، مفهمتش قصدك. أنا بساعد في أي حاجة تخص وصلة: أدوّر على منتجات وأقارن أسعارها، وأتابع طلباتك، وأشرح خطوات الموقع. جرّب تكتب اسم منتج أو اختار من دول:',
+    text: 'معلش، مفهمتش قصدك. جرّب تكتب اسم منتج زي «حديد 16» أو «أسمنت»، أو اختار سؤال من دول:',
     blocks: [],
-    chips: chipsFor(user.role)
+    chips: [],
+    menu: menuFor(user.role)
+  };
+}
+
+/** "10 طن حديد 16" → { qty: 10, rest: "حديد 16" }. A number followed by a unit word. */
+function parseQuantity(message) {
+  const text = String(message || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.');
+  const m = text.match(/(\d+(?:\.\d+)?)\s*(طن|شكاره|شكارة|شكاير|متر|م3|م٣|م2|م٢|كيلو|كجم|قطعه|قطعة|طوبه|طوبة|الف|ألف|لتر|عبوه|عبوة|كيس|علبه|علبة)/);
+  if (!m) return null;
+  let qty = Number(m[1]);
+  if (/الف|ألف/.test(m[2])) qty *= 1000;
+  if (!(qty > 0)) return null;
+  return { qty, rest: text.replace(m[0], ' ').trim() || text };
+}
+
+/** Supplier: what's out of stock, running low, or has no stock written. */
+async function stockAnswer(user) {
+  const offers = await Offer.find({ supplier: user._id, status: { $ne: 'rejected' } }).populate('masterItem', 'name').lean();
+  const rows = offers
+    .map((o) => {
+      const set = o.stock !== null && o.stock !== undefined;
+      const available = set ? Math.max(0, o.stock - (o.reserved || 0)) : null;
+      const low = set && o.stockIn > 0 && available / o.stockIn <= 0.15;
+      return { name: o.masterItem?.name || 'منتج', classType: o.classType, unit: o.unit, available, state: !set ? 'none' : available <= 0 ? 'out' : low ? 'low' : 'ok' };
+    })
+    .filter((r) => r.state !== 'ok');
+  if (!rows.length) {
+    return {
+      text: offers.length ? 'كل عروضك رصيدها كويس، مفيش حاجة خلصت أو قربت تخلص.' : 'معندكش عروض لسه.',
+      blocks: [{ type: 'links', links: [{ label: 'مخازني', to: '/supplier/warehouses' }] }],
+      chips: ['إزاي أزود الرصيد؟', 'سعري فين من السوق؟']
+    };
+  }
+  const label = { none: 'مالوش رصيد', out: 'نفد', low: 'قرب يخلص' };
+  return {
+    text: `فيه ${formatQuantity(rows.length)} منتج محتاج رصيد:`,
+    blocks: [
+      { type: 'steps', steps: rows.slice(0, 10).map((r) => `${r.name} (${r.classType}): ${label[r.state]}${r.state === 'low' ? `، فاضل ${formatQuantity(r.available)} ${r.unit}` : ''}`) },
+      { type: 'links', links: [{ label: 'زوّد الرصيد من مخازني', to: '/supplier/warehouses' }] }
+    ],
+    chips: ['إزاي أزود الرصيد؟', 'طلبات جديدة']
   };
 }

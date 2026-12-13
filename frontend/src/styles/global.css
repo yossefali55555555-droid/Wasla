@@ -2976,3 +2976,22 @@ body:has(.bottom-nav) .toast-region { bottom: calc(76px + env(safe-area-inset-bo
 @media (min-width: 768px) and (max-width: 1023px) {
   body:has(.bottom-nav) .push-prompt { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
+
+/* ═══════════ Assistant: easy questions ═══════════ */
+/* Follow-up questions wrap onto lines (no sideways dragging). */
+.assistant__chips { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 8px 12px; }
+.as-chip { white-space: normal; text-align: start; line-height: 1.35; min-height: 36px; }
+.as-chip--menu { display: inline-flex; align-items: center; gap: 5px; background: color-mix(in srgb, var(--color-cta) 10%, var(--color-surface)); border-color: color-mix(in srgb, var(--color-cta) 40%, transparent); color: var(--color-cta); font-weight: 700; }
+/* Grouped question menu inside the chat. */
+.as-menu { display: grid; gap: 12px; margin-top: 10px; }
+.as-menu__group { display: grid; gap: 6px; }
+.as-menu__title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); font-weight: 800; color: var(--color-text-muted); }
+.as-menu__items { display: flex; flex-wrap: wrap; gap: 6px; }
+.as-q { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-heading); border-radius: 12px; padding: 7px 12px; font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; text-align: start; line-height: 1.35; min-height: 36px; }
+.as-q:hover:not(:disabled) { border-color: var(--color-cta); color: var(--color-cta); }
+.as-q:active:not(:disabled) { transform: scale(.97); }
+.as-q:disabled { opacity: .6; cursor: default; }
+.as-stock { display: block; font-size: var(--fs-tiny); font-weight: 700; color: var(--color-success); }
+.as-stock.is-out { color: var(--color-danger); }
+.as-offer__price { display: grid; justify-items: end; }
+.as-offer__total { font-size: var(--fs-tiny); color: var(--color-text-muted); font-weight: 600; }

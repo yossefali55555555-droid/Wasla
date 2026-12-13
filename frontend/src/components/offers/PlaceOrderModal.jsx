@@ -17,7 +17,7 @@ import ProductThumb from '../common/ProductThumb.jsx';
 import { useTransportQuote } from '../../hooks/useTransportQuote.js';
 
 /** Contractor places an order: quantity, optional note, delivery location on a map. */
-export default function PlaceOrderModal({ offer, open, onClose, initialLocation }) {
+export default function PlaceOrderModal({ offer, open, onClose, initialLocation, initialQuantity }) {
   const toast = useToast();
   const navigate = useNavigate();
   const mapRef = useRef(null);
@@ -32,7 +32,7 @@ export default function PlaceOrderModal({ offer, open, onClose, initialLocation 
 
   useEffect(() => {
     if (open) {
-      setQuantity(1);
+      setQuantity(initialQuantity > 0 ? initialQuantity : 1);
       setNote('');
       setErrors({});
       setAddress('');

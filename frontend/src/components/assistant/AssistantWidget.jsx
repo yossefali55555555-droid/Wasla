@@ -35,6 +35,7 @@ function saveHistory(user, messages) {
 // ── Answer blocks ─────────────────────────────────────────────
 
 function OffersBlock({ block, role, onOrder, go }) {
+  const qty = block.qty || null;
   return (
     <div className="as-block">
       {block.groups.map(({ item, offers, total }) => (
@@ -58,11 +59,28 @@ function OffersBlock({ block, role, onOrder, go }) {
                       فئة {offer.classType}
                       {typeof offer.distanceKm === 'number' ? `، ${formatKm(offer.distanceKm)}` : ''}
                     </span>
+                    {typeof offer.available === 'number' ? (
+                      <span className={`as-stock${offer.available <= 0 ? ' is-out' : ''}`}>
+                        {offer.available <= 0 ? 'نفد' : `متاح ${formatQty(offer.available)} ${offer.unit}`}
+                      </span>
+                    ) : null}
                   </div>
-                  <span className="as-offer__price"><Money value={offer.price} /></span>
+                  <span className="as-offer__price">
+                    <Money value={offer.price} />
+                    {qty ? (
+                      <span className="as-offer__total">
+                        إجمالي {formatQty(qty)} {offer.unit}: <Money value={offer.price * qty} />
+                      </span>
+                    ) : null}
+                  </span>
                   {role === 'contractor' ? (
-                    <button type="button" className="btn btn-cta btn-sm" onClick={() => onOrder(offer)}>
-                      اطلب
+                    <button
+                      type="button"
+                      className="btn btn-cta btn-sm"
+                      onClick={() => onOrder({ offer, qty })}
+                      disabled={offer.available === 0}
+                    >
+                      {offer.available === 0 ? 'نفد' : 'اطلب'}
                     </button>
                   ) : null}
                 </li>
@@ -156,6 +174,28 @@ function OrdersBlock({ block, go }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Grouped ready-made questions: tap one instead of typing. */
+function QuestionMenu({ menu, onAsk, disabled }) {
+  return (
+    <div className="as-menu">
+      {menu.map((group) => (
+        <div className="as-menu__group" key={group.title}>
+          <span className="as-menu__title">
+            <Icon name={group.icon || 'info'} size={15} /> {group.title}
+          </span>
+          <div className="as-menu__items">
+            {group.items.map((q) => (
+              <button key={q} type="button" className="as-q" onClick={() => onAsk(q)} disabled={disabled}>
+                {q}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -260,6 +300,16 @@ export default function AssistantWidget() {
     if (window.matchMedia && window.matchMedia('(max-width: 639px)').matches) setOpen(false);
   };
 
+  // The question menu again, without a trip to the server.
+  const showMenu = () => {
+    const withMenu = [...messages].reverse().find((m) => m.menu && m.menu.length);
+    if (withMenu) {
+      setMessages((list) => [...list, { id: nextId(), from: 'bot', text: 'اختار سؤال:', blocks: [], chips: [], menu: withMenu.menu }].slice(-MAX_MESSAGES));
+    } else {
+      send('ساعدني');
+    }
+  };
+
   const reset = () => {
     setMessages([]);
     setOpen(false);
@@ -300,6 +350,7 @@ export default function AssistantWidget() {
               <div key={m.id} className={`as-msg as-msg--${m.from} ${m.error ? 'as-msg--error' : ''}`}>
                 {m.text ? <p className="as-msg__text">{m.text}</p> : null}
                 {m.blocks && m.blocks.length ? <Blocks blocks={m.blocks} role={user.role} onOrder={setOrderOffer} go={go} /> : null}
+                {m.menu && m.menu.length ? <QuestionMenu menu={m.menu} onAsk={send} disabled={busy} /> : null}
               </div>
             ))}
             {busy ? (
@@ -311,13 +362,16 @@ export default function AssistantWidget() {
             ) : null}
           </div>
 
-          {lastBot && lastBot.chips && lastBot.chips.length && !busy ? (
+          {lastBot && !busy && !(lastBot.menu && lastBot.menu.length) ? (
             <div className="assistant__chips">
-              {lastBot.chips.map((chip) => (
+              {(lastBot.chips || []).slice(0, 3).map((chip) => (
                 <button key={chip} type="button" className="as-chip" onClick={() => send(chip)}>
                   {chip}
                 </button>
               ))}
+              <button type="button" className="as-chip as-chip--menu" onClick={showMenu} data-testid="assistant-menu">
+                <Icon name="grid" size={15} /> كل الأسئلة
+              </button>
             </div>
           ) : null}
 
@@ -337,7 +391,7 @@ export default function AssistantWidget() {
               className="input"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder={user.role === 'supplier' ? 'مثلًا: سعري فين من السوق؟' : 'مثلًا: أرخص سيفون'}
+              placeholder={user.role === 'supplier' ? 'اكتب سؤالك، مثلًا: إيه اللي قرب يخلص؟' : 'اكتب منتج وكمية، مثلًا: 10 طن حديد 16'}
               maxLength={300}
               autoComplete="off"
               data-testid="assistant-input"
@@ -349,7 +403,13 @@ export default function AssistantWidget() {
         </section>
       ) : null}
 
-      <PlaceOrderModal offer={orderOffer} open={Boolean(orderOffer)} onClose={() => setOrderOffer(null)} initialLocation={null} />
+      <PlaceOrderModal
+        offer={orderOffer?.offer || null}
+        open={Boolean(orderOffer)}
+        onClose={() => setOrderOffer(null)}
+        initialLocation={null}
+        initialQuantity={orderOffer?.qty || undefined}
+      />
     </>
   );
 }

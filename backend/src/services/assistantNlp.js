@@ -112,6 +112,12 @@ export const FAQ_TOPICS = [
   { id: 'order', words: ['اطلب', 'اعمل طلب', 'طريقه الطلب', 'اشتري ازاي', 'سله', 'السله', 'كذا منتج', 'اكتر من منتج'] },
   { id: 'confirmOrder', words: ['اكد الطلب', 'تاكيد الطلب', 'ميعاد التسليم', 'احدد الميعاد'] },
   { id: 'app', words: ['تطبيق', 'ابلكيشن', 'application', 'انزل', 'نزل', 'الموبايل'] },
+  { id: 'transport', words: ['النقل', 'نقل', 'التوصيل بكام', 'سعر النقل', 'تمن النقل', 'العربيه بكام', 'النقله', 'مصاريف النقل'] },
+  { id: 'stock', words: ['نفد', 'نفذ', 'خلص', 'المتاح', 'الرصيد', 'رصيد', 'المخزون', 'مخزون', 'ازود الرصيد'] },
+  { id: 'tracking', words: ['اتابع', 'تتبع', 'متابعه', 'مكان السواق', 'الخريطه بتاعه السواق'] },
+  { id: 'boq', words: ['مقايسه', 'المقايسه', 'boq', 'ارفع مقايسه', 'حصر كميات'] },
+  { id: 'warehouses', words: ['مخزن', 'مخازن', 'المخزن', 'مخازني', 'اضيف مخزن'] },
+  { id: 'pickDriver', words: ['اختار سواق', 'اغير السواق', 'ابعت لسواق'] },
   { id: 'support', words: ['الاداره', 'اكلم', 'دعم', 'شكوي', 'مشكله'] }
 ];
 
@@ -151,7 +157,9 @@ export function detectIntent(text, role) {
   const topic = FAQ_TOPICS.find((t) => has(n, t.words));
 
   if (role === 'supplier' && has(n, SUPPLIER_NEW)) return { intent: 'supplierNew' };
+  if (role === 'contractor' && /(السواق فين|العربيه فين|وصل فين|طلبي فين|الطلب فين|البضاعه فين)/.test(n)) return { intent: 'orders' };
   if (role === 'supplier' && has(n, PRICE_POSITION)) return { intent: 'pricePosition' };
+  if (role === 'supplier' && /(قرب يخلص|ايه اللي خلص|اللي خلص|نفد|رصيدي|مخزوني|محتاج رصيد)/.test(n) && !/(ازاي|ازود)/.test(n)) return { intent: 'stockStatus' };
 
   if (topic && (isQuestion || words.length <= 3 || phraseHit(topic.words))) return { intent: 'faq', topic: topic.id };
 
