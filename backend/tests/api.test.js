@@ -61,6 +61,13 @@ const supplier2Data = {
   paymentNumber: '01033333333'
 };
 
+/** The driver loaded the order and set off (receipt is allowed only after this). */
+function markPickedUp(orderId) {
+  return mongoose.connection
+    .collection('orders')
+    .updateOne({ _id: new mongoose.Types.ObjectId(String(orderId)) }, { $set: { 'dispatch.state': 'picked_up', 'dispatch.pickedUpAt': new Date() } });
+}
+
 test('health endpoint responds', async () => {
   const res = await request(app).get('/api/health');
   assert.equal(res.status, 200);
@@ -359,6 +366,17 @@ test('only pending → confirmed is allowed and payment info appears after confi
   assert.match(res.body.order.deliveryPin, /^\d{4}$/, 'supplier sees the PIN');
   ctx.pin = res.body.order.deliveryPin;
 
+  // Not received before a driver loaded it at the warehouse and set off.
+  res = await ctx.contractor.agent
+    .post(`/api/orders/${ctx.orderId}/deliver`)
+    .set('X-CSRF-Token', ctx.contractor.csrf)
+    .field('driverName', 'سيد')
+    .field('deliveredQuantity', '10')
+    .attach('signature', await signatureImage(), { filename: 'signature.png', contentType: 'image/png' });
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error.code, 'NOT_PICKED_UP');
+  await markPickedUp(ctx.orderId);
+
   res = await ctx.supplier.post(`/api/orders/${ctx.orderId}/reject`, {});
   assert.equal(res.status, 409, 'cannot reject a confirmed order');
 });
@@ -656,6 +674,7 @@ test('cart: one order with several lines from one supplier, delivered per line',
   await models.Offer.updateOne({ _id: secondOffer }, { $set: { price: 1 } });
 
   res = await ctx.supplier.post(`/api/orders/${cartOrderId}/confirm`, { expectedDelivery: new Date(Date.now() + 60000).toISOString(), transportFee: 0 });
+  await markPickedUp(cartOrderId);
   assert.equal(res.status, 200);
   res = await ctx.supplier.get(`/api/orders/${cartOrderId}`);
   const pin = res.body.order.deliveryPin;

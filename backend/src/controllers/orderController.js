@@ -436,6 +436,19 @@ export async function confirmDelivery(req, res) {
   if (order.status !== 'confirmed') {
     throw conflict(order.status === 'completed' ? 'الطلب ده اتسلم قبل كده.' : 'لازم المورد يأكد الطلب الأول قبل الاستلام.');
   }
+  // When the order went to a Wasla driver, it's received only after the driver
+  // loaded it at the warehouse and set off. (The supplier's own truck has no
+  // driver in Wasla, so this doesn't apply.)
+  const dispatchState = order.dispatch?.state;
+  if (dispatchState && dispatchState !== 'picked_up') {
+    throw new AppError(
+      409,
+      dispatchState === 'accepted'
+        ? 'السواق لسه ما حمّلش البضاعة من المخزن. الاستلام بيتأكد بعد ما يحمّل ويتحرك.'
+        : 'لسه مفيش سواق قبل التوصيلة. الاستلام بيتأكد بعد ما السواق يحمّل البضاعة ويتحرك.',
+      'NOT_PICKED_UP'
+    );
+  }
   // Delivery only on the agreed day. Earlier or later, the supplier moves the date first.
   if (order.expectedDelivery && cairoDay(order.expectedDelivery) !== cairoDay(Date.now())) {
     throw new AppError(

@@ -273,7 +273,16 @@ export default function OrderDetailsPage() {
               ? `لما ${order.dispatch.driver?.name || 'السواق'} يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، الكمية اللي وصلت، وتوقيعه.`
               : 'لما السواق يوصل الموقع، أكّد الاستلام من هنا وهو موجود: كود التسليم اللي معاه، اسمه، الكمية اللي وصلت، وتوقيعه.'}
           </p>
-          {wrongDay ? (
+          {order.dispatch?.state && order.dispatch.state !== 'picked_up' ? (
+            <div className="alert alert-info" data-testid="wait-pickup">
+              <Icon name="truck" size={18} />
+              <span>
+                {order.dispatch.state === 'accepted'
+                  ? 'تأكيد الاستلام هيتفتح أول ما السواق يحمّل البضاعة من المخزن ويتحرك.'
+                  : 'تأكيد الاستلام هيتفتح بعد ما سواق يقبل التوصيلة ويحمّل البضاعة ويتحرك.'}
+              </span>
+            </div>
+          ) : wrongDay ? (
             <div className="alert alert-warning" data-testid="wrong-day">
               <Icon name="calendar" size={18} />
               <div>
