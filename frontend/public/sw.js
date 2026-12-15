@@ -11,7 +11,7 @@
  */
 // Bumped to v3: drops asset caches that may hold an HTML page saved under a
 // script's name (left behind by a deploy) and blanked the app.
-const VERSION = 'wasla-v4';
+const VERSION = 'wasla-v5';
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/images/icon-192.png', '/images/wasla-logo-icon.png', '/images/wasla-logo-full.png'];
