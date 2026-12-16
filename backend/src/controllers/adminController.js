@@ -29,11 +29,12 @@ const ensureId = (id, message) => {
 };
 
 export async function stats(req, res) {
-  const [contractors, suppliers, drivers, approvedOffers, totalOrders, completedAgg, shortageOrders, pendingAccounts, pendingOffers, pendingPriceChanges] =
+  const [contractors, suppliers, drivers, customers, approvedOffers, totalOrders, completedAgg, shortageOrders, pendingAccounts, pendingOffers, pendingPriceChanges] =
     await Promise.all([
       User.countDocuments({ role: 'contractor' }),
       User.countDocuments({ role: 'supplier' }),
       User.countDocuments({ role: 'driver' }),
+      User.countDocuments({ role: 'customer' }),
       Offer.countDocuments({ status: 'approved' }),
       Order.countDocuments({}),
       Order.aggregate([
@@ -51,6 +52,7 @@ export async function stats(req, res) {
       contractors,
       suppliers,
       drivers,
+      customers,
       approvedOffers,
       totalOrders,
       // Total value of completed orders, based on DELIVERED quantity (final invoices).

@@ -18,7 +18,7 @@ function PendingAccountCard({ user, onDecide, busy }) {
     <article className="card stack-sm" data-testid="pending-account">
       <div className="row-between">
         <h3 className="mb-0">
-          <Icon name={user.role === 'supplier' ? 'store' : user.role === 'driver' ? 'truck' : 'hardhat'} /> {user.name}
+          <Icon name={user.role === 'supplier' ? 'store' : user.role === 'driver' ? 'truck' : user.role === 'customer' ? 'home' : 'hardhat'} /> {user.name}
         </h3>
         <span className="badge badge-class">{ROLE_LABELS[user.role]}</span>
       </div>
@@ -96,17 +96,17 @@ export default function AdminAccounts() {
   const navigate = useNavigate();
   const { refreshStats } = useOutletContext();
   const pending = useAsync(() => adminService.users({ status: 'pending' }), []);
-  const [roleFilter, setRoleFilter] = useUrlParam('role', '', ['contractor', 'supplier', 'admin', 'driver']);
+  const [roleFilter, setRoleFilter] = useUrlParam('role', '', ['contractor', 'supplier', 'admin', 'driver', 'customer']);
   const [statusFilter, setStatusFilter] = useUrlParam('status', '', ['pending', 'approved', 'rejected']);
   const [categoryFilter, setCategoryFilter] = useUrlParam('category', '');
   const departments = useAsync(() => adminService.userCategories(), []);
   const all = useAsync(
-    () => adminService.users({ role: roleFilter, status: statusFilter, category: ['admin', 'driver'].includes(roleFilter) ? '' : categoryFilter }),
+    () => adminService.users({ role: roleFilter, status: statusFilter, category: ['admin', 'driver', 'customer'].includes(roleFilter) ? '' : categoryFilter }),
     [roleFilter, statusFilter, categoryFilter]
   );
   const countFor = (c) => (roleFilter === 'supplier' ? c.suppliers : roleFilter === 'contractor' ? c.contractors : c.suppliers + c.contractors);
-  const currentDept = ['admin', 'driver'].includes(roleFilter) ? null : (departments.data || []).find((c) => c.id === categoryFilter);
-  const who = roleFilter === 'supplier' ? 'موردين' : roleFilter === 'contractor' ? 'مقاولين' : 'حسابات';
+  const currentDept = ['admin', 'driver', 'customer'].includes(roleFilter) ? null : (departments.data || []).find((c) => c.id === categoryFilter);
+  const who = roleFilter === 'supplier' ? 'موردين' : roleFilter === 'contractor' ? 'مقاولين' : roleFilter === 'customer' ? 'عملاء' : 'حسابات';
 
   // Dashboard links (?role=…) jump straight to the full list.
   useEffect(() => {
@@ -204,6 +204,7 @@ export default function AdminAccounts() {
             ['contractor', 'المقاولين', 'hardhat'],
             ['supplier', 'الموردين', 'store'],
             ['driver', 'السواقين', 'truck'],
+            ['customer', 'العملاء', 'home'],
             ['admin', 'الأدمن', 'shield']
           ].map(([value, label, icon]) => (
             <button
@@ -234,7 +235,7 @@ export default function AdminAccounts() {
             </button>
           </div>
         ) : null}
-        {!['admin', 'driver'].includes(roleFilter) && departments.data?.length ? (
+        {!['admin', 'driver', 'customer'].includes(roleFilter) && departments.data?.length ? (
           <div className="dept-grid" aria-label="الأقسام">
             <button type="button" className={`dept-chip ${!categoryFilter ? 'is-active' : ''}`} onClick={() => setCategoryFilter('')}>
               <span className="dept-chip__icon">

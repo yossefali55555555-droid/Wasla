@@ -222,3 +222,8 @@ h1, h2, h3, p, dd, li, .alert { overflow-wrap: break-word; }
   .table td.prices-order::before { content: none; }
   .table td.prices-order .btn { display: flex; width: 100%; justify-content: center; min-height: var(--touch-min); }
 }
+
+/* Admin overview has 8 figures: two even rows of 4 on wide screens. */
+@media (min-width: 1024px) {
+  .stats-grid.six.seven.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
