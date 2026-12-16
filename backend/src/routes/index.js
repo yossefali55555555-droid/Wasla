@@ -193,7 +193,7 @@ router.get('/driver/license/:docId', requireAuth, h(drivers.getLicenseImage));
 router.patch('/admin/drivers/:id/license', ...adminOnly, sensitiveLimiter, validate(licenseReviewSchema), h(drivers.reviewLicense));
 router.get('/orders/:id/drivers', ...approved, requireRole('supplier', 'admin'), h(drivers.listDriversForOrder));
 router.post('/orders/:id/dispatch', ...approved, requireRole('supplier', 'admin'), sensitiveLimiter, h(drivers.dispatchOrder));
-router.post('/orders/:id/driver-rating', ...approved, requireRole('contractor', 'supplier'), sensitiveLimiter, h(drivers.rateDriver));
+router.post('/orders/:id/driver-rating', ...approved, requireRole('contractor', 'customer', 'supplier'), sensitiveLimiter, h(drivers.rateDriver));
 router.post('/admin/drivers', ...adminOnly, sensitiveLimiter, validate(adminDriverSchema), h(drivers.adminCreateDriver));
 
 // ── Notifications ──────────────────────────────────────

@@ -34,7 +34,17 @@ export function ToastProvider({ children }) {
       schedule(() => {
         idCounter += 1;
         const id = idCounter;
-        setToasts((list) => [...list.slice(-3), { id, type, message }]);
+        // The same message twice (e.g. a button pressed again) shows once, freshly timed.
+        setToasts((list) => {
+          list.forEach((t) => {
+            if (t.type === type && t.message === message) {
+              clearTimeout(timers.current.get(t.id));
+              timers.current.delete(t.id);
+            }
+          });
+          const others = list.filter((t) => !(t.type === type && t.message === message));
+          return [...others.slice(-3), { id, type, message }];
+        });
         timers.current.set(
           id,
           setTimeout(() => dismiss(id), type === 'error' ? Math.max(duration, 6500) : duration)
