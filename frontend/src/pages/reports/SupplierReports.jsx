@@ -46,6 +46,8 @@ export default function SupplierReports() {
         <div className="report-actions">
           <PeriodPicker period={period} />
           <ExcelButton
+            title="تقرير المبيعات"
+            periodLabel={period.label}
             disabled={!d}
             filename={`wasla-sales-${period.range.from || 'all'}-${period.range.to || 'now'}.xlsx`}
             buildSheets={() => [
@@ -54,10 +56,10 @@ export default function SupplierReports() {
                 ['طلبات متأكدة في الطريق', d.totals.committed],
                 ['طلبات مستنية ردّك', d.totals.waiting],
                 ['خصم العجز', d.totals.shortage],
-                ['عدد الطلبات', d.totals.orders],
-                ['اتسلم', d.totals.completed],
-                ['رفضتها', d.totals.rejected],
-                ['المقاول لغاها', d.totals.cancelled],
+                ['عدد الطلبات', d.totals.orders, 'int'],
+                ['اتسلم', d.totals.completed, 'int'],
+                ['رفضتها', d.totals.rejected, 'int'],
+                ['المقاول لغاها', d.totals.cancelled, 'int'],
                 ['متوسط الطلب', d.totals.averageOrder]
               ]),
               { name: 'الشهور', columns: MONTH_COLUMNS, rows: d.byMonth },

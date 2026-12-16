@@ -53,6 +53,8 @@ export default function AdminReports() {
         <div className="report-actions">
           <PeriodPicker period={period} />
           <ExcelButton
+            title="تقرير المنصة"
+            periodLabel={period.label}
             disabled={!d}
             filename={`wasla-platform-${period.range.from || 'all'}-${period.range.to || 'now'}.xlsx`}
             buildSheets={() => [
@@ -60,17 +62,17 @@ export default function AdminReports() {
                 ['قيمة المسلَّم', d.totals.spent],
                 ['في الطريق', d.totals.committed],
                 ['مستني الموردين', d.totals.waiting],
-                ['عدد الطلبات', d.totals.orders],
-                ['اتسلم', d.totals.completed],
-                ['رفض المورد', d.totals.rejected],
-                ['ألغاها المقاول', d.totals.cancelled],
-                ['طلبات بعجز', d.totals.shortageOrders],
+                ['عدد الطلبات', d.totals.orders, 'int'],
+                ['اتسلم', d.totals.completed, 'int'],
+                ['رفض المورد', d.totals.rejected, 'int'],
+                ['ألغاها المقاول', d.totals.cancelled, 'int'],
+                ['طلبات بعجز', d.totals.shortageOrders, 'int'],
                 ['قيمة العجز', d.totals.shortage],
                 ['متوسط الطلب', d.totals.averageOrder],
-                ['مقاولين طلبوا', d.totals.activeContractors],
-                ['موردين جالهم طلبات', d.totals.activeSuppliers],
-                ['مقاولين جداد', d.totals.newContractors],
-                ['موردين جداد', d.totals.newSuppliers]
+                ['مقاولين طلبوا', d.totals.activeContractors, 'int'],
+                ['موردين جالهم طلبات', d.totals.activeSuppliers, 'int'],
+                ['مقاولين جداد', d.totals.newContractors, 'int'],
+                ['موردين جداد', d.totals.newSuppliers, 'int']
               ]),
               { name: 'الشهور', columns: MONTH_COLUMNS, rows: d.byMonth },
               { name: 'الموردين', columns: SUPPLIER_COLUMNS, rows: d.bySupplier },

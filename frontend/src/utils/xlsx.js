@@ -45,33 +45,68 @@ function excelDate(value) {
   return utc / 86400000 + 25569;
 }
 
-// Style ids (cellXfs order in STYLES below)
+// Style ids (cellXfs order in STYLES below). 0..10 are used by the import
+// templates; the report look (title, banded rows, totals) starts at 11.
 const S = { text: 0, header: 1, money: 2, date: 3, int: 4, percent: 5, decimal: 6, bold: 7, inputText: 8, inputDecimal: 9, locked: 10 };
+const KINDS = ['text', 'money', 'date', 'int', 'percent', 'decimal'];
+const KIND_FMT = { text: 0, money: 167, date: 165, int: 3, percent: 10, decimal: 166 };
+// variant 0 = plain row, 1 = banded row, 2 = totals row
+const R = (variant, kind) => 11 + variant * KINDS.length + KINDS.indexOf(KINDS.includes(kind) ? kind : 'text');
+const RS = { header: 11 + 3 * KINDS.length, title: 12 + 3 * KINDS.length, subtitle: 13 + 3 * KINDS.length, label: 14 + 3 * KINDS.length, totalLabel: 15 + 3 * KINDS.length };
+
+// Brand: navy #0B1528, royal #1E40AF, cobalt #2563EB.
+const reportXf = (variant, kind) => {
+  const font = variant === 2 ? 4 : 0;
+  const fill = variant === 1 ? 5 : variant === 2 ? 6 : 0;
+  const border = variant === 2 ? 3 : 2;
+  const fmt = KIND_FMT[kind];
+  const align = kind === 'text' ? '<alignment readingOrder="2" vertical="center" wrapText="1"/>' : '<alignment readingOrder="2" vertical="center" horizontal="center"/>';
+  return `<xf numFmtId="${fmt}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${align}</xf>`;
+};
+const REPORT_XFS = [
+  ...[0, 1, 2].flatMap((v) => KINDS.map((k) => reportXf(v, k))),
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="4" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment readingOrder="2" horizontal="center" vertical="center" wrapText="1"/></xf>',
+  '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment readingOrder="2" vertical="center"/></xf>',
+  '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment readingOrder="2" vertical="center"/></xf>',
+  '<xf numFmtId="0" fontId="4" fillId="7" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment readingOrder="2" vertical="center"/></xf>',
+  '<xf numFmtId="0" fontId="4" fillId="6" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment readingOrder="2" vertical="center"/></xf>'
+];
+const XFS = [
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment readingOrder="2" wrapText="1" vertical="top"/></xf>',
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment readingOrder="2" vertical="center" wrapText="1"/></xf>',
+  '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+  '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+  '<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+  '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+  '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
+  '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment readingOrder="2"/></xf>',
+  '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyProtection="1"><alignment readingOrder="2" wrapText="1" vertical="top"/><protection locked="0"/></xf>',
+  '<xf numFmtId="166" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyProtection="1"><protection locked="0"/></xf>',
+  '<xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"><alignment readingOrder="2" wrapText="1" vertical="top"/></xf>',
+  ...REPORT_XFS
+];
+const solid = (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
+const line = (style, rgb) => (style ? ` style="${style}"><color rgb="FF${rgb}"/>` : '/>');
+const border = (l, r, t, b) =>
+  `<border><left${line(...l)}${l[0] ? '</left>' : ''}<right${line(...r)}${r[0] ? '</right>' : ''}<top${line(...t)}${t[0] ? '</top>' : ''}<bottom${line(...b)}${b[0] ? '</bottom>' : ''}<diagonal/></border>`;
+const thin = ['thin', 'DCE3F0'];
+const none = [null];
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm"/><numFmt numFmtId="166" formatCode="#,##0.###"/></numFmts>
-<fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts>
-<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF003C6C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6D5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F3F5"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD0C38A"/></left><right style="thin"><color rgb="FFD0C38A"/></right><top style="thin"><color rgb="FFD0C38A"/></top><bottom style="thin"><color rgb="FFD0C38A"/></bottom><diagonal/></border></borders>
+<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="167" formatCode="#,##0.00 &quot;ج.م&quot;"/><numFmt numFmtId="165" formatCode="yyyy/mm/dd hh:mm"/><numFmt numFmtId="166" formatCode="#,##0.###"/></numFmts>
+<fonts count="5"><font><sz val="11"/><color rgb="FF1F2937"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="16"/><color rgb="FF0B1528"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF64748B"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FF0B1528"/><name val="Arial"/></font></fonts>
+<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${solid('0B1528')}${solid('FFF6D5')}${solid('F1F3F5')}${solid('F4F7FD')}${solid('DCE7FD')}${solid('EEF3FB')}</fills>
+<borders count="5"><border><left/><right/><top/><bottom/><diagonal/></border>${border(['thin', 'D0C38A'], ['thin', 'D0C38A'], ['thin', 'D0C38A'], ['thin', 'D0C38A'])}${border(thin, thin, thin, thin)}${border(thin, thin, ['medium', '1E40AF'], ['medium', '1E40AF'])}${border(['thin', '0B1528'], ['thin', '0B1528'], none, ['medium', '2563EB'])}</borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="11">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment readingOrder="2" wrapText="1" vertical="top"/></xf>
-<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment readingOrder="2" vertical="center" wrapText="1"/></xf>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment readingOrder="2"/></xf>
-<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyProtection="1"><alignment readingOrder="2" wrapText="1" vertical="top"/><protection locked="0"/></xf>
-<xf numFmtId="166" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyProtection="1"><protection locked="0"/></xf>
-<xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"><alignment readingOrder="2" wrapText="1" vertical="top"/></xf>
+<cellXfs count="${XFS.length}">
+${XFS.join('\n')}
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-function cell(ref, value, type, col = {}) {
+function cell(ref, value, type, col = {}, style = null) {
+  if (style !== null) return styledCell(ref, value, type, style);
   if (col.input) {
     // Editable cell in a protected sheet: always written, even when empty.
     const style = type === 'decimal' || type === 'money' || type === 'int' ? S.inputDecimal : S.inputText;
@@ -92,6 +127,101 @@ function cell(ref, value, type, col = {}) {
   return `<c r="${ref}" s="${col.shade ? S.locked : S.text}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
 }
 
+/** A report cell: the given style, empty cells still drawn (borders, banding). */
+function styledCell(ref, value, type, style) {
+  if (value === null || value === undefined || value === '') return `<c r="${ref}" s="${style}"/>`;
+  if (type === 'date') {
+    const serial = excelDate(value);
+    return serial === null ? `<c r="${ref}" s="${style}"/>` : `<c r="${ref}" s="${style}"><v>${serial}</v></c>`;
+  }
+  if (type === 'money' || type === 'int' || type === 'percent' || type === 'decimal') {
+    const n = Number(value);
+    return Number.isFinite(n) ? `<c r="${ref}" s="${style}"><v>${n}</v></c>` : `<c r="${ref}" s="${style}"/>`;
+  }
+  return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
+}
+
+const textCell = (ref, value, style) => `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
+
+/** Column width from the longest value (Arabic text is wider than digits). */
+function autoWidth(col, rows) {
+  if (col.width) return col.width;
+  const val = (row) => (typeof col.value === 'function' ? col.value(row) : row[col.key]);
+  if (col.type === 'date') return 18;
+  if (typeof col.type === 'function') return Math.max(String(col.header).length * 1.3 + 4, 20);
+  if (col.type && col.type !== 'text') {
+    const longest = rows.reduce((m, r) => Math.max(m, String(Math.round(Number(val(r)) || 0)).length), 0);
+    return Math.max(String(col.header).length * 1.3 + 4, longest * 1.35 + (col.type === "money" ? 10 : 5), 12);
+  }
+  const longest = rows.slice(0, 500).reduce((m, r) => Math.max(m, String(val(r) ?? '').length), 0);
+  return Math.min(48, Math.max(String(col.header).length * 1.3 + 4, longest * 1.1 + 3, 12));
+}
+
+/**
+ * Report sheet: brand title and subtitle on top, a navy header row with a
+ * filter, banded rows, a totals row for money and count columns, and a page
+ * set to landscape and one page wide when printed.
+ */
+function reportSheetXml({ columns, rows, report, totals = true }) {
+  const last = colName(Math.max(columns.length - 1, 0));
+  const H = 4; // header row
+  const first = H + 1;
+  const end = H + rows.length;
+  const cols = columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${autoWidth(c, rows).toFixed(1)}" customWidth="1"/>`).join('');
+  const out = [];
+  out.push(`<row r="1" ht="30" customHeight="1">${textCell('A1', report.title, RS.title)}</row>`);
+  out.push(`<row r="2" ht="18" customHeight="1">${textCell('A2', report.subtitle || '', RS.subtitle)}</row>`);
+  out.push(`<row r="${H}" ht="26" customHeight="1">${columns.map((c, i) => textCell(`${colName(i)}${H}`, c.header, RS.header)).join('')}</row>`);
+  rows.forEach((row, r) => {
+    const n = first + r;
+    const variant = r % 2;
+    const cells = columns
+      .map((c, i) => {
+        const value = typeof c.value === 'function' ? c.value(row) : row[c.key];
+        const type = typeof c.type === 'function' ? c.type(row) : c.type;
+        const style = c.label ? RS.label : R(variant, type || 'text');
+        return cell(`${colName(i)}${n}`, value, type, c, style);
+      })
+      .join('');
+    out.push(`<row r="${n}" ht="20" customHeight="1">${cells}</row>`);
+  });
+  const sums = columns.map((c) => totals && rows.length > 1 && (c.type === 'money' || c.type === 'int') && !c.noTotal);
+  let lastRow = end;
+  if (sums.some(Boolean)) {
+    lastRow = end + 1;
+    const cells = columns
+      .map((c, i) => {
+        const ref = `${colName(i)}${lastRow}`;
+        if (i === 0) return textCell(ref, 'الإجمالي', RS.totalLabel);
+        if (!sums[i]) return `<c r="${ref}" s="${R(2, 'text')}"/>`;
+        const L = colName(i);
+        let total = 0;
+        rows.forEach((row) => {
+          const v = Number(typeof c.value === 'function' ? c.value(row) : row[c.key]);
+          if (Number.isFinite(v)) total += v;
+        });
+        return `<c r="${ref}" s="${R(2, c.type)}"><f>SUM(${L}${first}:${L}${end})</f><v>${Math.round(total * 100) / 100}</v></c>`;
+      })
+      .join('');
+    out.push(`<row r="${lastRow}" ht="24" customHeight="1">${cells}</row>`);
+  }
+  const filter = rows.length ? `<autoFilter ref="A${H}:${last}${end}"/>` : '';
+  const merges = columns.length > 1 ? `<mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells>` : '';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><tabColor rgb="FF1E40AF"/><pageSetUpPr fitToPage="1"/></sheetPr>
+<dimension ref="A1:${last}${Math.max(lastRow, H)}"/>
+<sheetViews><sheetView rightToLeft="1" showGridLines="0" workbookViewId="0"><pane ySplit="${H}" topLeftCell="A${first}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="18"/>
+<cols>${cols}</cols>
+<sheetData>${out.join('')}</sheetData>${filter}${merges}
+<printOptions horizontalCentered="1"/>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+<headerFooter><oddFooter>&amp;Cوصلة — صفحة &amp;P من &amp;N</oddFooter></headerFooter>
+</worksheet>`;
+}
+
 /**
  * Data validation for an input column:
  * { list: ['A','B','C'] } or { decimal: { min } }, plus prompt/error texts.
@@ -103,7 +233,9 @@ function validationXml(v, sqref) {
   return '';
 }
 
-function sheetXml({ columns, rows, protect }) {
+function sheetXml(sheet) {
+  if (sheet.report) return reportSheetXml(sheet);
+  const { columns, rows, protect } = sheet;
   const cols = columns
     .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width || (c.type === 'text' || !c.type ? 22 : 14)}" customWidth="1"${c.hidden ? ' hidden="1"' : ''}/>`)
     .join('');
@@ -229,9 +361,11 @@ function zip(files) {
 function filterNames(sheets) {
   const names = sheets
     .map((s, i) =>
-      s.protect && s.rows.length
-        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(s.name.replace(/'/g, "''"))}'!$A$1:$${colName(s.columns.length - 1)}$${s.rows.length + 1}</definedName>`
-        : ''
+      s.report && s.rows.length
+        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(s.name.replace(/'/g, "''"))}'!$A$4:$${colName(s.columns.length - 1)}$${s.rows.length + 4}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${esc(s.name.replace(/'/g, "''"))}'!$4:$4</definedName>`
+        : s.protect && s.rows.length
+          ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(s.name.replace(/'/g, "''"))}'!$A$1:$${colName(s.columns.length - 1)}$${s.rows.length + 1}</definedName>`
+          : ''
     )
     .filter(Boolean);
   return names.length ? `<definedNames>${names.join('')}</definedNames>` : '';

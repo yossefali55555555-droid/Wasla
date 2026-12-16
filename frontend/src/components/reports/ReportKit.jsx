@@ -203,13 +203,16 @@ export function ReportTable({ columns, rows, empty = 'مفيش بيانات في
 }
 
 /** Downloads the report as an .xlsx workbook. */
-export function ExcelButton({ filename, buildSheets, disabled }) {
+export function ExcelButton({ filename, buildSheets, disabled, title = 'تقرير وصلة', periodLabel = '' }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const run = () => {
     setBusy(true);
     try {
-      downloadBlob(xlsxBlob(buildSheets()), filename);
+      const made = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'long', timeStyle: 'short' }).format(new Date());
+      const subtitle = [periodLabel && `الفترة: ${periodLabel}`, `اتعمل ${made}`].filter(Boolean).join('، ');
+      const sheets = buildSheets().map((sh) => ({ ...sh, report: { title: `وصلة، ${title}: ${sh.name}`, subtitle } }));
+      downloadBlob(xlsxBlob(sheets), filename);
       toast.success('اتنزّل ملف الـ Excel.');
     } catch (err) {
       toast.error('مقدرناش نعمل ملف الـ Excel. جرّب تاني.');
@@ -226,15 +229,19 @@ export function ExcelButton({ filename, buildSheets, disabled }) {
   );
 }
 
-/** Excel sheet of key/value totals. */
+/**
+ * Excel sheet of key/value totals. Each pair is [label, value, type?];
+ * type is 'money' (default) or 'int' for counts.
+ */
 export function summarySheet(title, periodLabel, pairs) {
   return {
     name: 'ملخص',
+    totals: false,
     columns: [
-      { header: title, key: 'label', width: 34 },
-      { header: periodLabel, key: 'value', type: 'decimal', width: 20 }
+      { header: title, key: 'label', width: 32, label: true },
+      { header: periodLabel || 'القيمة', key: 'value', type: (row) => row.type, width: 24 }
     ],
-    rows: pairs.map(([label, value]) => ({ label, value }))
+    rows: pairs.map(([label, value, type = 'money']) => ({ label, value, type }))
   };
 }
 

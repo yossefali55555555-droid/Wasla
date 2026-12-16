@@ -46,6 +46,8 @@ export default function ContractorReports() {
         <div className="report-actions">
           <PeriodPicker period={period} />
           <ExcelButton
+            title="تقرير المشتريات"
+            periodLabel={period.label}
             disabled={!d}
             filename={`wasla-projects-${period.range.from || 'all'}-${period.range.to || 'now'}.xlsx`}
             buildSheets={() => [
@@ -54,9 +56,9 @@ export default function ContractorReports() {
                 ['متأكد ولسه متسلمش', d.totals.committed],
                 ['مستني الموردين', d.totals.waiting],
                 ['خصم العجز', d.totals.shortage],
-                ['عدد الطلبات', d.totals.orders],
-                ['اتسلم', d.totals.completed],
-                ['ملغي أو مرفوض', d.totals.cancelled + d.totals.rejected]
+                ['عدد الطلبات', d.totals.orders, 'int'],
+                ['اتسلم', d.totals.completed, 'int'],
+                ['ملغي أو مرفوض', d.totals.cancelled + d.totals.rejected, 'int']
               ]),
               { name: 'المشاريع', columns: SITE_COLUMNS, rows: d.bySite },
               { name: 'الموردين', columns: SUPPLIER_COLUMNS, rows: d.bySupplier },
