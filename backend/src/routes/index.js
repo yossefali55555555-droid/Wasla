@@ -15,6 +15,7 @@ import * as purge from '../controllers/purgeController.js';
 import * as drivers from '../controllers/driverController.js';
 import * as publicApi from '../controllers/publicController.js';
 import * as catalog from '../controllers/catalogController.js';
+import * as packages from '../controllers/packageController.js';
 import * as offers from '../controllers/offerController.js';
 import * as orders from '../controllers/orderController.js';
 import * as notifications from '../controllers/notificationController.js';
@@ -39,6 +40,8 @@ import {
   imageUrlSchema,
   adminSupplierOffersSchema,
   offerStockSchema,
+  packageQuoteSchema,
+  packageSchema,
   transportQuoteSchema,
   offerCreateSchema,
   offerActiveSchema,
@@ -73,7 +76,8 @@ import {
 
 const router = Router();
 const approved = [requireAuth, requireApproved];
-const contractor = [...approved, requireRole('contractor')];
+// Buyers: contractors and home customers order the same way.
+const contractor = [...approved, requireRole('contractor', 'customer')];
 const supplier = [...approved, requireRole('supplier')];
 const adminOnly = [...approved, requireRole('admin')];
 const driverOnly = [...approved, requireRole('driver')];
@@ -97,6 +101,12 @@ router.get('/push/public-key', h(push.publicKey));
 // Public (no sign-in)
 router.get('/public/prices', publicLimiter, h(publicApi.dailyPrices));
 router.get('/public/catalog', publicLimiter, h(publicApi.publicCatalog));
+router.get('/packages', publicLimiter, h(packages.list));
+router.post('/packages/:slug/quote', publicLimiter, validate(packageQuoteSchema), h(packages.quote));
+router.get('/admin/packages', ...adminOnly, h(packages.adminList));
+router.post('/admin/packages', ...adminOnly, sensitiveLimiter, validate(packageSchema), h(packages.create));
+router.put('/admin/packages/:id', ...adminOnly, sensitiveLimiter, validate(packageSchema), h(packages.update));
+router.delete('/admin/packages/:id', ...adminOnly, sensitiveLimiter, h(packages.remove));
 router.get('/public/images/:id', h(publicApi.catalogImage));
 router.get('/public/image-credits', publicLimiter, h(publicApi.imageCredits));
 router.get('/public/invite/:code', publicLimiter, h(publicApi.inviteInfo));

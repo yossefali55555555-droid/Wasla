@@ -251,7 +251,7 @@ export async function createOrder(req, res) {
 export async function listOrders(req, res) {
   const q = req.validatedQuery || {};
   const filter = {};
-  if (req.user.role === 'contractor') filter.contractor = req.user._id;
+  if (req.user.role === 'contractor' || req.user.role === 'customer') filter.contractor = req.user._id;
   else if (req.user.role === 'supplier') filter.supplier = req.user._id;
   else if (req.user.role === 'staff') filter.createdVia = 'whatsapp';
   else if (req.user.role !== 'admin') throw forbidden();

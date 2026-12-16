@@ -66,7 +66,8 @@ export async function register(req, res) {
     phone: data.phone,
     email: data.email,
     passwordHash,
-    status: 'pending',
+    // Home customers can order right away; business accounts wait for review.
+    status: data.role === 'customer' ? 'approved' : 'pending',
     address: data.address
   };
   if (data.location) doc.location = toPoint(data.location);
@@ -97,9 +98,11 @@ export async function register(req, res) {
     throw error;
   }
 
-  const roleLabel = { supplier: 'مورد', driver: 'سواق' }[user.role] || 'مقاول';
+  const roleLabel = { supplier: 'مورد', driver: 'سواق', customer: 'عميل' }[user.role] || 'مقاول';
   await notifyAdmins(
-    `حساب ${roleLabel} جديد مستني المراجعة: ${user.name}${user.company ? ` (${user.company})` : ''}${inviter ? `، جه عن طريق دعوة ${inviter.name}` : ''}`,
+    user.role === 'customer'
+      ? `عميل جديد سجّل: ${user.name}${inviter ? `، جه عن طريق دعوة ${inviter.name}` : ''}`
+      : `حساب ${roleLabel} جديد مستني المراجعة: ${user.name}${user.company ? ` (${user.company})` : ''}${inviter ? `، جه عن طريق دعوة ${inviter.name}` : ''}`,
     '/admin/accounts'
   );
   if (inviter) {

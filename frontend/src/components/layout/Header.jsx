@@ -14,6 +14,12 @@ import { queryAwareClass } from './navActive.js';
 const BASE = import.meta.env.BASE_URL;
 
 const NAV_BY_ROLE = {
+  customer: [
+    { to: '/customer', label: 'الباقات', icon: 'home', end: true },
+    { to: '/products', label: 'المنتجات', icon: 'search' },
+    { to: '/customer/orders', label: 'طلباتي', icon: 'receipt' },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
+  ],
   contractor: [
     { to: '/contractor', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/contractor/browse', label: 'تصفح العروض', icon: 'search' },

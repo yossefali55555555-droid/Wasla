@@ -73,7 +73,7 @@ export const adminDriverSchema = z.object({
 
 export const registerSchema = z
   .object({
-    role: z.enum(['contractor', 'supplier', 'driver'], { errorMap: () => ({ message: 'اختار نوع الحساب: مقاول أو مورد أو سواق.' }) }),
+    role: z.enum(['contractor', 'supplier', 'driver', 'customer'], { errorMap: () => ({ message: 'اختار نوع الحساب.' }) }),
     name: trimmed(2, 100, 'الاسم لازم يكون حرفين على الأقل.', 'الاسم طويل زيادة.'),
     company: optionalText(150, 'اسم الشركة طويل زيادة.'),
     phone,
@@ -443,7 +443,7 @@ export const masterItemUpdateSchema = z
 
 export const adminListQuerySchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional().or(z.literal('').transform(() => undefined)),
-  role: z.enum(['contractor', 'supplier', 'admin', 'driver', 'staff']).optional().or(z.literal('').transform(() => undefined)),
+  role: z.enum(['contractor', 'supplier', 'admin', 'driver', 'staff', 'customer']).optional().or(z.literal('').transform(() => undefined)),
   // Department (catalog category): suppliers with offers in it / contractors who ordered from it.
   category: z
     .string()
@@ -608,4 +608,36 @@ export const adminSupplierOffersSchema = z.object({
     )
     .min(1)
     .max(500)
+});
+
+export const packageQuoteSchema = z.object({
+  size: z.coerce.number().positive().max(100000).optional(),
+  location: latLng.optional().nullable()
+});
+
+export const packageSchema = z.object({
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{2,60}$/, 'الرابط حروف إنجليزي صغيرة وأرقام وشرطة بس.'),
+  name: trimmed(2, 80, 'اسم الباقة قصير.', 'اسم الباقة طويل زيادة.'),
+  description: optionalText(300, 'الوصف طويل زيادة.'),
+  basis: z.object({
+    label: trimmed(1, 60, 'اكتب على إيه بتتحسب الباقة.', 'طويل زيادة.'),
+    unit: trimmed(1, 20, 'اكتب الوحدة.', 'الوحدة طويلة زيادة.'),
+    default: z.coerce.number().positive(),
+    min: z.coerce.number().min(0),
+    max: z.coerce.number().positive(),
+    step: z.coerce.number().positive().default(1)
+  }),
+  items: z
+    .array(
+      z.object({
+        masterItemId: objectId('المنتج مش صحيح.'),
+        perUnit: z.coerce.number().min(0).default(0),
+        fixed: z.coerce.number().min(0).default(0),
+        note: optionalText(120, 'الملاحظة طويلة زيادة.')
+      })
+    )
+    .min(1, 'ضيف منتج واحد على الأقل.')
+    .max(30),
+  active: z.boolean().default(true),
+  order: z.coerce.number().int().min(0).max(999).default(0)
 });

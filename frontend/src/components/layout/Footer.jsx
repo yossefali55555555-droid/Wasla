@@ -22,6 +22,8 @@ export default function Footer() {
           <Link to="/prices">أسعار النهارده</Link>
           {user?.role === 'contractor' ? <Link to="/contractor/boq">ارفع مقايسة</Link> : null}
           {user?.role === 'contractor' ? <Link to="/contractor/orders">طلباتي</Link> : null}
+          {user?.role === 'customer' ? <Link to="/customer">الباقات</Link> : null}
+          {user?.role === 'customer' ? <Link to="/customer/orders">طلباتي</Link> : null}
         </nav>
         <nav className="site-footer__col" aria-label="انضم لوصلة">
           <h3>انضم لوصلة</h3>
@@ -32,6 +34,7 @@ export default function Footer() {
               <Link to="/register?role=contractor">سجّل كمقاول</Link>
               <Link to="/register?role=supplier">سجّل كمورد</Link>
               <Link to="/register?role=driver">سجّل كسواق</Link>
+              <Link to="/register?role=customer">صاحب بيت؟ سجّل كعميل</Link>
             </>
           )}
         </nav>

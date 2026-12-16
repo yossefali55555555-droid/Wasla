@@ -26,6 +26,10 @@ import SupplierOffers from './pages/supplier/SupplierOffers.jsx';
 import SupplierPrices from './pages/supplier/SupplierPrices.jsx';
 import SupplierOrders from './pages/supplier/SupplierOrders.jsx';
 import SupplierWarehouses from './pages/supplier/SupplierWarehouses.jsx';
+import CustomerHome from './pages/customer/CustomerHome.jsx';
+import PackagePage from './pages/customer/PackagePage.jsx';
+import CustomerOrders from './pages/customer/CustomerOrders.jsx';
+import AdminPackages from './pages/admin/AdminPackages.jsx';
 
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminOverview from './pages/admin/AdminOverview.jsx';
@@ -94,6 +98,12 @@ export default function App() {
                       <Route path="contractor/reports" element={<ContractorReports />} />
                     </Route>
 
+                    <Route element={<ProtectedRoute roles={['customer']} />}>
+                      <Route path="customer" element={<CustomerHome />} />
+                      <Route path="customer/packages/:slug" element={<PackagePage />} />
+                      <Route path="customer/orders" element={<CustomerOrders />} />
+                    </Route>
+
                     <Route element={<ProtectedRoute roles={['supplier']} />}>
                       <Route path="supplier" element={<SupplierDashboard />} />
                       <Route path="supplier/offers" element={<SupplierOffers />} />
@@ -112,7 +122,7 @@ export default function App() {
                       <Route path="team" element={<WhatsappOrdersPage />} />
                     </Route>
 
-                    <Route element={<ProtectedRoute roles={['contractor', 'supplier', 'driver', 'staff']} />}>
+                    <Route element={<ProtectedRoute roles={['contractor', 'supplier', 'driver', 'staff', 'customer']} />}>
                       <Route path="profile" element={<ProfilePage />} />
                     </Route>
 
@@ -128,6 +138,7 @@ export default function App() {
                         <Route path="reports" element={<AdminReports />} />
                         <Route path="boq" element={<BoqPage />} />
                         <Route path="catalog" element={<AdminCatalog />} />
+                        <Route path="packages" element={<AdminPackages />} />
                         <Route path="whatsapp" element={<WhatsappOrdersPage />} />
                       </Route>
                     </Route>

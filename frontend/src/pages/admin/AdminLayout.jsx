@@ -12,6 +12,7 @@ const TITLES = [
   ['/admin/reports', 'التقارير'],
   ['/admin/boq', 'جرّب المقايسة'],
   ['/admin/catalog', 'الكتالوج'],
+  ['/admin/packages', 'باقات العملاء'],
   ['/admin/whatsapp', 'طلبات واتساب']
 ];
 

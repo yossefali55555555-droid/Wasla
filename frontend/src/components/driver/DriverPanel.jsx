@@ -149,10 +149,10 @@ export default function DriverPanel({ order, role, onChanged }) {
         ) : null}
       </div>
 
-      {role === 'contractor' ? null : order.status === 'confirmed' ? (
+      {role === 'contractor' || role === 'customer' ? null : order.status === 'confirmed' ? (
         <p className="driver-panel__state">
           <Icon name={stateText.icon} size={18} /> {stateText.text}
-          {d?.state === 'open' && d.declinedCount && role !== 'contractor' ? <span className="muted small"> ({n(d.declinedCount)} اعتذروا)</span> : null}
+          {d?.state === 'open' && d.declinedCount && role !== 'contractor' && role !== 'customer' ? <span className="muted small"> ({n(d.declinedCount)} اعتذروا)</span> : null}
         </p>
       ) : order.status === 'completed' ? (
         <p className="driver-panel__state">

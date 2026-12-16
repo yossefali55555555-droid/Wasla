@@ -32,7 +32,7 @@ export default function Register() {
   const navigate = useNavigate();
   const [role, setRole] = useState(() => {
     const r = new URLSearchParams(window.location.search).get('role');
-    return ['contractor', 'supplier', 'driver'].includes(r) ? r : 'contractor';
+    return ['contractor', 'supplier', 'driver', 'customer'].includes(r) ? r : 'contractor';
   });
   // Came from someone's invite link: show who invited them and link the accounts.
   const [invite] = useState(() => {
@@ -130,7 +130,7 @@ export default function Register() {
         </div>
         <h1 style={{ textAlign: 'center', fontSize: 'var(--fs-xl)' }}>افتح حساب على وصلة</h1>
         <p className="auth-sub">
-          التسجيل مجاني. الإدارة هتراجع حسابك وتفعّله في أقرب وقت.
+          {role === 'customer' ? 'التسجيل مجاني، وتقدر تطلب على طول بعد ما تسجّل.' : 'التسجيل مجاني. الإدارة هتراجع حسابك وتفعّله في أقرب وقت.'}
         </p>
 
         {inviter ? (
@@ -145,7 +145,8 @@ export default function Register() {
               {[
                 { value: 'contractor', icon: 'hardhat', title: 'مقاول', hint: 'بشتري مواد للموقع' },
                 { value: 'supplier', icon: 'store', title: 'مورد', hint: 'ببيع مواد بناء' },
-                { value: 'driver', icon: 'truck', title: 'سواق', hint: 'بوصّل الطلبات للمواقع' }
+                { value: 'driver', icon: 'truck', title: 'سواق', hint: 'بوصّل الطلبات للمواقع' },
+                { value: 'customer', icon: 'home', title: 'صاحب بيت', hint: 'بشطّب أو بصلّح بيتي' }
               ].map((option) => (
                 <label key={option.value} className={`role-option ${role === option.value ? 'selected' : ''}`}>
                   <input
@@ -183,10 +184,12 @@ export default function Register() {
               <input id="reg-name" className={`input ${errors.name ? 'invalid' : ''}`} value={form.name} onChange={set('name')} autoComplete="name" />
               <FieldError message={errors.name} />
             </div>
-            <div className="field">
-              <label htmlFor="reg-company">اسم الشركة / المحل</label>
-              <input id="reg-company" className="input" value={form.company} onChange={set('company')} autoComplete="organization" />
-            </div>
+            {role !== 'customer' ? (
+              <div className="field">
+                <label htmlFor="reg-company">اسم الشركة / المحل</label>
+                <input id="reg-company" className="input" value={form.company} onChange={set('company')} autoComplete="organization" />
+              </div>
+            ) : null}
             <div className="field">
               <label htmlFor="reg-phone">
                 الموبايل<span className="required">*</span>

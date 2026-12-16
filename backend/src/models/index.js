@@ -14,3 +14,4 @@ export { WaDraft } from './WaDraft.js';
 export { CatalogImage } from './CatalogImage.js';
 export { DriverDocument } from './DriverDocument.js';
 export { StockMove, STOCK_MOVE_KINDS } from './StockMove.js';
+export { Package } from './Package.js';

@@ -271,7 +271,7 @@ export async function rateDriver(req, res) {
   if (!Number.isInteger(score) || score < 1 || score > 5) throw badRequest('اختار من ١ لـ ٥ نجوم.');
   const comment = String(req.body?.comment || '').trim().slice(0, 300);
   const role = req.user.role;
-  const party = role === 'contractor' ? 'contractor' : 'supplier';
+  const party = role === 'contractor' || role === 'customer' ? 'contractor' : 'supplier';
   const order = await Order.findOne({ _id: req.params.id, [party]: req.user._id });
   if (!order) throw notFound('الطلب مش موجود.');
   if (order.status !== 'completed' || !order.dispatch?.driver) throw conflict('التقييم بيبقى بعد ما السواق يسلّم الطلب.');

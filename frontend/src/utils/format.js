@@ -91,6 +91,7 @@ export const OFFER_STATUS_LABELS = {
 
 export const ROLE_LABELS = {
   contractor: 'مقاول',
+  customer: 'عميل',
   supplier: 'مورد',
   admin: 'أدمن',
   driver: 'سواق',
@@ -112,6 +113,7 @@ export function homePathFor(user) {
   if (user.role === 'supplier') return '/supplier';
   if (user.role === 'driver') return '/driver';
   if (user.role === 'staff') return '/team';
+  if (user.role === 'customer') return '/customer';
   return '/contractor';
 }
 

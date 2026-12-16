@@ -6,6 +6,7 @@ import { backfillSupplierRatings } from './supplierRating.js';
 import { User, Category, MasterItem, Offer, Order, Notification, Upload, RateLimit, PushSubscription, AppSetting, PasswordReset, OrderMessage, WaDraft } from '../models/index.js';
 import { SEED_CATALOG } from './seedData.js';
 import { backfillWarehouses } from './warehouseService.js';
+import { seedStarterPackages } from './packageService.js';
 
 export const BCRYPT_ROUNDS = 12;
 
@@ -116,6 +117,8 @@ export function ensureBootstrapped() {
       if (categoryCount === 0) {
         await seedCatalog();
       }
+      // Home-customer packages: a starting set the admin can edit.
+      await seedStarterPackages().catch((error) => console.error('[bootstrap] packages:', error.message));
     })().catch((error) => {
       globalThis[globalKey] = null;
       throw error;

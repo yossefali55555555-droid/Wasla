@@ -10,6 +10,7 @@ import StickyCta from '../components/home/StickyCta.jsx';
 import { useCatalog, useLiveItems, PriceTicker, QuickQuote } from '../components/home/LivePrices.jsx';
 import ShopByCategory from '../components/home/ShopByCategory.jsx';
 import BoqBanner from '../components/home/BoqBanner.jsx';
+import PackagesTeaser from '../components/home/PackagesTeaser.jsx';
 import HeaderSearch from '../components/layout/HeaderSearch.jsx';
 
 const WORDS = ['الحديد', 'الأسمنت', 'الزلط', 'الطوب', 'السيراميك', 'الدهانات'];
@@ -82,6 +83,12 @@ export default function Home() {
         <div className="section">
           <ShopByCategory catalog={catalog} />
         </div>
+
+        {!user || user.role === 'customer' ? (
+          <div className="section">
+            <PackagesTeaser user={user} />
+          </div>
+        ) : null}
 
         <div className="section">
           <QuickQuote items={live} signedIn={Boolean(user)} />

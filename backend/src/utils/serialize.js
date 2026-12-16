@@ -96,7 +96,7 @@ export function serializeOffer(offer, extra = {}) {
  */
 export function serializeOrder(order, viewer) {
   const isAdmin = viewer.role === 'admin';
-  const isContractor = viewer.role === 'contractor';
+  const isContractor = viewer.role === 'contractor' || viewer.role === 'customer';
   const isSupplier = viewer.role === 'supplier';
   const isStaff = viewer.role === 'staff';
   const supplierDetailsVisible = isAdmin || isStaff || isSupplier || ['confirmed', 'completed'].includes(order.status);

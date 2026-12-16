@@ -16,6 +16,12 @@ const ITEMS = {
     { to: '/contractor/orders', label: 'طلباتي', icon: 'receipt' },
     { to: '/profile', label: 'حسابي', icon: 'user' }
   ],
+  customer: [
+    { to: '/customer', label: 'الباقات', icon: 'home', end: true },
+    { to: '/products', label: 'المنتجات', icon: 'search' },
+    { to: '/customer/orders', label: 'طلباتي', icon: 'receipt' },
+    { to: '/profile', label: 'حسابي', icon: 'user' }
+  ],
   supplier: [
     { to: '/supplier', label: 'الرئيسية', icon: 'home', end: true },
     { to: '/supplier/orders', label: 'الطلبات', icon: 'inbox' },

@@ -59,7 +59,8 @@ export default function OrderDetailsPage() {
   }
   if (!order) return null;
 
-  const isContractor = user.role === 'contractor';
+  // Home customers buy and receive the same way as contractors.
+  const isContractor = user.role === 'contractor' || user.role === 'customer';
   const isSupplier = user.role === 'supplier';
   // Receipt is confirmed only on the delivery day (Cairo time).
   const cairoDay = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
