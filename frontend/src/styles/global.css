@@ -3162,3 +3162,11 @@ body:has(.bottom-nav) .pkg-bar { bottom: calc(76px + env(safe-area-inset-bottom)
 .card.filters-panel > .filters-panel__summary { padding-block: 12px; }
 /* Phone sheets: short dialogs hug their content instead of filling the screen. */
 @media (max-width: 639px) { .modal:not(.modal-lg) { height: auto; } }
+/* Package lines: per-item quantity stepper */
+.pkg-lines__qty { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qty-step { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); }
+.qty-step > button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--color-primary); cursor: pointer; }
+.qty-step > button:disabled { opacity: .35; cursor: default; }
+.qty-step > button:not(:disabled):hover { background: var(--color-surface-2); }
+.qty-step > span { min-width: 64px; text-align: center; font-weight: 800; white-space: nowrap; }
+@media (pointer: coarse) { .qty-step > button { width: 40px; height: 40px; } }

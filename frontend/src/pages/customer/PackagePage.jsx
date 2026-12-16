@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -68,14 +68,35 @@ export default function PackagePage() {
   }, [options]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const basis = quote?.package?.basis;
-  const lineFor = useMemo(() => new Map((chosen?.lines || []).map((l) => [l.masterItemId, l])), [chosen]);
+
+  // The customer can fine-tune any line's quantity; prices follow at once.
+  // A new quote (size or place changed) starts again from the suggested amounts.
+  const [edits, setEdits] = useState({});
+  useEffect(() => setEdits({}), [quote]);
+  const qtyOf = (id, suggested) => (edits[id] ?? suggested);
+  const priced = (o) => {
+    if (!o) return null;
+    const suggested = new Map((quote?.lines || []).map((l) => [l.masterItemId, l.quantity]));
+    const lines = o.lines.map((x) => ({ ...x, quantity: qtyOf(x.masterItemId, suggested.get(x.masterItemId) ?? x.quantity) })).filter((x) => x.quantity > 0);
+    const goods = Math.round(lines.reduce((sum, x) => sum + x.price * x.quantity, 0) * 100) / 100;
+    return { ...o, lines, goods, total: Math.round((goods + (o.transport?.amount || 0)) * 100) / 100 };
+  };
+  const pricedChosen = priced(chosen);
+  const lineFor = new Map((chosen?.lines || []).map((l) => [l.masterItemId, l]));
+  const stepFor = (l) => (Number.isInteger(l.quantity) ? 1 : 0.1);
+  const changeQty = (l, delta) =>
+    setEdits((e) => {
+      const cur = e[l.masterItemId] ?? l.quantity;
+      const next = Math.max(0, Math.round((cur + delta) * 100) / 100);
+      return { ...e, [l.masterItemId]: next };
+    });
 
   const order = async () => {
-    if (!chosen || !location) return;
+    if (!pricedChosen?.lines.length || !location) return;
     setBusy(true);
     try {
       const created = await orderService.create({
-        items: chosen.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity })),
+        items: pricedChosen.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity })),
         deliveryLocation: location,
         deliveryAddress: address.trim(),
         note: `باقة ${quote.package.name}: ${n(quote.size)} ${basis.unit}`
@@ -161,6 +182,8 @@ export default function PackagePage() {
         <ul className="pkg-lines">
           {quote.lines.map((l) => {
             const offer = lineFor.get(l.masterItemId);
+            const qty = qtyOf(l.masterItemId, l.quantity);
+            const edited = qty !== l.quantity;
             return (
               <li key={l.masterItemId} className={offer ? '' : 'is-missing'}>
                 <ProductThumb imageId={l.imageId} name={l.name} size={48} />
@@ -169,14 +192,31 @@ export default function PackagePage() {
                   {l.note ? <small>{l.note}</small> : null}
                 </span>
                 <span className="pkg-lines__qty">
-                  {n(l.quantity)} {l.unit}
+                  <span className="qty-step">
+                    <button type="button" onClick={() => changeQty(l, -stepFor(l))} disabled={qty <= 0} aria-label={`قلّل ${l.name}`}>
+                      <Icon name="minus" size={16} />
+                    </button>
+                    <span data-testid="pkg-line-qty">
+                      {n(qty)} {l.unit}
+                    </span>
+                    <button type="button" onClick={() => changeQty(l, stepFor(l))} aria-label={`زوّد ${l.name}`}>
+                      <Icon name="plus" size={16} />
+                    </button>
+                  </span>
+                  {edited ? (
+                    <button type="button" className="link-btn xsmall" onClick={() => setEdits((e) => ({ ...e, [l.masterItemId]: undefined }))}>
+                      {`المقترح ${n(l.quantity)}`}
+                    </button>
+                  ) : null}
                 </span>
-                <span className="pkg-lines__price">{offer ? <Money value={offer.price * offer.quantity} /> : <small>مش عند المورد ده</small>}</span>
+                <span className="pkg-lines__price">
+                  {!offer ? <small>مش عند المورد ده</small> : qty > 0 ? <Money value={offer.price * qty} /> : <small>شيلته</small>}
+                </span>
               </li>
             );
           })}
         </ul>
-        <p className="xsmall muted mb-0">الكميات تقديرية ومعاها هالك بسيط. لو عندك مقاس مختلف عدّل الرقم فوق.</p>
+        <p className="xsmall muted mb-0">الكميات تقديرية ومعاها هالك بسيط. غيّر المساحة فوق، أو زوّد وقلّل أي بند لوحده، والسعر بيتغيّر معاك.</p>
       </section>
 
       {/* 3. Where */}
@@ -213,7 +253,7 @@ export default function PackagePage() {
           <p className="muted mb-0">مفيش مورد عنده الباقة دي دلوقتي. جرّب كمان شوية أو غيّر المساحة.</p>
         ) : (
           <div className="pkg-options" role="radiogroup" aria-label="الموردين">
-            {options.map((o, i) => (
+            {options.map(priced).map((o, i) => (
               <label key={o.key} className={`pkg-option${chosen?.key === o.key ? ' is-picked' : ''}`}>
                 <input type="radio" name="supplier" checked={chosen?.key === o.key} onChange={() => setPicked(o.key)} />
                 <span className="pkg-option__head">
@@ -249,10 +289,10 @@ export default function PackagePage() {
         <div className="pkg-bar__inner">
         <div>
           <span className="xsmall muted">الإجمالي</span>
-          <strong>{chosen ? <Money value={chosen.total} /> : '—'}</strong>
+          <strong>{pricedChosen ? <Money value={pricedChosen.total} /> : '—'}</strong>
           {chosen?.transport ? <span className="xsmall muted">شامل النقل، والنقل بتدفعه للسواق</span> : null}
         </div>
-        <button type="button" className="btn btn-cta btn-lg" disabled={!chosen || !location || busy} onClick={order} data-testid="pkg-order">
+        <button type="button" className="btn btn-cta btn-lg" disabled={!pricedChosen?.lines.length || !location || busy} onClick={order} data-testid="pkg-order">
           {busy ? <Spinner small /> : null} {location ? 'اطلب الباقة' : 'حدد مكان التسليم الأول'}
         </button>
         </div>
