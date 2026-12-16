@@ -219,7 +219,7 @@ export default function PackagePage() {
                 <span className="pkg-option__head">
                   <strong>{o.supplierName}</strong>
                   {i === 0 && !o.missing ? <span className="badge badge-cheapest">الأنسب</span> : null}
-                  {o.rating ? (
+                  {o.rating && o.ratingCount ? (
                     <span className="xsmall muted">
                       <Icon name="star" size={13} /> {n(o.rating)} ({n(o.ratingCount)})
                     </span>
@@ -246,6 +246,7 @@ export default function PackagePage() {
       </section>
 
       <div className="pkg-bar">
+        <div className="pkg-bar__inner">
         <div>
           <span className="xsmall muted">الإجمالي</span>
           <strong>{chosen ? <Money value={chosen.total} /> : '—'}</strong>
@@ -254,6 +255,7 @@ export default function PackagePage() {
         <button type="button" className="btn btn-cta btn-lg" disabled={!chosen || !location || busy} onClick={order} data-testid="pkg-order">
           {busy ? <Spinner small /> : null} {location ? 'اطلب الباقة' : 'حدد مكان التسليم الأول'}
         </button>
+        </div>
       </div>
     </div>
   );
