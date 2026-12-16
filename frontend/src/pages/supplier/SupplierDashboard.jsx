@@ -34,7 +34,9 @@ export default function SupplierDashboard() {
 
       {missingProfile ? (
         <div className="alert alert-warning mb-4">
-          بيانات حسابك ناقصة (المكان أو رقم الدفع). <Link to="/profile">كمّلها من هنا</Link> علشان تقدر تضيف عروض.
+          <span>
+            بيانات حسابك ناقصة (المكان أو رقم الدفع). <Link to="/profile">كمّلها من هنا</Link> علشان تقدر تضيف عروض.
+          </span>
         </div>
       ) : null}
 

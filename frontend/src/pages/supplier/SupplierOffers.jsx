@@ -204,7 +204,9 @@ export default function SupplierOffers() {
           <h2 id="new-offer-title">عرض جديد</h2>
           {noLocation ? (
             <div className="alert alert-warning mb-3">
-              لازم تضيف مخزن واحد على الأقل الأول. <Link to="/supplier/warehouses">ضيف مخزن</Link>
+              <span>
+                لازم تضيف مخزن واحد على الأقل الأول. <Link to="/supplier/warehouses">ضيف مخزن</Link>
+              </span>
             </div>
           ) : null}
           {categories.loading && !categories.data ? <Loading /> : null}

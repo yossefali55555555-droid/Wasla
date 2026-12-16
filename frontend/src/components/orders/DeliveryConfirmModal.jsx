@@ -1,3 +1,4 @@
+import FilePicker from '../common/FilePicker.jsx';
 import { useEffect, useRef, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import { Spinner, FieldError } from '../common/Feedback.jsx';
@@ -364,15 +365,13 @@ export default function DeliveryConfirmModal({ order, open, onClose, onDone }) {
             )}
           </label>
           {shortage && !photo ? <span className="field-hint">مطلوبة لأن فيه عجز: الصورة بتثبت اللي وصل فعلًا.</span> : null}
-          <input
+          <FilePicker
             id="delivery-photo"
-            type="file"
             accept="image/*"
             capture="environment"
-            className="input"
             onChange={onPhotoChange}
             disabled={photoBusy}
-            data-testid="delivery-photo"
+            testId="delivery-photo"
           />
           {photoBusy ? <span className="field-hint">بنجهّز الصورة…</span> : null}
           <FieldError message={errors.photo} />

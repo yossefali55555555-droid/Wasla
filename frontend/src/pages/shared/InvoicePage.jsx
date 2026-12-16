@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { orderService } from '../../services/orders.js';
 import { uploadUrl } from '../../services/api.js';
@@ -23,6 +23,26 @@ export default function InvoicePage() {
   const [busy, setBusy] = useState(null); // 'download' | 'share'
   const { data: order, loading, error, reload } = useAsync(() => orderService.get(id), [id]);
   useDocumentTitle(order ? `فاتورة ${invoiceNumber(order)}` : 'الفاتورة');
+
+  // The sheet is a fixed A4 width (for the PDF). On narrow screens shrink it to
+  // fit instead of making people scroll sideways; the export uses the real size.
+  const scrollRef = useRef(null);
+  const [fit, setFit] = useState({ scale: 1, height: null });
+  const [exporting, setExporting] = useState(false);
+  useLayoutEffect(() => {
+    const box = scrollRef.current;
+    const sheet = sheetRef.current;
+    if (!box || !sheet || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const scale = Math.min(1, box.clientWidth / sheet.offsetWidth);
+      setFit({ scale, height: scale < 1 ? Math.ceil(sheet.offsetHeight * scale) : null });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    ro.observe(sheet);
+    return () => ro.disconnect();
+  }, [order]);
 
   if (loading && !order) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -53,7 +73,9 @@ export default function InvoicePage() {
 
   const run = async (kind) => {
     setBusy(kind);
+    setExporting(true);
     try {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const blob = await elementToPdf(sheetRef.current);
       if (kind === 'share') {
         try {
@@ -70,6 +92,7 @@ export default function InvoicePage() {
     } catch (err) {
       toast.error(err.message || 'مقدرناش نعمل الـ PDF. جرّب «اطبع» واختار «حفظ كـ PDF».');
     } finally {
+      setExporting(false);
       setBusy(null);
     }
   };
@@ -95,8 +118,18 @@ export default function InvoicePage() {
         </div>
       </div>
 
-      <div className="invoice-scroll">
-        <article className="invoice-sheet" ref={sheetRef} dir="rtl" data-testid="invoice-sheet">
+      <div className="invoice-scroll" ref={scrollRef}>
+        <div
+          className="invoice-fit"
+          style={!exporting && fit.scale < 1 ? { height: fit.height } : undefined}
+        >
+        <article
+          className="invoice-sheet"
+          ref={sheetRef}
+          dir="rtl"
+          data-testid="invoice-sheet"
+          style={!exporting && fit.scale < 1 ? { transform: `scale(${fit.scale})` } : undefined}
+        >
           <header className="inv-head">
             <div>
               <div className="inv-brand">وصلة</div>
@@ -265,6 +298,7 @@ export default function InvoicePage() {
             {` اتعملت ${formatDateTime(new Date())}.`}
           </footer>
         </article>
+        </div>
       </div>
     </div>
   );

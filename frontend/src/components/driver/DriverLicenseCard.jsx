@@ -1,3 +1,4 @@
+import FilePicker from '../common/FilePicker.jsx';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -63,11 +64,11 @@ export default function DriverLicenseCard({ compact = false }) {
           <div className="form-grid two">
             <div className="field">
               <label htmlFor="lic-driving">صورة رخصة القيادة{license.license ? ' (جديدة)' : ''}</label>
-              <input id="lic-driving" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" className="input" onChange={(e) => setFiles((f) => ({ ...f, license: e.target.files?.[0] || null }))} />
+              <FilePicker id="lic-driving" accept="image/png,image/jpeg,image/webp" capture="environment" onChange={(e) => setFiles((f) => ({ ...f, license: e.target.files?.[0] || null }))} />
             </div>
             <div className="field">
               <label htmlFor="lic-vehicle">صورة رخصة العربية (اختياري)</label>
-              <input id="lic-vehicle" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" className="input" onChange={(e) => setFiles((f) => ({ ...f, vehicle: e.target.files?.[0] || null }))} />
+              <FilePicker id="lic-vehicle" accept="image/png,image/jpeg,image/webp" capture="environment" onChange={(e) => setFiles((f) => ({ ...f, vehicle: e.target.files?.[0] || null }))} />
             </div>
           </div>
           <button type="submit" className="btn btn-cta" disabled={busy || (!files.license && !files.vehicle)}>

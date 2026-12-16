@@ -3135,3 +3135,30 @@ body:has(.bottom-nav) .pkg-bar { bottom: calc(76px + env(safe-area-inset-bottom)
 @media (min-width: 1024px) { body:has(.bottom-nav) .pkg-bar { bottom: 16px; } }
 .pkg-bar__inner { max-width: none; }
 [data-theme='dark'] .pkg-bar { box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+
+/* ---- Sizing audit (Dec 2026): tap targets and tight bars ---- */
+.brand { min-height: 40px; }
+.sticky-cta__close { width: 40px; height: 40px; }
+.back-link { min-height: 40px; }
+.pkg-bar__inner > div { min-width: 0; }
+.pkg-bar__inner > .btn { flex-shrink: 0; white-space: nowrap; }
+@media (pointer: coarse) {
+  .wh-chip { min-height: 40px; }
+  .link-btn { min-width: 40px; justify-content: center; }
+  /* Text links inside sentences: a taller touch area without moving the text. */
+  main a:not([class]) { padding-block: 10px; }
+}
+/* Invoice: A4 sheet shrunk to the screen width on phones (see InvoicePage). */
+.invoice-fit { overflow: hidden; }
+.invoice-fit > .invoice-sheet { transform-origin: top right; }
+@media print { .invoice-fit { height: auto !important; overflow: visible; } .invoice-fit > .invoice-sheet { transform: none !important; } }
+/* Styled file picker (components/common/FilePicker.jsx) */
+.file-pick { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; min-width: 0; }
+.file-pick__btn { cursor: pointer; flex-shrink: 0; }
+.file-pick__name { min-width: 0; flex: 1 1 120px; font-size: var(--fs-sm); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-pick__input:focus-visible + .file-pick__btn { outline: 2px solid var(--color-focus, var(--color-primary)); outline-offset: 2px; }
+.file-pick.is-disabled .file-pick__btn { opacity: .55; pointer-events: none; }
+.card.filters-panel { padding: 0; }
+.card.filters-panel > .filters-panel__summary { padding-block: 12px; }
+/* Phone sheets: short dialogs hug their content instead of filling the screen. */
+@media (max-width: 639px) { .modal:not(.modal-lg) { height: auto; } }
